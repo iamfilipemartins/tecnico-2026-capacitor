@@ -15,6 +15,31 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 | `PICO`, `HAB_REAL` | auge e características especiais de alguns jogadores (`"nome\|clube"`) |
 | `CHAVES_ANT`, `F_ANT` | migração de jogos salvos muito antigos de outra base (vazias aqui) |
 | `NOMES` | `id` (prefixo do armazenamento), `liga`, `copa`, textos das regras e a descrição do artefato |
+| `UNIFORMES` | opcional: o desenho da camisa 1 por clube (listras, faixa diagonal ou faixas no peito; veja abaixo) |
+
+### Camisas
+
+Sem desenho em `UNIFORMES`, a camisa do clube é lisa: corpo na cor 1, mangas e gola na cor 2 (como as da base fictícia).
+Com ele, a camisa 1 ganha o desenho do clube, na versão web, no artefato e no app (`Uniforme`, em
+`packages/dados/src/tipos.ts`; as formas saem de `desenhoCamisa`, em `packages/motor/src/consultas.ts`). As medidas são
+as do viewBox `0 0 24 24` da camisa, em que o corpo vai de x 6,7 a 17,3 e de y 2,5 a 21,5:
+
+| Campo | O que é |
+|---|---|
+| `t` | `v` listras verticais, `h` listras horizontais, `f` faixa diagonal, `p` faixas no peito |
+| `s` | `v` e `h`: `[cor, largura]` que se repetem pelo corpo; `p`: as faixas do peito, de cima para baixo |
+| `b`, `k`, `y` | cor de fundo (`f` e `p`), cor da faixa diagonal (`f`) e onde começam as faixas do peito (`p`) |
+| `m`, `g` | cor das mangas (sem ela, as listras seguem pelas mangas) e cor da gola (sem ela, a cor 2) |
+
+```js
+export const UNIFORMES = {
+  TRO: {t: "v", s: [["#000000", 2.12], ["#FFFFFF", 2.12]], m: "#000000", g: "#000000"},  // 5 listras pretas e brancas
+  TUI: {t: "f", b: "#FFFFFF", k: "#000000", m: "#FFFFFF", g: "#000000"}                  // branca com faixa preta
+};
+```
+
+As cores do placar, do cachecol do cabeçalho e da camisa de goleiro continuam saindo das cores 1 e 2. Na prancheta, o
+número fica na cor que se lê no centro do peito e, nas camisas com desenho, ganha um contorno.
 
 ## Base fictícia
 

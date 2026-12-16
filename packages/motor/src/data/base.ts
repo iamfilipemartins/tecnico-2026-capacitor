@@ -1,5 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES_TXT, NOMES} from "@dados";
+import * as DADOS from "@dados";
 import type {Clube, JogadorBase, Setor} from "../tipos.ts";
 
 /** temporada em que o jogo começa: a da base (NOMES.ano) ou 2026 */
@@ -7,6 +8,10 @@ export const ANO0: number = NOMES.ano ?? 2026;
 
 // (CLUBES_TXT: vem do conjunto de dados, em src/data)
 export const CLUBES: Record<string, Clube> = Object.fromEntries(CLUBES_TXT.split("\n").map(l => { const [s, n, d, c1, c2, ant] = l.split(","); return [s, {s, n, d, c1, c2, ...(ant ? {ant} : {})}]; }));
+/** desenho da camisa 1 de um clube (Uniforme, em packages/dados/src/tipos.ts) */
+export type Uniforme = NonNullable<typeof DADOS.UNIFORMES>[string];
+/** desenho da camisa 1 de cada clube (UNIFORMES da base, opcional): quem não está aqui usa a camisa lisa */
+export const UNIFORMES: Record<string, Uniforme> = DADOS.UNIFORMES ?? {};
 /** regras de acesso e queda da base (NOMES.acessoQueda): sem elas, as do artefato original */
 export const ACESSO_QUEDA = !!NOMES.acessoQueda;
 /** a carreira começa na pré-temporada de ANO0 (NOMES.preTemporada), não na rodada 1 */

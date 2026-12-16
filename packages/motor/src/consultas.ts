@@ -1,7 +1,7 @@
 // Consultas e formatos que as telas (web e app) usam: a agenda do clube, a competição do próximo jogo, números e nomes
 // curtos, notas, potencial, capitão, negociação aberta. Só leem o jogo; nenhuma muda nada.
 import {FINAL_COPA, NOMES} from "@dados";
-import {ANO0, CLUBES} from "./data/base.ts";
+import {ANO0, CLUBES, UNIFORMES} from "./data/base.ts";
 import type {Id, Jogador, Jogo, JogoFeito, Negociacao, Setor, Sigla, TipoNeg} from "./tipos.ts";
 import {MOT, idadeEm} from "./engine/nucleo.ts";
 import {calendario} from "./engine/tabela.ts";
@@ -53,6 +53,39 @@ export const distCor = (a: string, b: string) => { const p = corLab(a), q = corL
 export const corGoleiro = (s: Sigla) => { const c = CLUBES[s]; return GOL_CORES.map(k => [k, Math.min(distCor(k, c.c1), distCor(k, c.c2))] as const).sort((x, y) => y[1] - x[1])[0][0]; };
 /** cor mais escura (f < 1) */
 export const escurecer = (h: string, f: number) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
+
+/** um retângulo do desenho da camisa, no viewBox 0 0 24 24 */
+export interface PecaCamisa { x: number; y: number; w: number; h: number; cor: string }
+/** desenho da camisa 1 do clube (UNIFORMES da base), já em formas, para a versão web e o app desenharem igual: o
+ * fundo, as listras ou faixas (retângulos), a faixa diagonal (um traço) e as cores das mangas e da gola. Tudo é
+ * recortado no formato da camisa; as mangas vão por cima (sem cor de mangas, as listras seguem por elas). null: a
+ * camisa é lisa */
+export function desenhoCamisa(s: Sigla): {fundo?: string; pecas: PecaCamisa[]; faixa?: {d: string; cor: string; larg: number}; mangas?: string; gola: string} | null {
+  const u = UNIFORMES[s], c = CLUBES[s];
+  if (!u || !c) return null;
+  const pecas: PecaCamisa[] = [], arred = (v: number) => Math.round(v * 1000) / 1000, sq = u.s || [];
+  if ((u.t === "v" || u.t === "h") && sq.length) {
+    // listras do começo ao fim do corpo (v: de x 6,7 a 17,3; h: de y 2,5 a 21,5), um pouco sobrepostas para não abrir fresta
+    const [ini, fim] = u.t === "v" ? [6.7, 17.3] : [2.5, 21.5];
+    for (let p = ini, i = 0; p < fim; i++) { const [cor, w] = sq[i % sq.length]; pecas.push(u.t === "v" ? {x: arred(p), y: 2, w: arred(w + .02), h: 20, cor} : {x: 1, y: arred(p), w: 22, h: arred(w + .02), cor}); p += w; }
+  } else if (u.t === "p") {
+    let y = u.y ?? 9.6;
+    for (const [cor, a] of sq) { pecas.push({x: 1, y: arred(y), w: 22, h: arred(a + .02), cor}); y += a; }
+  }
+  return {fundo: u.t === "f" || u.t === "p" ? u.b || c.c1 : undefined, pecas, faixa: u.t === "f" ? {d: "M18.4 2.2 5.6 21.8", cor: u.k || c.c2, larg: 3.3} : undefined,
+    mangas: u.m, gola: u.g || c.c2};
+}
+/** cor no centro do peito da camisa 1, onde fica o número na prancheta (para escolher a cor do número) */
+export function corPeito(s: Sigla): string {
+  const u = UNIFORMES[s], c = CLUBES[s];
+  if (!c) return "#9aa3ad";
+  if (!u) return c.c1;
+  if (u.t === "f") return u.k || c.c2;
+  const sq = u.s || [], alvo = u.t === "v" ? 12 : 13.6;
+  if (u.t === "p") { let y = u.y ?? 9.6; for (const [cor, a] of sq) { if (alvo >= y && alvo < y + a) return cor; y += a; } return u.b || c.c1; }
+  if (!sq.length) return c.c1;
+  for (let p = u.t === "v" ? 6.7 : 2.5, i = 0; ; i++) { const [cor, w] = sq[i % sq.length]; if (alvo < p + w) return cor; p += w; }
+}
 
 // ---------- jogadores ----------
 /** "4-4-2" (com o número de goleiros quando não é um) */
