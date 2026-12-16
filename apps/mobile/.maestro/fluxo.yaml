@@ -26,7 +26,12 @@ name: Escolher clube, jogar a rodada, fechar e reabrir
     visible: "Siga para a próxima rodada"
     timeout: 60000
 - assertVisible:
-    id: "resultados"
+    id: "rodada-placar"
+- scrollUntilVisible:
+    element:
+      id: "resultados"
+    direction: DOWN
+    timeout: 20000
 - takeScreenshot: 3-rodada
 # vai para segundo plano (o app grava o que falta) e é fechado
 - pressKey: Home

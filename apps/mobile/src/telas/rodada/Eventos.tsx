@@ -29,8 +29,8 @@ function linhas(G: Jogo, j: JogoBase, cor: {win: string; loss: string; muted: st
     else if (t === "gol" && seg != null && G.P[seg]) { txt = `assistência de ${G.P[seg].n}`; nota = <><Text accessibilityLabel="assistência">👟</Text> {nomeLance(G.P[seg])}</>; }
     if (t === "sub") {
       const s = G.P[seg!], troca = s.s !== p.s;
-      nome = <><Text style={[estilos.seta, {color: cor.win}]}>↑ </Text>{nomeLance(p)}</>;
-      nota = <><Text style={[estilos.seta, {color: cor.loss}]}>↓ </Text>{nomeLance(s)}{troca ? <Text style={[estilos.pc, {backgroundColor: cor.line, color: cor.muted}]}> {s.pos}→{p.pos} </Text> : null}</>;
+      nome = <><Text style={[estilos.seta, {color: cor.win}]}>{"↑\u2002"}</Text>{nomeLance(p)}</>;
+      nota = <><Text style={[estilos.seta, {color: cor.loss}]}>{"↓\u2002"}</Text>{nomeLance(s)}{troca ? <>{" "}<Text style={[estilos.pc, {backgroundColor: cor.line, color: cor.muted}]}>{`\u00a0${s.pos}→${p.pos}\u00a0`}</Text></> : null}</>;
       txt = `entrou ${p.n}, saiu ${s.n}${troca ? `, ${s.pos} para ${p.pos}` : ""}`;
     }
     if (txt && !nota) nota = txt;

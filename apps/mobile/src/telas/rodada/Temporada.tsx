@@ -5,7 +5,6 @@
 import type {ReactNode} from "react";
 import {StyleSheet, Text, View, type StyleProp, type TextStyle} from "react-native";
 import {NOMES} from "@dados";
-import {CLUBES} from "@jogo/motor/data/base";
 import {assumirClube} from "@jogo/motor/comandos";
 import {conta, mi, virg} from "@jogo/motor/consultas";
 import {confTxt, posAtual} from "@jogo/motor/engine/diretoria";
@@ -50,7 +49,7 @@ export function OfertaClube({G, s}: {G: Jogo; s: Sigla}) {
         <T peso={700}>{nomeC(s)}</T>
         <T v="peq" tam={13} muted style={{lineHeight: 17}}>{info}</T>
       </View>
-      <Botao pri peq testID={`assumir-${s}`} rotulo={`Assumir o ${CLUBES[s]?.n ?? s}`} onPress={assumir}>Assumir</Botao>
+      <Botao pri peq testID={`assumir-${s}`} rotulo={`Assumir ${artC(s)}`} onPress={assumir}>Assumir</Botao>
     </View>
   );
 }
