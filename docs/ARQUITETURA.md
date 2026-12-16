@@ -44,9 +44,13 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app Re
 ├─ src/telas/aovivo/     a partida ao vivo: relógio (relogio.ts chama passo() do motor), painel de LED, narrador,
 │                        barra de controles e painel de trocas; o estado da tela (vv) fica em estado.ts
 ├─ src/componentes/      o kit das telas: texto, súmula, seção, aviso, botões, seletor, segmentos, placar, camisa…
-├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes
+├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes;
+│                        useEscuro: um só ouvinte do modo claro/escuro para o app todo
+├─ src/linhas.ts         linhas de lista que só redesenham quando o que mostram muda (ao vivo e Mercado)
+├─ src/aosPoucos.ts      listas longas abertas aos poucos: primeiro o que cabe na tela, o resto logo depois
 ├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)
-├─ e2e/                  Playwright no export web do app: uma carreira do começo e a paridade com a versão web
+├─ e2e/                  Playwright no export web do app: uma carreira do começo, a partida ao vivo, a paridade
+│                        com a versão web e o axe (acessibilidade) nas telas
 └─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
 

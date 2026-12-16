@@ -1,19 +1,20 @@
 // Peças da aba Mercado: selo de força (cheio, ou só o contorno no potencial), overall com a faixa e o potencial, a linha de
 // jogador com as três colunas, o cartão de grupo (.gr), a proposta (.prop), rótulo com seletor e a fileira de botões.
 // Versão web: linhaMerc e ovPotHTML em mercado.js; .pr.mr, .f.op, .gr, .mprop e .macoes em 07-jogo.css.
-import {useEffect, useRef, type ComponentProps, type ReactNode} from "react";
-import {Pressable, StyleSheet, Text, View, useColorScheme, type StyleProp, type ViewInstance, type ViewStyle} from "react-native";
+import {memo, useEffect, useRef, type ComponentProps, type ReactNode} from "react";
+import {Pressable, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle} from "react-native";
 import {LIVRE} from "@jogo/motor/engine/mercado";
 import type {Jogador, Jogo, Setor, Sigla} from "@jogo/motor/tipos";
 import {Botao, Camisa, Cartao, Pos, T, corSetor} from "../../componentes";
-import {FIXAS, texto, titulo, useCores} from "../../tema";
+import {FIXAS, texto, titulo, useCores, useEscuro} from "../../tema";
 import {useRolagem} from "../../rolagem";
 import {infoLinha, ovPot, type Cls, type Col, type ParaPot} from "./logica";
 import {mv} from "./estado";
+import {useLinhasGuardadas} from "../../linhas";
 
 /** cores da aba que mudam com o modo: o laranja de alerta (insatisfeito, pouco espaço) e o fundo da janela aberta */
 export function useCoresMerc() {
-  const escuro = useColorScheme() === "dark";
+  const escuro = useEscuro();
   return {am: escuro ? "#f08a3c" : "#b8560d", janOn: escuro ? "#143222" : "#e6f4ec"};
 }
 
@@ -32,14 +33,14 @@ const FAIXAS: [number, string, string, string, string][] = [
 // tamanhos: o da linha de jogador (.pr .nv), o comum (.nv) e o da ficha
 const TAM = {linha: {h: 30, f: 19, r: 8, w: 43}, comum: {h: 26, f: 17, r: 7, w: 34}, ficha: {h: 38, f: 25, r: 9, w: 56}};
 /** selo de força; o do potencial (pot) é só o contorno, verde quando ainda vai crescer */
-export function Nv({f, tam = "linha", pot}: {f: number; tam?: keyof typeof TAM; pot?: "fixo" | "cresce"}) {
-  const escuro = useColorScheme() === "dark", c = useCores(), x = FAIXAS.find(([m]) => f >= m)!, t = TAM[tam];
+export const Nv = memo(function Nv({f, tam = "linha", pot}: {f: number; tam?: keyof typeof TAM; pot?: "fixo" | "cresce"}) {
+  const escuro = useEscuro(), c = useCores(), x = FAIXAS.find(([m]) => f >= m)!, t = TAM[tam];
   return (
     <Text accessibilityLabel={`${pot ? "potencial" : "força"} ${f}`} maxFontSizeMultiplier={1.3} style={[estilos.nv, {minHeight: t.h, lineHeight: pot ? t.h - 3 : t.h, minWidth: t.w, fontSize: t.f, borderRadius: t.r},
       pot ? {borderWidth: 1.5, borderColor: pot === "cresce" ? c.win : c.line, color: pot === "cresce" ? c.win : c.muted}
         : {backgroundColor: escuro ? x[3] : x[1], color: escuro ? x[4] : x[2]}]}>{f}</Text>
   );
-}
+});
 /** overall (com a faixa que pode atingir na temporada, pela forma) e potencial da carreira */
 export function OvPot({G, p}: {G: Jogo; p: ParaPot}) {
   const o = ovPot(G, p);
@@ -101,6 +102,16 @@ export function LinhaMerc({G, p, cols, sel, aoTocar}: {G: Jogo; p: Jogador; cols
       </Pressable>
     </View>
   );
+}
+/** as linhas guardadas (linhas.ts) de uma lista do mercado: ao abrir um jogador ou mostrar mais, só redesenham as linhas que
+ * mudaram (as deps são tudo o que a linha mostra) */
+export function useLinhasMerc() {
+  const guarda = useLinhasGuardadas();
+  return (G: Jogo, p: Jogador, cols: Col[], sel: boolean, aoTocar: () => void) => {
+    const o = ovPot(G, p);
+    return guarda(String(p.id), [sel, sel && mv.rolar, G.clube, p.c, p.s, p.pos, p.n, infoLinha(G, p), o.ov, o.lo, o.hi, o.pt, o.sobe, o.cresce, ...cols.flatMap(k => [k.v, k.r, k.cls])],
+      <LinhaMerc G={G} p={p} cols={cols} sel={sel} aoTocar={aoTocar} />);
+  };
 }
 
 // ---------- cartões e propostas ----------

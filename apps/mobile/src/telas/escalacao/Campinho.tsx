@@ -1,7 +1,7 @@
 // Prancheta: os titulares no campo, na formação escalada (ataque em cima, goleiro embaixo), com a camisa, o número, a
 // força e o nome curto (o capitão com o C). Versão web: campinhoHTML em painel.js e .campinho/.tk em 07-jogo.css
 import {useState} from "react";
-import {StyleSheet, Text, View, useColorScheme} from "react-native";
+import {StyleSheet, Text, View} from "react-native";
 import Svg, {Defs, Ellipse, LinearGradient, Path, Rect, Stop} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
 import {disp} from "@jogo/motor/engine/nucleo";
@@ -9,7 +9,7 @@ import {capEsc, corGoleiro, formacaoDe, nomeCurto} from "@jogo/motor/consultas";
 import {txt} from "@jogo/motor/texto";
 import type {Id, Jogador, Jogo, Setor} from "@jogo/motor/tipos";
 import {Camisa, CamisaGoleiro, Selo} from "../../componentes";
-import {FIXAS, texto, titulo} from "../../tema";
+import {FIXAS, texto, titulo, useEscuro} from "../../tema";
 
 // grama do campinho em 12 faixas (claro, escuro)
 const FAIXAS = {claro: ["#30955a", "#2b8a50"], escuro: ["#1d5c35", "#1a5531"]};
@@ -54,7 +54,7 @@ function Titular({G, p, cap}: {G: Jogo; p: Jogador; cap: boolean}) {
 }
 
 export function Campinho({G, ids}: {G: Jogo; ids: Id[]}) {
-  const [w, setW] = useState(0), faixas = FAIXAS[useColorScheme() === "dark" ? "escuro" : "claro"], cap = capEsc(G);
+  const [w, setW] = useState(0), faixas = FAIXAS[useEscuro() ? "escuro" : "claro"], cap = capEsc(G);
   const por: Record<Setor, Jogador[]> = {G: [], D: [], M: [], A: []};
   for (const id of ids) por[G.P[id].s]?.push(G.P[id]);
   const leitura = ids.length ? `Em campo, ${formacaoDe(G, ids)}: ${ids.map(id => G.P[id].n).join(", ")}` : "Ninguém escalado";

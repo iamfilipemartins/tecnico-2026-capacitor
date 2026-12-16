@@ -20,7 +20,8 @@ export function TelaTabela() {
       <View style={{marginTop: (G.fase === "fim" && G.resumo) || G.aviso ? 14 : 4}}>
         <Segmento rotulo="Competição" opcoes={OPCOES} valor={d} aoMudar={v => mudarUi(u => { u.divTab = v; })} />
       </View>
-      {d === "C" ? <Copa /> : <Serie d={d} />}
+      {/* outra série é outra tabela (as listas de baixo chegam logo depois da classificação) */}
+      {d === "C" ? <Copa /> : <Serie key={d} d={d} />}
     </View>
   );
 }

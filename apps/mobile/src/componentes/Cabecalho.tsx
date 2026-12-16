@@ -1,5 +1,6 @@
 // Cabeçalho: gramado cortado em faixas, a camisa do clube e uma faixa listrada nas cores dele, como um cachecol
 // (versão web: apps/web/src/ui/estilos/02-cabecalho.css). A faixa da barra de status fica com a Tela.
+import {memo} from "react";
 import {StyleSheet, Text, useWindowDimensions, View} from "react-native";
 import Svg, {Circle, Path, Polygon} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
@@ -19,7 +20,7 @@ function Bola({tam}: {tam: number}) {
   );
 }
 
-export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: string; linhas: string[]}) {
+function Desenho({clube, nome, linhas}: {clube: Sigla | null; nome: string; linhas: string[]}) {
   // em tela larga, como .top .wrap da versão web: a coluna de 960 no meio, margem de max(16px, 3vw), o nome até 46
   // (clamp(30px, 7vw, 46px)) e a camisa de 60 a partir de 560 de largura
   const c = useCores(), cl = clube ? CLUBES[clube] : null, larg = useWindowDimensions().width;
@@ -44,6 +45,8 @@ export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: str
     </View>
   );
 }
+/** o cabeçalho só redesenha quando o clube, o nome ou as linhas mudam (não a cada toque nas abas) */
+export const Cabecalho = memo(Desenho, (a, b) => a.clube === b.clube && a.nome === b.nome && a.linhas.join("\n") === b.linhas.join("\n"));
 const estilos = StyleSheet.create({
   campo: {paddingBottom: 16, overflow: "hidden"},
   faixas: {flex: 1, flexDirection: "row"},

@@ -8,6 +8,7 @@ import {T, comAlfa} from "../../componentes";
 import {texto, useCores, useTinta} from "../../tema";
 import {Cartaozinho} from "./Marcas";
 import {nomeLance, type JogoBase} from "./logica";
+import {useLinhasGuardadas} from "../../linhas";
 
 const MARCA: Record<TipoEvento, string> = {gol: "⚽", am: "", vm: "", les: "✚", sub: "⇄", gk: "🧤", pp: "❌"};
 const TIPO: Record<TipoEvento, string> = {gol: "gol", am: "cartão amarelo", vm: "cartão vermelho", les: "lesão", sub: "substituição", gk: "goleiro improvisado", pp: "pênalti perdido"};
@@ -40,7 +41,7 @@ function linhas(G: Jogo, j: JogoBase, cor: {win: string; loss: string; muted: st
 }
 
 export function Eventos({G, j}: {G: Jogo; j: JogoBase}) {
-  const c = useCores(), t = useTinta();
+  const c = useCores(), t = useTinta(), guarda = useLinhasGuardadas();  // ao vivo, os lances que já estavam não redesenham
   if (!j.ev.length) return <T v="peq" tam={15} muted style={estilos.nada}>Sem gols nem cartões.</T>;
   const col = linhas(G, j, {win: c.win, loss: c.loss, muted: t.muted, line: t.line}), fio = comAlfa(t.line, 0.6);
   const coluna = (l: Lado) => (
@@ -54,11 +55,11 @@ export function Eventos({G, j}: {G: Jogo; j: JogoBase}) {
             {x.nota ? <Text maxFontSizeMultiplier={1.3} style={[estilos.nota, {color: x.t === "sub" ? t.ink : t.muted}, l === "a" && {textAlign: "right"}]}>{x.nota}</Text> : null}
           </View>
         );
-        return (
+        return guarda(`${x.k}`, [x.leitura, l, i > 0, t.ink, t.muted, t.line, c], (
           <View key={x.k} accessible accessibilityLabel={x.leitura} style={[estilos.li, i > 0 && {borderTopWidth: 1, borderTopColor: fio}]}>
             {l === "h" ? <>{mk}{mi}{nm}</> : <>{nm}{mi}{mk}</>}
           </View>
-        );
+        ));
       }) : <View style={estilos.vazio}><T v="peq" tam={14} muted>—</T></View>}
     </View>
   );

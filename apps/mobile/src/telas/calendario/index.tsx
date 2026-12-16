@@ -2,7 +2,7 @@
 // mês: dia da semana e data, competição, adversário (casa ou fora), resultado colorido e o próximo jogo, que vai para o
 // meio da tela ao abrir a aba. Versão web: pCal e linhaCal em calendario.js
 import {useEffect, useRef, type ReactNode, type RefObject} from "react";
-import {StyleSheet, View, useColorScheme, type ViewInstance} from "react-native";
+import {StyleSheet, View, type ViewInstance} from "react-native";
 import {FINAL_COPA} from "@dados";
 import type {Jogador} from "@jogo/motor/tipos";
 import {lesionado, semanasFora} from "@jogo/motor/engine/nucleo";
@@ -12,15 +12,19 @@ import {nomeC} from "@jogo/motor/texto";
 import {useJogo} from "../../jogo";
 import {useRolagem} from "../../rolagem";
 import {Camisa, Cartao, T} from "../../componentes";
-import {FIXAS, titulo, useCores} from "../../tema";
+import {FIXAS, titulo, useCores, useEscuro} from "../../tema";
 import {adversario, ddmm, falaJogo, porMes} from "./logica";
+import {useAosPoucos} from "../../aosPoucos";
 
 export function TelaCalendario() {
   const G = useJogo(), rol = useRolagem(), proxRef = useRef<ViewInstance>(null);
   // ao abrir a aba, o próximo jogo vai para o meio da tela
   useEffect(() => { const id = requestAnimationFrame(() => rol.rolarAte(proxRef)); return () => cancelAnimationFrame(id); }, [rol]);
+  const xs = G ? agendaClube(G) : [], prox = xs.find(x => !x.res && !x.futuro && !x.passado);
+  // ao abrir, os jogos até uma tela depois do próximo (que vai para o meio da tela); os outros logo depois
+  const lim = useAosPoucos(xs.length, 50, prox ? xs.indexOf(prox) + 1 : 0);
   if (!G) return <View />;
-  const xs = agendaClube(G), prox = xs.find(x => !x.res && !x.futuro && !x.passado), el = elencoDe(G, G.clube);
+  const el = elencoDe(G, G.clube);
   const cans = el.filter(p => p.dg).sort((a, b) => (b.dg ?? 0) - (a.dg ?? 0)), les = el.filter(lesionado).sort((a, b) => (a.lv ?? 0) - (b.lv ?? 0));
   return (
     <View>
@@ -40,7 +44,7 @@ export function TelaCalendario() {
           <Fichas ps={les} txt={p => { const n = semanasFora(p); return `${nomeCurto(p.n)} · ${n} semana${n > 1 ? "s" : ""} · volta a partir de ${ddmm(p.lv ?? 0)}`; }} />
         </Cartao>
       ) : null}
-      {porMes(xs).map(m => (
+      {porMes(xs.slice(0, lim)).map(m => (
         <View key={m.rot}>
           <T accessibilityRole="header" aria-level={2} style={estilos.mes}>{m.rot}</T>
           <Cartao style={estilos.gr}>
@@ -62,7 +66,7 @@ function Fichas({ps, txt}: {ps: Jogador[]; txt: (p: Jogador) => ReactNode}) {
 const MAX = 1.3;
 /** um jogo: dia, competição (e a semana com 2 jogos), adversário e resultado (ou "próximo jogo") */
 function LinhaJogo({x, k, prox, refProx}: {x: JogoAgenda; k: number; prox: boolean; refProx?: RefObject<ViewInstance | null>}) {
-  const G = useJogo()!, c = useCores(), escuro = useColorScheme() === "dark", {adv, onde} = adversario(G, x), rs = x.res;
+  const G = useJogo()!, c = useCores(), escuro = useEscuro(), {adv, onde} = adversario(G, x), rs = x.res;
   const corRes = rs?.r === "V" ? c.win : rs?.r === "D" ? c.loss : c.ink;
   const fundoRes = rs?.r === "V" ? (escuro ? "#173a26" : "#e3f3e8") : rs?.r === "D" ? (escuro ? "#3e1b1b" : "#fbe5e5") : c.panel;
   return (

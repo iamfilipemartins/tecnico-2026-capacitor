@@ -4,13 +4,13 @@
 // um de linha no gol ou o time sem goleiro). O que entra no painel (e quem fica selecionado) vem do motor (painelTrocas);
 // aqui, o desenho. Versão web: trocaHTML em vivo.js, os toques em acoes.js e .troca/.linhas em 03-partida.css
 import type {ReactNode} from "react";
-import {Pressable, StyleSheet, Text, View, useColorScheme} from "react-native";
+import {Pressable, StyleSheet, Text, View} from "react-native";
 import {efeitoTroca, fecharTrocas, ficarSemTroca, goleiroDoBanco, improvisarNoGol, painelTrocas, seguirSemGoleiro, selecionar, substituir} from "@jogo/motor/aovivo";
 import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {NOMES_POS, qtd} from "@jogo/motor/comandos";
 import type {Escalacao, Id, Jogador, PorSetor, Setor} from "@jogo/motor/tipos";
 import {Botao, Detalhes, Pos, T} from "../../componentes";
-import {SuperficieCtx, texto, useCores} from "../../tema";
+import {SuperficieCtx, texto, useCores, useEscuro} from "../../tema";
 import {useJogo} from "../../jogo";
 import {Cartaozinho} from "../rodada/Marcas";
 import {agirVivo, mudarVivo, vv} from "./estado";
@@ -33,7 +33,7 @@ function Sinal({x}: {x: number}) {
 }
 /** fôlego: o número em destaque, amarelo abaixo de 70% e vermelho abaixo de 50% (as faixas das barras da escalação) */
 function Folego({v}: {v: number}) {
-  const c = useCores(), escuro = useColorScheme() === "dark", n = Math.round(v);
+  const c = useCores(), escuro = useEscuro(), n = Math.round(v);
   return <>fôlego <Text style={[estilos.b, {color: n < 50 ? c.loss : n < 70 ? FOLEGO_MD[escuro ? 1 : 0] : c.ink}]}>{n}%</Text></>;
 }
 
@@ -50,7 +50,7 @@ interface PropsLinha {
 }
 /** as mesmas linhas das escalações: posição, nome com as habilidades, marcas e força (toque para escolher) */
 function Linha({p, L, testID, on = false, marcas = [], extra, leitura = "", aoTocar}: PropsLinha) {
-  const c = useCores(), escuro = useColorScheme() === "dark", forte = on ? estilos.forte : null;
+  const c = useCores(), escuro = useEscuro(), forte = on ? estilos.forte : null;
   const fala = [`${p.pos} ${p.n}`, p.hab.length ? p.hab.join("/") : "", `força ${p.f}`, marcas.includes("cartao") ? "amarelo" : "", leitura].filter(Boolean).join(", ");
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={fala} aria-pressed={on} accessibilityState={{selected: on}} onPress={aoTocar}
@@ -83,7 +83,7 @@ const Pe = ({aposTexto, children}: {aposTexto?: boolean; children: ReactNode}) =
 const Fechar = () => <Botao testID="vivoFechar" style={estilos.botao} onPress={() => mudarVivo(fecharTrocas)}>Fechar</Botao>;
 
 export function PainelTrocas() {
-  const G = useJogo(), escuro = useColorScheme() === "dark";
+  const G = useJogo(), escuro = useEscuro();
   const T0 = G?.partida ? painelTrocas(G, vv) : null;
   if (!G || !T0) return null;
   const {P, lesionados, contagem: c0, forca: agora} = T0, L = P.L[T0.l], m = G.partida!.min;

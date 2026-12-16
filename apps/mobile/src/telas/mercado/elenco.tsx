@@ -19,8 +19,9 @@ import {Seletor, T} from "../../componentes";
 import {useCores} from "../../tema";
 import {mudarUi} from "../../ui";
 import {fazer, mudarMv, mv} from "./estado";
-import {B, Bt, BtPerigo, ComCamisa, Ferramentas, Gr, LinhaMerc, Par, Prop, useCoresMerc} from "./comuns";
+import {B, Bt, BtPerigo, ComCamisa, Ferramentas, Gr, Par, Prop, useCoresMerc, useLinhasMerc} from "./comuns";
 import {colsMeu, espaco, garoto, opsAnos, opsSal} from "./logica";
+import {useAosPoucos} from "../../aosPoucos";
 
 /** abre a ficha do jogador */
 export const verFicha = (id: number) => mudarUi(u => { u.ficha = id; u.fichaCmp = null; });
@@ -37,26 +38,29 @@ export function ElencoMerc({G}: {G: Jogo}) {
     for (const p of ps) enviarProposta(G, "renova", p.id, 0, salMercado(G, p), 0);
     return {msg: `${conta(ps.length, "proposta enviada", "propostas enviadas")}: resposta ${quandoResposta(G)}.`};
   });
+  // ao abrir a aba, só as linhas que cabem numa tela; as outras (e os emprestados e a base) logo depois
+  const lim = useAosPoucos(el.length, 80), linha = useLinhasMerc();
+  let antes = 0;
   return (
     <View testID="merc-elenco">
       <T v="peq" tam={14} muted style={estilos.mres}>{res}. Toque num jogador para propor renovação ou salário, listar como negociável, emprestar ou dispensar. A categoria de base fica no fim da lista.</T>
       {ins ? <Ferramentas style={{marginTop: 10}}><Bt testID="merc-ajtodos" onPress={ajTodos}>{`Propor o salário de mercado ${ins === 1 ? "ao insatisfeito" : `aos ${ins} insatisfeitos`}`}</Bt></Ferramentas> : null}
       {SETORES.map(([st, nome]) => {
-        const ps = el.filter(p => p.s === st).sort((a, b) => b.ce - a.ce);
+        const ps = el.filter(p => p.s === st).sort((a, b) => b.ce - a.ce), ate = Math.max(0, lim - antes);
+        antes += ps.length;
         if (!ps.length) return null;
         return (
           <Gr key={st} titulo={nome} qt={ps.length} setor={st} testID={`merc-setor-${st}`}>
-            {ps.map(p => (
+            {ps.slice(0, ate).map(p => (
               <View key={p.id}>
-                <LinhaMerc G={G} p={p} cols={colsMeu(G, p)} sel={mv.sel === p.id} aoTocar={() => tocarLinha(p.id)} />
+                {linha(G, p, colsMeu(G, p), mv.sel === p.id, () => tocarLinha(p.id))}
                 {mv.sel === p.id ? <AcoesMeu key={`${p.id}:${mv.pre?.sal ?? ""}`} G={G} p={p} /> : null}
               </View>
             ))}
           </Gr>
         );
       })}
-      <Emprestados G={G} />
-      <Base G={G} />
+      {lim < el.length ? null : <><Emprestados G={G} /><Base G={G} /></>}
     </View>
   );
 }

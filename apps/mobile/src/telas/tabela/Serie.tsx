@@ -9,6 +9,7 @@ import {Cartao, T, comAlfa} from "../../componentes";
 import {SuperficieCtx, useCores, type Cores} from "../../tema";
 import {NOME_RES, estadoTabela, listasSerie, proxLiga, tabelaDe, ultimos, zona, type Zona} from "./logica";
 import {Bolinha, Cartoes, Conta, Nota, Sw, TabelaNomes, Titulo} from "./pecas";
+import {useDepois} from "../../aosPoucos";
 
 /** amarelo do playoff e do próximo adversário */
 const AMARELO = "#e0b000";
@@ -18,6 +19,8 @@ const NOME_ZONA = {up: "zona de acesso direto", po: "zona do playoff", dn: "zona
 export function Serie({d}: {d: Div}) {
   const G = useJogo()!, t = tabelaDe(G, d), px = proxLiga(G, d), adv = px ? (px.h === G.clube ? px.a : px.h) : null;
   const L = listasSerie(G, t), media = (p: Jogador) => Math.round((mediaNota(G, p) ?? 0) * 10) / 10;
+  // as listas de artilharia, assistências, cartões e notas ficam embaixo da classificação: chegam logo depois dela
+  const depois = useDepois();
   return (
     <View>
       <View style={estilos.cab}>
@@ -28,22 +31,24 @@ export function Serie({d}: {d: Div}) {
       <Classificacao G={G} d={d} t={t} adv={adv} />
       <Legenda d={d} adv={!!adv} />
 
-      <Titulo>Artilharia da Série {d}</Titulo>
-      {L.art.length ? <TabelaNomes testID="tab-art" linhas={L.art.map(p => ({p, valor: <Conta n={p.g} rot="gols" eu={p.c === G.clube} />, fala: `${p.g} gols`}))} />
-        : <T muted style={estilos.vazio}>Ainda sem gols.</T>}
-      <Titulo>Assistências da Série {d}</Titulo>
-      {L.gar.length ? <TabelaNomes linhas={L.gar.map(p => ({p, valor: <Conta n={p.as} rot="assist." eu={p.c === G.clube} />, fala: `${p.as} assistências`}))} />
-        : <T muted style={estilos.vazio}>Nenhuma assistência ainda.</T>}
-      <Titulo>Cartões da Série {d}</Titulo>
-      {L.car.length ? <TabelaNomes linhas={L.car.map(p => ({p, valor: <Cartoes ca={p.ca || 0} cv={p.cv || 0} />, fala: `${p.ca || 0} amarelos e ${p.cv || 0} vermelhos`}))} />
-        : <T muted style={estilos.vazio}>Ninguém levou cartão ainda.</T>}
-      <Titulo>Melhores notas da Série {d}</Titulo>
-      {L.med.length ? (
-        <>
-          <TabelaNomes linhas={L.med.map(p => ({p, valor: <Nota n={media(p)} />, fala: `média ${virg(media(p).toFixed(1))}`}))} />
-          <T muted tam={13} style={estilos.vazio}>Média das notas no campeonato, com pelo menos um terço dos jogos.</T>
-        </>
-      ) : <T muted style={estilos.vazio}>As notas aparecem depois das primeiras rodadas.</T>}
+      {depois ? <>
+        <Titulo>Artilharia da Série {d}</Titulo>
+        {L.art.length ? <TabelaNomes testID="tab-art" linhas={L.art.map(p => ({p, valor: <Conta n={p.g} rot="gols" eu={p.c === G.clube} />, fala: `${p.g} gols`}))} />
+          : <T muted style={estilos.vazio}>Ainda sem gols.</T>}
+        <Titulo>Assistências da Série {d}</Titulo>
+        {L.gar.length ? <TabelaNomes linhas={L.gar.map(p => ({p, valor: <Conta n={p.as} rot="assist." eu={p.c === G.clube} />, fala: `${p.as} assistências`}))} />
+          : <T muted style={estilos.vazio}>Nenhuma assistência ainda.</T>}
+        <Titulo>Cartões da Série {d}</Titulo>
+        {L.car.length ? <TabelaNomes linhas={L.car.map(p => ({p, valor: <Cartoes ca={p.ca || 0} cv={p.cv || 0} />, fala: `${p.ca || 0} amarelos e ${p.cv || 0} vermelhos`}))} />
+          : <T muted style={estilos.vazio}>Ninguém levou cartão ainda.</T>}
+        <Titulo>Melhores notas da Série {d}</Titulo>
+        {L.med.length ? (
+          <>
+            <TabelaNomes linhas={L.med.map(p => ({p, valor: <Nota n={media(p)} />, fala: `média ${virg(media(p).toFixed(1))}`}))} />
+            <T muted tam={13} style={estilos.vazio}>Média das notas no campeonato, com pelo menos um terço dos jogos.</T>
+          </>
+        ) : <T muted style={estilos.vazio}>As notas aparecem depois das primeiras rodadas.</T>}
+      </> : null}
     </View>
   );
 }

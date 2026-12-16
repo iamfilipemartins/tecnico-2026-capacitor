@@ -1,8 +1,8 @@
 // Cores e fontes da versão web (apps/web/src/ui/estilos: 01-base.css e a camada de jogo, 07-jogo.css), nos dois modos.
 // A tela é o gramado (faixas campo1/campo2, texto em giz) e o conteúdo fica em súmulas (cartões) com a tinta escura
 // (ou clara, no modo escuro). Cada texto pega a cor da superfície em que está: useTinta().
-import {createContext, useContext} from "react";
-import {useColorScheme} from "react-native";
+import {createContext, useContext, useSyncExternalStore} from "react";
+import {Appearance} from "react-native";
 
 const claro = {
   // súmula: fundo, tinta, texto secundário, fios, painel (fundo de destaque dentro da súmula), linha escolhida, aviso
@@ -32,7 +32,16 @@ export const FIXAS = {
 };
 export type Cores = typeof claro;
 
-export function useCores(): Cores { return useColorScheme() === "dark" ? escuro : claro; }
+// o modo do sistema (claro ou escuro), com um ouvinte só para o app todo; cada componente lê o valor guardado. (No
+// export web, o useColorScheme lê a media query a cada desenho e põe um ouvinte nela em cada componente que o usa:
+// centenas por aba, ligados e desligados a cada troca de aba.)
+let modo = Appearance.getColorScheme();
+const ouvintesModo = new Set<() => void>();
+Appearance.addChangeListener(({colorScheme}) => { modo = colorScheme; for (const f of ouvintesModo) f(); });
+const assinarModo = (f: () => void) => { ouvintesModo.add(f); return () => { ouvintesModo.delete(f); }; };
+/** true no modo escuro do sistema (o mesmo que useColorScheme() === "dark") */
+export const useEscuro = () => useSyncExternalStore(assinarModo, () => modo) === "dark";
+export function useCores(): Cores { return useEscuro() ? escuro : claro; }
 
 /** onde o conteúdo está: sobre a grama (texto em giz) ou numa súmula (tinta) */
 export type Superficie = "grama" | "sumula";

@@ -13,9 +13,10 @@ import type {Jogador, Jogo, Setor} from "@jogo/motor/tipos";
 import {Botao, Cartao, Segmento, Seletor, T, type Opcao} from "../../componentes";
 import {texto, useCores} from "../../tema";
 import {fazer, mv, type FiltroBusca, type OrdemBusca} from "./estado";
-import {B, Bt, Ferramentas, Gr, LinhaMerc, Par} from "./comuns";
+import {B, Bt, Ferramentas, Gr, Par, useLinhasMerc} from "./comuns";
 import {Macoes, Pm, tocarLinha, verFicha} from "./elenco";
 import {ORD_TXT, buscaLista, opsAnos, opsSal, opsValor, situacao} from "./logica";
+import {useAosPoucos} from "../../aosPoucos";
 
 const SETS: [Setor, string][] = [["G", "Goleiros"], ["D", "Defesa"], ["M", "Meio"], ["A", "Ataque"]];
 const FILS: Opcao<FiltroBusca>[] = [{v: "todos", rot: "Todos"}, {v: "neg", rot: "Negociáveis"}, {v: "caixa", rot: "Valor no meu caixa"}, {v: "livres", rot: "Sem clube"}];
@@ -45,27 +46,30 @@ export function Busca({G}: {G: Jogo}) {
           <Par rot="Ordenar por"><Seletor rotulo="Ordenar por" testID="merc-ord" valor={mv.ord} opcoes={ORDS} aoMudar={v => filtrar(() => { mv.ord = v; })} /></Par>
         </View>
       </Cartao>
-      <Lista G={G} mais={() => { mv.lim = (mv.lim || 50) + 50; redesenhar(); }} />
+      {/* outro filtro é outra lista (a nova abre aos poucos) */}
+      <Lista key={[mv.set, mv.fil, mv.nome, mv.pot, mv.ord].join("|")} G={G} mais={() => { mv.lim = (mv.lim || 50) + 50; redesenhar(); }} />
     </View>
   );
 }
 /** a lista da busca, o "mostrar mais" e a contagem */
 function Lista({G, mais}: {G: Jogo; mais: () => void}) {
-  const {ps, n, lim, M, nome} = buscaLista(G, mv);
+  const {ps, n, lim, M, nome} = buscaLista(G, mv), ate = useAosPoucos(ps.length, 80);  // ao abrir, as linhas de uma tela; o resto logo depois
+  const linha = useLinhasMerc();
   if (!n) return <T v="peq" tam={14} muted style={estilos.mres}>Ninguém encontrado{nome ? " com esse nome" : ""}{mv.pot ? ` com potencial ${mv.pot} ou mais` : ""}.</T>;
   return (
     <View>
       <Gr style={{marginTop: 12}} testID="merc-lista">
-        {ps.map(p => (
+        {ps.slice(0, ate).map(p => (
           <View key={p.id}>
-            <LinhaMerc G={G} p={p} sel={mv.sel === p.id} aoTocar={() => tocarLinha(p.id)}
-              cols={[{v: virg1(valorDe(G, p)), r: "valor (mi)"}, {v: salCurto(salMercado(G, p)), r: "salário/mês"}, situacao(p, M)]} />
+            {linha(G, p, [{v: virg1(valorDe(G, p)), r: "valor (mi)"}, {v: salCurto(salMercado(G, p)), r: "salário/mês"}, situacao(p, M)], mv.sel === p.id, () => tocarLinha(p.id))}
             {mv.sel === p.id ? <AcoesBusca key={`${p.id}:${mv.pre?.v ?? ""}:${mv.pre?.sal ?? ""}`} G={G} p={p} M={M} /> : null}
           </View>
         ))}
       </Gr>
-      {n > lim ? <Botao testID="merc-mais" onPress={mais} style={{marginTop: 12}}>{`Mostrar mais ${Math.min(50, n - lim)} (de ${n - lim} restantes)`}</Botao> : null}
-      <T v="peq" tam={14} muted style={estilos.mres}>{n > lim ? `Mostrando ${lim} de ${n}, ${ORD_TXT[mv.ord]}.` : `${conta(n, "jogador", "jogadores")}.`} Valor de mercado em R$ milhões; salário de mercado por mês.</T>
+      {ate < ps.length ? null : <>
+        {n > lim ? <Botao testID="merc-mais" onPress={mais} style={{marginTop: 12}}>{`Mostrar mais ${Math.min(50, n - lim)} (de ${n - lim} restantes)`}</Botao> : null}
+        <T v="peq" tam={14} muted style={estilos.mres}>{n > lim ? `Mostrando ${lim} de ${n}, ${ORD_TXT[mv.ord]}.` : `${conta(n, "jogador", "jogadores")}.`} Valor de mercado em R$ milhões; salário de mercado por mês.</T>
+      </>}
     </View>
   );
 }

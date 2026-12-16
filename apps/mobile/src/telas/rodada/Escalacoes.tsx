@@ -8,11 +8,12 @@ import {Pos} from "../../componentes";
 import {SOMBRA, SuperficieCtx, texto, titulo, useCores} from "../../tema";
 import {Cartaozinho, Nota, Sw, notaTxt} from "./Marcas";
 import {craqueDe, nomeLance, type JogoBase} from "./logica";
+import {useLinhasGuardadas} from "../../linhas";
 
 const ORDEM = {G: 0, D: 1, M: 2, A: 3};
 
 function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: Lado; cq: Id | null}) {
-  const c = useCores(), ev = j.ev, L = j.L![l], dir = l === "a";
+  const c = useCores(), ev = j.ev, L = j.L![l], dir = l === "a", guarda = useLinhasGuardadas();  // ao vivo, só redesenha quem mudou
   // quem foi improvisado no gol aparece entre os goleiros, como G (com a posição de origem embaixo)
   const imp = new Map(ev.filter(e => e[1] === "gk" && e[3] === l).map(e => [e[2], e[0]])), pos = (id: Id) => imp.has(id) ? "G" : G.P[id].s;
   const s = l === "h" ? j.h : j.a, ini = [...L.ini].sort((x, y) => ORDEM[pos(x)] - ORDEM[pos(y)] || +imp.has(x) - +imp.has(y));
@@ -54,11 +55,11 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
       </View>
     );
     const f = <View style={[estilos.f, nota == null && {alignItems: dir ? "flex-start" : "flex-end"}]}>{nota != null ? <Nota n={nota} craque={craque} larg={34} alt={21} tam={12} /> : <Text maxFontSizeMultiplier={1.3} style={[estilos.forca, {color: c.muted}]}>{p.f}</Text>}</View>;
-    return (
+    return guarda(`${id}:${ent ?? ""}`, [p, saiu, g, am, vm, les, pp, sai, fol, nota, craque, imp.get(id), ent, l, c], (
       <View key={id} accessible accessibilityLabel={leitura} style={[estilos.li, {borderBottomColor: c.line}, ent != null && {backgroundColor: c.sel}]}>
         {dir ? <>{f}{nm}{ps}</> : <>{ps}{nm}{f}</>}
       </View>
-    );
+    ));
   };
   return (
     <View style={[estilos.time, dir ? [estilos.timeA, {borderLeftColor: c.line}] : null]}>
