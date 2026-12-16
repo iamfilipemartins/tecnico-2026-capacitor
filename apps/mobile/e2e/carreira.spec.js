@@ -1,5 +1,5 @@
-// Uma carreira do começo no app (export web): escolher o clube, ler as regras, jogar a 1ª rodada, passar por todas
-// as abas e ver o jogo continuar depois de recarregar. Nenhum erro no console.
+// Uma carreira do começo no app (export web): escolher o clube, ler as regras, jogar a 1ª rodada (ao vivo, pulando para o
+// fim), passar por todas as abas e ver o jogo continuar depois de recarregar. Nenhum erro no console.
 import {expect, test} from "@playwright/test";
 
 test("escolher clube, jogar a rodada 1, abrir as abas e retomar depois de recarregar", async ({page}) => {
@@ -16,7 +16,9 @@ test("escolher clube, jogar a rodada 1, abrir as abas e retomar depois de recarr
   await expect(page.getByText("Tempestade").first()).toBeVisible();
   await expect(page.getByTestId("jogar")).toContainText("rodada 1");
 
-  await page.getByTestId("jogar").click();                 // a rodada inteira (sem jogo ao vivo, por enquanto)
+  await page.getByTestId("jogar").click();                 // a rodada começa ao vivo
+  await expect(page.getByTestId("vivoLed")).toBeVisible();
+  await page.getByTestId("vivoPular").click();             // pula para o fim: o resto é simulado na hora
   await expect(page.getByTestId("jogar")).toHaveText("Siga para a próxima rodada");
   await expect(page.getByTestId("resultados")).toBeVisible();
   await page.getByTestId("jogar").click();                 // volta para a preparação

@@ -78,7 +78,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
 function Assistir({G}: {G: Jogo}) {
   const t = useTinta();
   useEffect(() => { if ((vv.pausa || !andando()) && AppState.currentState === "active") iniciarRelogio(); });
-  const V = G.partida!, m = V.min, forte = {fontFamily: texto(600), color: t.ink};
+  const V = G.partida!, m = V.min, forte = {fontFamily: texto(700), color: t.ink};
   const estado = m === 0 ? "vai começar" : m >= 90 ? "fim" : <><Text style={forte}>{m}'</Text> · ao vivo</>;
   const titulo = (rot: string) => <Text accessibilityRole="header" style={[estilos.asst, {color: t.muted}]}>{rot} · {estado}</Text>;
   const nota = (s: string, k?: number) => <T key={k} v="mini" tam={13} muted style={estilos.asstN}>{s}</T>;
