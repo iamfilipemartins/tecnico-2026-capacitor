@@ -8,7 +8,8 @@ Android e iOS com [Capacitor](https://capacitorjs.com), sem mudar a lógica do j
   temporadas inteiras com sorte fixa e compara o jogo depois de cada passo com o registrado, então nenhuma regra muda
   sem querer.
 - **Base fictícia.** Clubes, jogadores, estádios e clássicos são inventados (`src/data/ficticio.js`). Uma conferência
-  barra nomes reais no código e nas builds. Veja [docs/DADOS.md](docs/DADOS.md).
+  barra nomes reais no código e nas builds. Outra base, e até outro nome para o jogo e o app, pode vir de fora do
+  repositório. Veja [docs/DADOS.md](docs/DADOS.md).
 - **Três jeitos de jogar, do mesmo código.** O app de Android e iOS (Capacitor), a versão web no GitHub Pages
   (instalável na Tela de Início e jogável sem internet) e um HTML único para publicar como artefato.
 
@@ -96,7 +97,7 @@ src/ui/         telas e ações (render, partida ao vivo, mercado, ficha, carrei
 src/save/       compactar e descompactar o jogo, jogos salvos, arquivo e código do jogo, banco do artefato
 src/platform/   web.js (artefato), nativo.js (Capacitor e versão web) e sw-modelo.js (modo offline da versão web)
 src/data/       base.js (leitura) e ficticio.js (a base fictícia)
-scripts/        conferência de nomes reais (a lista fica só como hashes)
+scripts/        conferência de nomes reais (a lista fica só como hashes), ícones e marca do app
 tests/          motor registrado, base fictícia, temporada inteira, salvar e reabrir
 e2e/            Playwright numa tela de iPhone
 android/ ios/   projetos nativos do Capacitor

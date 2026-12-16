@@ -1,4 +1,5 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
+import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {armazem, salvarArquivoNativo} from "@plataforma";
 import {G, S, setBASE, setG} from "../estado.js";
@@ -120,10 +121,10 @@ export function listaHTML() {
 }
 // arquivo do jogo (.json, sem compactação: abre em qualquer navegador). O nome é só o código da carreira, sempre o mesmo:
 // salvar de novo substitui o arquivo da carreira (o clube e o momento ficam dentro dele e na lista de jogos salvos)
-export const nomeArquivo = () => `Tecnico 2026 ${G.cid}.json`;
+export const nomeArquivo = () => `${JOGO.arquivo} ${G.cid}.json`;
 export function arquivoDoJogo() {
   const c = compactar(G);
-  return JSON.stringify({app: "Tecnico 2026", v: 1, carreira: G.cid, clube: G.clube, temporada: G.temp, t: Date.now(), meta: c.meta, jog: c.jog, base: G.custom ? baseTxt() : ""});
+  return JSON.stringify({app: JOGO.arquivo, v: 1, carreira: G.cid, clube: G.clube, temporada: G.temp, t: Date.now(), meta: c.meta, jog: c.jog, base: G.custom ? baseTxt() : ""});
 }
 export let downloads;  // salvar arquivos no Claude (null quando esta tela não pode)
 export async function salvarArquivo() {
@@ -163,9 +164,9 @@ export async function lerCodigo(txt) {
     if (!window.DecompressionStream) throw new Error("Este navegador não abre o código compactado. Use o arquivo do jogo.");
     try { json = await new Response(new Blob([unb64(t.slice(5))]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); } catch (_) { throw new Error(cortado); }
   } else if (tipo === "T26J:") { try { json = new TextDecoder().decode(unb64(t.slice(5))); } catch (_) { throw new Error(cortado); } }
-  else throw new Error(t ? "Isso não parece um jogo salvo do Técnico 2026." : "Cole o código ou abra o arquivo do jogo.");
+  else throw new Error(t ? `Isso não parece um jogo salvo do ${JOGO.nome}.` : "Cole o código ou abra o arquivo do jogo.");
   let o; try { o = JSON.parse(json); } catch (_) { throw new Error(t.startsWith("{") ? "O arquivo está incompleto ou corrompido. Salve o jogo de novo." : cortado); }
-  if (!o || typeof o.meta !== "string" || typeof o.jog !== "string") throw new Error("Isso não parece um jogo salvo do Técnico 2026.");
+  if (!o || typeof o.meta !== "string" || typeof o.jog !== "string") throw new Error(`Isso não parece um jogo salvo do ${JOGO.nome}.`);
   const base = o.base ? lerBaseSalva(o.base) : BASE0, g = descompactar(o.meta, o.jog, base);
   if (!g) throw new Error("Não consegui abrir esse jogo (versão incompatível).");
   return {g, base};

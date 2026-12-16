@@ -1,4 +1,5 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
+import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {BASE, G, S} from "../estado.js";
 import {CLUBES} from "../data/base.js";
@@ -61,7 +62,7 @@ export function pCar() {
   h += `<details class="pn sec regrasd"><summary><h2>Como jogar</h2><span class="muted">regras do jogo</span></summary>${regrasHTML()}</details>`;
   h += `<section class="sec card"><h2>Opções</h2><p class="cid">Carreira <b>${esc(G.cid || "")}</b></p><p class="muted" id="stSalvo" role="status" style="margin:4px 0 0">${esc(S.statusSalvo)}</p>
   <div class="tools"><button type="button" class="pri" id="salvarJogo">Salvar jogo</button><button type="button" id="abrirLista" aria-expanded="${S.listaVis}">Abrir jogo salvo</button><button type="button" id="trocar">Novo jogo / trocar de clube</button></div>
-  <p class="muted" style="margin:0">Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “Tecnico 2026 ${esc(G.cid || "")}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</p>
+  <p class="muted" style="margin:0">Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “${esc(JOGO.arquivo)} ${esc(G.cid || "")}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</p>
   <p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${S.listaVis ? listaHTML() : ""}
   <details><summary>Usar um código em vez do arquivo</summary><p class="muted" style="margin:0 0 8px">O código é um texto longo: copie tudo, sem cortar, e cole na outra versão.</p>
     <div class="tools"><button type="button" id="expGerar">Gerar código do jogo</button><button type="button" id="expCopiar" disabled>Copiar código</button></div>
@@ -73,7 +74,7 @@ export function pCar() {
 }
 export function inicio() {
   const lista = d => Object.values(CLUBES).filter(c => c.d === d).map(c => ({...c, x: forcaXI(BASE, c.s)})).sort((a, b) => b.x - a.x);
-  let h = `<section class="sec"><h2 class="titulo">Escolha seu clube</h2>${S.salvoIncompat && !S.trocando ? '<p class="aviso">Os elencos foram atualizados e o jogo salvo anterior, de uma versão mais antiga, não pode continuar: escolha um clube para começar de novo.</p>' : ""}<p class="muted" style="margin:6px 0 0">O selo mostra a força média do time titular.${S.trocando ? " Começar um novo jogo substitui o progresso atual." : ""}</p>` +
+  let h = `<section class="sec"><h2 class="titulo">Escolha seu clube</h2>${JOGO.intro ? `<p style="margin:6px 0 0">${esc(JOGO.intro)}</p>` : ""}${S.salvoIncompat && !S.trocando ? '<p class="aviso">Os elencos foram atualizados e o jogo salvo anterior, de uma versão mais antiga, não pode continuar: escolha um clube para começar de novo.</p>' : ""}<p class="muted" style="margin:6px 0 0">O selo mostra a força média do time titular.${S.trocando ? " Começar um novo jogo substitui o progresso atual." : ""}</p>` +
     `<details class="carregar"${listaJogos().length ? " open" : ""}><summary>Já tem um jogo? Abra um jogo salvo</summary>${S.trocando ? `<p class="muted" style="margin:0">O jogo atual fica guardado na lista antes de abrir outro.</p>` : ""}` +
     `<p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${listaHTML()}<details class="cod"><summary>Tenho um código em vez do arquivo</summary>${colarCodigo}</details></details>`;
   for (const d of ["A", "B"]) h += `<h3 class="serie">Série ${d}</h3><div class="clubes">${lista(d).map(c => `<button type="button" class="cb" data-c="${c.s}" aria-pressed="${S.escolha === c.s}">${camisa(c.s)}<span${!/[ -]/.test(c.n) && c.n.length > 10 ? ' class="lg"' : ""}>${esc(c.n)}</span>${selo(c.x)}</button>`).join("")}</div>`;

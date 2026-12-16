@@ -47,6 +47,28 @@ DADOS=/caminho/para/minha-base.js npm run build            # → dist-outra-base
 
 Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem com os da base fictícia.
 
+### Outro nome para o jogo
+
+O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):
+
+| Campo | Onde aparece | Padrão |
+|---|---|---|
+| `nome` | título da página, cabeçalho, manifesto da versão web, mensagens de erro ao abrir um jogo salvo | `Técnico 2026` |
+| `arquivo` | começo do nome do arquivo exportado e campo `app` dentro dele | `Tecnico 2026` |
+| `chamada` | primeira linha embaixo do nome, na escolha de clube | vazio |
+| `intro` | parágrafo na escolha de clube e no começo das regras | vazio |
+
+`NOMES.titulo` muda só o título do artefato. Para o app nativo, o nome e o identificador ficam nos projetos Android e
+iOS; aplique outra marca depois de `npm ci` e antes de `npx cap sync`:
+
+```sh
+TITULO="Outro nome" PASTA=/tmp/marca/arte node scripts/gerar-icones.mjs   # ícone e tela de abertura com o nome
+node scripts/aplicar-marca.mjs /caminho/da/marca                          # marca.json e, se houver, nativo/
+```
+
+`marca.json` tem `nome` e `appId`. A pasta `nativo/`, se existir, é copiada por cima do projeto nos mesmos caminhos
+(por exemplo, os ícones gerados pelo `@capacitor/assets`).
+
 ## Trocar a base
 
 Basta outro módulo com as mesmas exportações. Aponte `@dados` para ele em `vite.config.js`, ou edite o gerador. Dentro

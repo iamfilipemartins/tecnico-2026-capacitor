@@ -1,9 +1,12 @@
 // Desenha o ícone e a tela de abertura (assets/*.png) a partir de SVG, com o Chromium do Playwright.
+// TITULO="Outro nome" troca o nome escrito na tela de abertura; PASTA=outra/pasta grava em outro lugar.
 // Depois: npx @capacitor/assets generate  (gera todos os tamanhos para Android e iOS)
 import {chromium} from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
+const TITULO = (process.env.TITULO || "Técnico 2026").toUpperCase().replace(/[<&]/g, ""), PASTA = process.env.PASTA || "assets";
+fs.mkdirSync(PASTA, {recursive: true});
 const VERDE = "#165630", FAIXA = "#1d6a3b", LINHA = "rgba(255,255,255,.55)", ESCURO = "#16301f";
 const fonte = fs.readFileSync(path.resolve("node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2")).toString("base64");
 const bola = (cx, cy, r) => `<g transform="translate(${cx - r} ${cy - r}) scale(${r / 10.6})"><circle cx="12" cy="12" r="10" fill="#fff" stroke="${ESCURO}" stroke-width="1.2"/>
@@ -19,7 +22,7 @@ const campo = (w, h) => {
     <circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="none" stroke="${LINHA}" stroke-width="${e}"/>`;
 };
 const svg = (w, h, corpo) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${corpo}</svg>`;
-const titulo = (w, y, t) => `<text x="${w / 2}" y="${y}" text-anchor="middle" font-family="BSD" font-weight="800" font-size="${t}" fill="#fff" letter-spacing="2">TÉCNICO 2026</text>`;
+const titulo = (w, y, t) => `<text x="${w / 2}" y="${y}" text-anchor="middle" font-family="BSD" font-weight="800" font-size="${t}" fill="#fff" letter-spacing="2">${TITULO}</text>`;
 
 const arquivos = {
   "icon-only.png": [1024, 1024, campo(1024, 1024) + bola(512, 512, 250)],
@@ -34,7 +37,7 @@ for (const [nome, [w, h, corpo]] of Object.entries(arquivos)) {
   await p.setViewportSize({width: w, height: h});
   await p.setContent(`<style>@font-face{font-family:BSD;src:url(data:font/woff2;base64,${fonte})}html,body{margin:0;background:transparent}</style>${svg(w, h, corpo)}`);
   await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({path: `assets/${nome}`, omitBackground: true});
-  console.log("assets/" + nome);
+  await p.screenshot({path: `${PASTA}/${nome}`, omitBackground: true});
+  console.log(`${PASTA}/${nome}`);
 }
 await b.close();

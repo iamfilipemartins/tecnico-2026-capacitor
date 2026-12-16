@@ -1,4 +1,5 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
+import {JOGO} from "../marca.js";
 import {FINAL_COPA, NOMES} from "@dados";
 import {G} from "../estado.js";
 import {esc} from "../texto.js";
@@ -133,5 +134,5 @@ export const REGRAS = [
     "O progresso é salvo sozinho durante o jogo.",
     "Em Carreira dá para salvar o jogo num arquivo e abri-lo em outro aparelho ou na versão sem internet."]]
 ];
-export const regrasHTML = () => `<div class="regras">${REGRAS.map(([t, itens]) => `<section class="regra"><h3>${esc(t)}</h3><ul>${itens.map(i => `<li>${esc(i)}</li>`).join("")}</ul></section>`).join("")}</div>`;
+export const regrasHTML = () => `<div class="regras">${JOGO.intro ? `<p>${esc(JOGO.intro)}</p>` : ""}${REGRAS.map(([t, itens]) => `<section class="regra"><h3>${esc(t)}</h3><ul>${itens.map(i => `<li>${esc(i)}</li>`).join("")}</ul></section>`).join("")}</div>`;
 export const meuJogo = () => G.ult && G.ult.A.concat(G.ult.B).find(j => j.h === G.clube || j.a === G.clube);

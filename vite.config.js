@@ -11,6 +11,9 @@ import crypto from "node:crypto";
 //    plataforma web (window.claude) e fontes do Google Fonts, como no artefato.
 // Conjunto de dados (alias @dados): a base fictícia (src/data/ficticio.js). Com DADOS=caminho, usa outra base com as
 // mesmas exportações (docs/DADOS.md), guardada fora do repositório: por exemplo, uma versão pessoal com nomes reais.
+// manifesto da versão web; nome e nome curto vêm do nome do jogo
+const MANIFESTO = {"description": "Jogo de gerenciamento de futebol: escale o time, jogue as 38 rodadas, a Copa e o playoff de acesso.", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#165630", "theme_color": "#165630", "icons": [{"src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]};
+
 export default defineConfig(async ({mode}) => {
   const artefato = mode === "artefato";
   const dados = path.resolve(process.env.DADOS || "src/data/ficticio.js");
@@ -18,6 +21,9 @@ export default defineConfig(async ({mode}) => {
   const ficticia = dados === path.resolve("src/data/ficticio.js");
   const {NOMES} = await import(pathToFileURL(dados).href);
   const r = p => path.resolve(import.meta.dirname, p);
+  // nome do jogo (src/marca.js): o padrão, ou o da base (NOMES.jogo.nome)
+  const nomeJogo = NOMES.jogo?.nome || "Técnico 2026";
+  const tituloArtefato = NOMES.titulo || (ficticia ? `${nomeJogo} · base fictícia` : nomeJogo);
   return {
     base: "./",
     // ícones e manifesto da versão web; o artefato é um HTML único e não leva arquivos ao lado
@@ -32,9 +38,9 @@ export default defineConfig(async ({mode}) => {
     plugins: [
       {
         name: "cabecalho",
-        // o artefato da base fictícia leva isso no título, para não ser confundido com uma versão com outra base
-        // (uma outra base pode trazer o próprio título em NOMES.titulo)
-        transformIndexHtml: html => html.replace("<title>Técnico 2026</title>", artefato && (NOMES.titulo || ficticia) ? `<title>${NOMES.titulo || "Técnico 2026 · base fictícia"}</title>` : "$&")
+        // nome do jogo no título e no cabeçalho; o artefato da base fictícia leva isso no título, para não ser confundido
+        // com uma versão com outra base (que pode trazer o próprio título em NOMES.titulo)
+        transformIndexHtml: html => html.replaceAll("Técnico 2026", nomeJogo).replace(/<title>[^<]*<\/title>/, `<title>${artefato ? tituloArtefato : nomeJogo}</title>`)
           .replace("<!--CABECALHO-->", artefato ? [
           `<meta name="claude:search" content="${NOMES.txt.sobre}">`,
           `<link rel="preconnect" href="https://fonts.googleapis.com">`,
@@ -49,7 +55,7 @@ export default defineConfig(async ({mode}) => {
           `<meta name="apple-mobile-web-app-capable" content="yes">`,
           `<meta name="mobile-web-app-capable" content="yes">`,
           `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`,
-          `<meta name="apple-mobile-web-app-title" content="Técnico 2026">`
+          `<meta name="apple-mobile-web-app-title" content="${nomeJogo}">`
         ].join("\n"))
       },
       // versão web (app e GitHub Pages): sw.js com a lista de arquivos desta build, para abrir sem internet
@@ -57,7 +63,9 @@ export default defineConfig(async ({mode}) => {
         name: "service-worker",
         apply: "build",
         generateBundle(_, bundle) {
-          const arquivos = [...Object.keys(bundle).filter(f => !f.endsWith(".map")), ...fs.readdirSync(r("public"))].sort();
+          // manifesto (instalar na Tela de Início) com o nome do jogo
+          this.emitFile({type: "asset", fileName: "manifest.webmanifest", source: JSON.stringify({...MANIFESTO, name: nomeJogo, short_name: nomeJogo}, null, 2)});
+          const arquivos = [...new Set([...Object.keys(bundle).filter(f => !f.endsWith(".map")), "manifest.webmanifest", ...fs.readdirSync(r("public"))])].sort();
           const versao = crypto.createHash("sha256").update(arquivos.join("\n")).digest("hex").slice(0, 12);
           const source = fs.readFileSync(r("src/platform/sw-modelo.js"), "utf8")
             .replaceAll("__VERSAO__", versao).replaceAll("__ARQUIVOS__", JSON.stringify(arquivos.map(f => "./" + f)));
