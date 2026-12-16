@@ -1,12 +1,14 @@
-// Entre a escolha do clube e o primeiro jogo: todas as regras, uma a uma (versão web: telaRegras em diretoria.js)
+// Entre a escolha do clube e o primeiro jogo: todas as regras, uma a uma (versão web: telaRegras em diretoria.js).
+// Começar guarda antes a carreira que estava aberta (trocando de clube) na lista de jogos salvos.
 import {ScrollView, View} from "react-native";
 import {Redirect, router, useLocalSearchParams} from "expo-router";
 import {CLUBES} from "@jogo/motor/data/base";
-import {BASE} from "@jogo/motor/estado";
+import {BASE, G} from "@jogo/motor/estado";
 import {forcaXI} from "@jogo/motor/painel";
 import {nomeC} from "@jogo/motor/texto";
 import {comecar} from "../src/jogo";
-import {UI} from "../src/ui";
+import {UI, limpar} from "../src/ui";
+import {SV, guardarNaLista} from "../src/salvos";
 import {Barra, Botao, Cabecalho, Grama, Secao, T, Tela} from "../src/componentes";
 import {Regras} from "../src/telas/regras/Regras";
 
@@ -14,6 +16,13 @@ export default function TelaRegras() {
   const {c: s} = useLocalSearchParams<{c: string}>();
   if (!s || !CLUBES[s]) return <Redirect href="/" />;
   const cl = CLUBES[s];
+  const comecarJa = () => {
+    if (G) { guardarNaLista(G); limpar("passo"); }  // a carreira que estava aberta fica na lista de jogos salvos
+    Object.assign(SV, {msg: "", lista: false, apagar: null, baseAntes: null});
+    UI.aba = "esc"; UI.ficha = null; UI.fichaCmp = null;
+    comecar(s);
+    router.dismissTo("/jogo");  // trocando de clube, volta à tela do jogo que estava embaixo; senão, abre ela
+  };
   return (
     <Tela>
       <ScrollView contentContainerStyle={{flexGrow: 1}}>
@@ -28,7 +37,7 @@ export default function TelaRegras() {
         </Grama>
       </ScrollView>
       <Barra>
-        <Botao pri flex={1} testID="regrasOk" onPress={() => { UI.aba = "esc"; comecar(s); router.replace("/jogo"); }}>{`Começar com ${nomeC(s)}`}</Botao>
+        <Botao pri flex={1} testID="regrasOk" onPress={comecarJa}>{`Começar com ${nomeC(s)}`}</Botao>
         <Botao testID="regrasVolta" onPress={() => router.back()}>Trocar de clube</Botao>
       </Barra>
     </Tela>
