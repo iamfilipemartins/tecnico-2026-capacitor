@@ -21,7 +21,7 @@ import {placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
-import {conta, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
+import {conta, corPeito, desenhoCamisa, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
 
 // público e renda do jogo (tela do fim da partida)
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
@@ -100,11 +100,12 @@ export const LINHAS_CAMPO = `<svg class="cal" viewBox="0 0 100 118" preserveAspe
 // nome curto (campinho e cobradores): "Juan Rios" vira "J. Rios"; sobrenome longo fica sozinho
 export {nomeCurto, conta};
 export function campinhoHTML(ids) {
-  const c = CLUBES[G.clube], cor = txt(c.c1), por = {G: [], D: [], M: [], A: []};
+  // o número na cor que se lê no centro do peito; nas camisas com desenho, com um contorno na cor oposta
+  const cor = txt(corPeito(G.clube)), sombra = desenhoCamisa(G.clube) ? `;text-shadow:${[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => `${x}px ${y}px 0 ${cor === "#fff" ? "#111" : "#fff"}`).join(",")}` : "", por = {G: [], D: [], M: [], A: []};
   for (const id of ids) por[G.P[id].s]?.push(G.P[id]);
   const curto = nomeCurto;
   const tk = p => { const gk = p.s === "G", k = gk ? corGoleiro(G.clube) : null;
-    return `<div class="tk${disp(p) ? "" : " off"}${gk ? " gk" : ""}"><span class="cm">${gk ? camisaGoleiro(G.clube, "tc") : camisa(G.clube, "tc")}${p.cam ? `<i style="color:${gk ? txt(k) : cor}">${p.cam}</i>` : ""}${selo(p.f)}</span><span class="tn">${capEsc() === p.id ? '<b class="cap" title="capitão">C</b>' : ""}${esc(curto(p.n))}</span></div>`; };
+    return `<div class="tk${disp(p) ? "" : " off"}${gk ? " gk" : ""}"><span class="cm">${gk ? camisaGoleiro(G.clube, "tc") : camisa(G.clube, "tc")}${p.cam ? `<i style="color:${gk ? txt(k) : cor + sombra}">${p.cam}</i>` : ""}${selo(p.f)}</span><span class="tn">${capEsc() === p.id ? '<b class="cap" title="capitão">C</b>' : ""}${esc(curto(p.n))}</span></div>`; };
   const filas = ["A", "M", "D", "G"].map(s => `<div class="fila">${por[s].map(tk).join("")}</div>`).join("");
   return `<div class="campinho" role="img" aria-label="${esc(ids.length ? `Em campo, ${formacaoDe(ids)}: ${ids.map(id => G.P[id].n).join(", ")}` : "Ninguém escalado")}">${LINHAS_CAMPO}${ids.length ? filas : '<p class="vazio">Escolha os titulares na lista abaixo.</p>'}</div>`;
 }

@@ -3,9 +3,8 @@
 import {useState} from "react";
 import {StyleSheet, Text, View} from "react-native";
 import Svg, {Defs, Ellipse, LinearGradient, Path, Rect, Stop} from "react-native-svg";
-import {CLUBES} from "@jogo/motor/data/base";
 import {disp} from "@jogo/motor/engine/nucleo";
-import {capEsc, corGoleiro, formacaoDe, nomeCurto} from "@jogo/motor/consultas";
+import {capEsc, corGoleiro, corPeito, desenhoCamisa, formacaoDe, nomeCurto} from "@jogo/motor/consultas";
 import {txt} from "@jogo/motor/texto";
 import type {Id, Jogador, Jogo, Setor} from "@jogo/motor/tipos";
 import {Camisa, CamisaGoleiro, Selo} from "../../componentes";
@@ -37,12 +36,13 @@ function Linhas({w}: {w: number}) {
 
 /** um titular no campo: camisa com o número e o selo de força, e o nome curto embaixo */
 function Titular({G, p, cap}: {G: Jogo; p: Jogador; cap: boolean}) {
-  const gk = p.s === "G", cor = txt(gk ? corGoleiro(G.clube) : CLUBES[G.clube].c1);
+  // o número na cor que se lê no centro do peito; nas camisas com desenho (listras, faixas), com um contorno na cor oposta
+  const gk = p.s === "G", cor = txt(gk ? corGoleiro(G.clube) : corPeito(G.clube)), contorno = !gk && !!desenhoCamisa(G.clube);
   return (
     <View style={[estilos.tk, !disp(p) && {opacity: 0.45}]}>
       <View style={estilos.cm}>
         {gk ? <CamisaGoleiro s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" /> : <Camisa s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" />}
-        {p.cam ? <Text style={[estilos.num, {color: cor}]} maxFontSizeMultiplier={1.3}>{p.cam}</Text> : null}
+        {p.cam ? <Text style={[estilos.num, {color: cor}, contorno && {textShadowColor: cor === "#fff" ? "#111" : "#fff", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2}]} maxFontSizeMultiplier={1.3}>{p.cam}</Text> : null}
         <View style={estilos.selo}><Selo f={p.f} tam={21} /></View>
       </View>
       <View style={estilos.tn}>
