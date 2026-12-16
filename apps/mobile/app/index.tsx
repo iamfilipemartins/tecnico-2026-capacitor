@@ -9,6 +9,7 @@ import {ANO0, CLUBES} from "@jogo/motor/data/base";
 import {BASE, EM, setBASE} from "@jogo/motor/estado";
 import {forcaXI} from "@jogo/motor/painel";
 import {nomeC} from "@jogo/motor/texto";
+import {textoSerieCInicio} from "@jogo/motor/consultas";
 import type {Sigla} from "@jogo/motor/tipos";
 import {useJogo} from "../src/jogo";
 import {JOGO} from "../src/marca";
@@ -68,6 +69,7 @@ export default function Inicio() {
                 </View>
               </View>
             ))}
+            {textoSerieCInicio() ? <T muted style={{marginTop: 14}} testID="inicio-serie-c">{textoSerieCInicio()}</T> : null}
           </View>
         </Grama>
       </ScrollView>

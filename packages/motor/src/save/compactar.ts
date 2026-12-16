@@ -68,6 +68,8 @@ export function descompactar(meta: string, jog: string, base: JogadorBase[]): Jo
     if (HAB_REAL[k]) p.hab = [...new Set([...(p.hab || []), ...HAB_REAL[k]])];
   }
   if (!G.nivel) G.nivel = niveis(base);
+  // base com clubes na Série C e jogo salvo antes dela: os clubes da base fora das Séries A e B do jogo ficam na C
+  if (!G.div.C) { const c = Object.values(CLUBES).filter(x => !G.div.A.includes(x.s) && !G.div.B.includes(x.s)).map(x => x.s); if (c.length) G.div.C = c; }
   if (!G.cid) G.cid = novoCid(G.clube);
   if (G.apoT == null) { const a = anunciosApo(G, decidirAposentadorias(G, anoBase(G))); if (a) G.aviso = [G.aviso, "Novidade: a partir dos 35 anos, os jogadores se aposentam em idades diferentes (até os 41), com anúncio no começo da temporada.", a].filter(Boolean).join(" "); }
   { const d = diaProx(G); for (const p of G.P) if (p.les) { if (isFinite(d)) p.lv = d + 7 * (p.les - 1) + 1; p.les = 0; } }

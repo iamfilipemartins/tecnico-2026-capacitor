@@ -2,7 +2,7 @@
 // jogos, a legenda, e a artilharia, as assistências, os cartões e as melhores notas. Versão web: pTab em painel.js
 import {StyleSheet, useWindowDimensions, View} from "react-native";
 import type {Div, Jogador, Jogo, LinhaClassificacao} from "@jogo/motor/tipos";
-import {DIAS, mediaNota, virg, type JogoAgenda} from "@jogo/motor/consultas";
+import {DIAS, mediaNota, textoSerieC, virg, type JogoAgenda} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
 import {useJogo} from "../../jogo";
 import {Cartao, T, comAlfa} from "../../componentes";
@@ -30,6 +30,7 @@ export function Serie({d}: {d: Div}) {
       {px ? <ProxJogo px={px} /> : null}
       <Classificacao G={G} d={d} t={t} adv={adv} />
       <Legenda d={d} adv={!!adv} />
+      {d === "B" && textoSerieC(G) ? <T tam={13} muted style={{marginTop: 8, marginHorizontal: 2}} testID="tab-serie-c">{textoSerieC(G)}</T> : null}
 
       {depois ? <>
         <Titulo>Artilharia da Série {d}</Titulo>

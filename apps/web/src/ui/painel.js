@@ -21,7 +21,7 @@ import {placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
-import {conta, nomeCurto} from "@jogo/motor/consultas";
+import {conta, nomeCurto, textoSerieC} from "@jogo/motor/consultas";
 
 // público e renda do jogo (tela do fim da partida)
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
@@ -156,6 +156,7 @@ export function pTab() {
   h += `<div class="tw tb"><table><thead><tr><th class="n">#</th><th>Clube</th><th class="n">P</th><th class="n">V</th><th class="n">E</th><th class="n">D</th><th class="n">SG</th><th class="forma">Últimos</th></tr></thead><tbody>${t.map((x, i) => `<tr class="${z(i)}${x.s === G.clube ? " eu" : ""}${x.s === adv ? " adv" : ""}"><td class="n pos">${i + 1}</td><td class="cl">${sw(x.s)}${esc(nomeC(x.s))}</td><td class="n"><b>${x.p}</b></td><td class="n">${x.v}</td><td class="n">${x.e}</td><td class="n">${x.d}</td><td class="n">${x.sg > 0 ? "+" : ""}${x.sg}</td>${forma(x)}</tr>`).join("")}</tbody></table></div>`;
   h += `<div class="leg">${S.divTab === "A" ? '<span><i style="background:var(--loss)"></i>rebaixamento</span>' : '<span><i style="background:var(--win)"></i>acesso direto</span><span><i style="background:#e0b000"></i>playoff</span><span><i style="background:var(--loss)"></i>rebaixamento para a C</span>'}` +
     `<span class="lf"><i class="f-V"></i>vitória</span><span class="lf"><i class="f-E"></i>empate</span><span class="lf"><i class="f-D"></i>derrota</span>${adv ? '<span><i class="ladv"></i>próximo adversário</span>' : ""}</div>`;
+  if (S.divTab === "B" && textoSerieC(G)) h += `<p class="muted serie-c">${esc(textoSerieC(G))}</p>`;
   const daTab = new Set(t.map(x => x.s)), art = G.P.filter(p => daTab.has(p.c) && p.g > 0).sort((a, b) => b.g - a.g || a.j - b.j).slice(0, 10);
   h += `<h3 class="sec">Artilharia da Série ${S.divTab}</h3>${art.length ? `<div class="tw"><table><tbody>${art.map((p, i) => `<tr class="${p.c === G.clube ? "eu" : ""}"><td class="n pos">${i + 1}</td><td>${esc(p.n)}<br><span class="muted" style="font-size:13px">${sw(p.c)}${esc(nomeC(p.c))}</span></td><td class="n"><b>${p.g}</b> gols</td><td class="n muted">${p.j} J</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Ainda sem gols.</p>'}`;
   const gar = G.P.filter(p => daTab.has(p.c) && p.as > 0).sort((a, b) => b.as - a.as || a.j - b.j).slice(0, 10);
@@ -184,7 +185,7 @@ export function historicoHTML() {
   if (!H.length && !art.length) return "";
   let h = `<section class="sec"><h2>Histórico</h2>`;
   h += tit.length ? `<ul class="dest tit">${tit.map(([n, anos]) => `<li><span aria-hidden="true">🏆</span><b>${anos.length}× ${n}</b><span>${anos.join(", ")}</span></li>`).join("")}</ul>` : `<p class="muted">Nenhum título ainda.</p>`;
-  if (H.length) h += `<div class="tw"><table><thead><tr><th>Ano</th><th>Campanha</th><th>Copa</th><th class="hs">Campeão da A</th></tr></thead><tbody>${H.map(r => `<tr><td>${r.temp}</td><td>${r.clube && r.clube !== G.clube ? `${esc(nomeC(r.clube))}: ` : ""}${r.pos}º na Série ${r.div}, ${r.pts} pts${r.promovidos.includes(r.clube ?? G.clube) && r.div === "B" ? " · subiu" : r.rebaixados.includes(G.clube) ? " · caiu" : ""}</td><td>${esc(r.copa || "–")}</td><td class="hs">${esc(nomeC(r.campA))}</td></tr>`).join("")}</tbody></table></div>`;
+  if (H.length) h += `<div class="tw"><table><thead><tr><th>Ano</th><th>Campanha</th><th>Copa</th><th class="hs">Campeão da A</th></tr></thead><tbody>${H.map(r => `<tr><td>${r.temp}</td><td>${r.clube && r.clube !== G.clube ? `${esc(nomeC(r.clube))}: ` : ""}${r.pos}º na Série ${r.div}, ${r.pts} pts${r.promovidos.includes(r.clube ?? G.clube) && r.div === "B" ? " · subiu" : r.rebaixados.includes(G.clube) ? " · caiu" : r.sobemC && r.caemB.includes(r.clube ?? G.clube) ? " · caiu para a C" : ""}</td><td>${esc(r.copa || "–")}</td><td class="hs">${esc(nomeC(r.campA))}</td></tr>`).join("")}</tbody></table></div>`;
   if (art.length) h += `<h3 class="sec">Maiores artilheiros do clube</h3><div class="tw"><table><tbody>${art.map(([n, g], i) => `<tr><td class="n pos">${i + 1}</td><td>${esc(n)}</td><td class="n"><b>${g}</b> gols</td></tr>`).join("")}</tbody></table></div><p class="muted" style="font-size:13px">Gols pelo clube no campeonato e na Copa, nas temporadas encerradas.</p>`;
   return h + `</section>`;
 }

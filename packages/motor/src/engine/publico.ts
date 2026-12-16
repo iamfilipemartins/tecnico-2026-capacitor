@@ -2,7 +2,7 @@
 import {FINAL_COPA} from "@dados";
 import {rng} from "./nucleo.ts";
 import {classificacao} from "./tabela.ts";
-import {divDe} from "./temporada.ts";
+import {divDe, naSerieC} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {ECO, capEstadio, cotaTV, folhaMes, porte, r1} from "./mercado.ts";
 import {custoClube} from "./financas.ts";
@@ -49,8 +49,9 @@ export function receberBilheteria(G: Jogo, P: Partida): void {
   for (const [s, v] of div) { G.cx[s] = r1((G.cx[s] ?? 0) + v); if (s === G.clube) G.bal.bil = r1(G.bal.bil + v); }
 }
 // a cada rodada do campeonato: cota de TV, patrocínio, folha salarial (12 meses divididos pelas 38 rodadas) e custos do clube
+// (os clubes na Série C também: sem jogos, mas com salários)
 export function financasRodada(G: Jogo): void {
-  for (const s of G.div.A.concat(G.div.B)) {
+  for (const s of G.div.A.concat(G.div.B, naSerieC(G))) {
     const tv = cotaTV(G, s) / 38, pat = (G.pv?.[s] ?? 0) / 38, sal = folhaMes(G, s) * 12 / 38 / 1000, cus = custoClube(G, s) / 38;
     G.cx[s] = r1((G.cx[s] ?? 0) + tv + pat - sal - cus);
     if (s === G.clube) { G.bal.tv = r1(G.bal.tv + tv); G.bal.pat = r1((G.bal.pat || 0) + pat); G.bal.sal = r1(G.bal.sal + sal); G.bal.cus = r1((G.bal.cus || 0) + cus); }

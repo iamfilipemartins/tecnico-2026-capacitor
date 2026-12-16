@@ -19,7 +19,7 @@ import {copaPendente, finalCopa, jogarCopa, naCopa, novaCopa, pernaCopa} from ".
 import {diretoriaFim, diretoriaRodada, novaDiretoria} from "./diretoria.ts";
 import {manchetesRodada} from "./manchetes.ts";
 import {copaCampanha, premiosTemporada} from "./premios.ts";
-import type {Div, Id, Jogador, Jogo, JogadorBase, JogoFeito, Lado, Partida, Sigla} from "../tipos.ts";
+import type {Div, Id, Jogador, Jogo, JogadorBase, JogoFeito, Lado, Partida, Serie, Sigla} from "../tipos.ts";
 
 /** o próximo jogo do seu clube (Copa, campeonato ou playoff) */
 export interface ProximoJogo {
@@ -33,8 +33,10 @@ export interface ProximoJogo {
 
 export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): Jogo {
   // G nasce incompleto: os outros campos entram logo abaixo (e o contrato e o salário dos jogadores, em iniciarContratos)
+  // clubes na Série C (só em bases que trazem): passam a temporada fora das competições
+  const naC = Object.values(CLUBES).filter(c => c.d === "C").map(c => c.s);
   const G = {v: 5, bv: versaoBase(base), clube, temp: ANO0, rod: 0, fase: "liga", seed: Math.floor(Math.random() * 1e9), form: "4-4-2", custom: !!custom,
-    div: {A: Object.values(CLUBES).filter(c => c.d === "A").map(c => c.s), B: Object.values(CLUBES).filter(c => c.d === "B").map(c => c.s)},
+    div: {A: Object.values(CLUBES).filter(c => c.d === "A").map(c => c.s), B: Object.values(CLUBES).filter(c => c.d === "B").map(c => c.s), ...(naC.length ? {C: naC} : {})},
     P: base.map((b, id) => ({...b, id, oc: b.c, on: b.n, ce: b.f, fx: b.f, mx: b.f, am: 0, sus: 0, les: 0, g: 0, j: 0, ca: 0, cv: 0, as: 0} as Jogador)), esc: [], autoEsc: true, ult: null, camp: [], hist: [], po: null, resumo: null, nomes: {}, draft: null, nivel: niveis(base), t: Date.now()} as Partial<Jogo> as Jogo;
   for (const p of G.P) rolarJoia(p, p.i);
   zerarTabela(G);
@@ -51,6 +53,12 @@ export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): J
   return G;
 }
 export const divDe = (G: Jogo, s: Sigla): Div => G.div.A.includes(s) ? "A" : "B";
+// série do clube, com a C (fora das competições na temporada): para as finanças e para mostrar
+export const serieDe = (G: Jogo, s: Sigla): Serie => G.div.A.includes(s) ? "A" : G.div.C?.includes(s) ? "C" : "B";
+// os clubes na Série C nesta temporada (nenhum, sem clubes na Série C na base)
+export const naSerieC = (G: Jogo): Sigla[] => G.div.C ?? [];
+// os que caem da B para a C no fim da temporada: os 4 últimos, quando a base tem Série C
+export const caemParaC = (G: Jogo): Sigla[] => G.div.C ? classificacao(G, "B").slice(16).map(x => x.s) : [];
 export function proximoJogo(G: Jogo): ProximoJogo | null {
   if ((G.fase === "liga" || G.fase === "final") && copaPendente(G) && naCopa(G)) {
     const C = G.copa, k = C.jogos.findIndex(x => x.includes(G.clube)), [h0, a0] = C.jogos[k], volta = !finalCopa(C) && C.perna === 1 && !!C.ida, i = volta ? C.ida![k] : null;
@@ -129,7 +137,8 @@ export function fimTemporada(G: Jogo): void {
   const art = (d0: Div) => G.P.filter(p => G.div[d0].includes(p.c)).sort((a, b) => b.g - a.g)[0];
   G.resumo = {temp: G.temp, clube: G.clube, campA: tA[0].s, campB: tB[0].s, rebaixados: tA.slice(16).map(x => x.s), promovidos: [tB[0].s, tB[1].s, ...G.po!.venc],
     caemB: tB.slice(16).map(x => x.s), div: d, pos, pts: t[pos - 1].p, artA: art("A") ? [art("A").n, art("A").c, art("A").g] : null,
-    campC: G.copa?.campeao || null, copa: copaCampanha(G), premios: premiosTemporada(G), po: G.po ? {conf: G.po.conf, ag: G.po.ag, venc: G.po.venc} : null};
+    campC: G.copa?.campeao || null, copa: copaCampanha(G), premios: premiosTemporada(G), po: G.po ? {conf: G.po.conf, ag: G.po.ag, venc: G.po.venc} : null,
+    ...(G.div.C ? {sobemC: G.div.C.slice()} : {})};
   // artilheiros do seu clube em todas as temporadas (campeonato e Copa)
   G.hc ||= {};
   for (const p of doClube(G, G.clube)) { const g = (p.g || 0) + (G.copa?.art[p.id] || 0); if (g) { const x = G.hc[p.id] ||= [p.n, 0]; x[0] = p.n; x[1] += g; } }

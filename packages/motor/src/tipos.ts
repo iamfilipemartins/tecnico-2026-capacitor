@@ -10,6 +10,8 @@ export type Setor = "G" | "D" | "M" | "A";
 /** setor de jogador de linha (sem o goleiro) */
 export type SetorLinha = Exclude<Setor, "G">;
 export type Div = "A" | "B";
+/** série de um clube: A e B disputam o campeonato; na C, o clube fica uma temporada fora das competições (base com clubes na Série C) */
+export type Serie = Div | "C";
 /** lado na partida: mandante (home) ou visitante (away) */
 export type Lado = "h" | "a";
 export type Fase = "liga" | "playoff" | "final" | "fim" | "mercado";
@@ -27,7 +29,7 @@ export type PorId<T> = Record<Id, T>;
 export interface Clube {
   s: Sigla;
   n: string;
-  /** divisão inicial ("A" ou "B") */
+  /** divisão inicial ("A", "B" ou "C": na Série C, fora das competições na primeira temporada) */
   d: string;
   /** cores (hex) */
   c1: string;
@@ -489,8 +491,8 @@ export interface Demissao {
   rod: number;
   /** confiança da diretoria na demissão */
   conf: number;
-  /** meio: demitido durante a temporada; fim: a diretoria não renovou */
-  quando: "meio" | "fim";
+  /** meio: demitido durante a temporada; fim: a diretoria não renovou; queda: o clube caiu para a Série C */
+  quando: "meio" | "fim" | "queda";
   /** clubes que oferecem o cargo */
   ofs: Sigla[];
 }
@@ -662,6 +664,8 @@ export interface Resumo {
   rebaixados: Sigla[];
   promovidos: Sigla[];
   caemB: Sigla[];
+  /** os que voltam da Série C para a B (só com clubes na Série C; os de caemB vão para o lugar deles) */
+  sobemC?: Sigla[];
   div: Div;
   pos: number;
   pts: number;
@@ -696,8 +700,10 @@ export interface Jogo {
   form: Formacao;
   /** começou com escalação/clube personalizado */
   custom: boolean;
-  /** clubes de cada divisão */
-  div: Record<Div, Sigla[]>;
+  /** clubes de cada divisão; C: os que passam a temporada fora das competições (só com clubes na Série C na base) */
+  div: Record<Div, Sigla[]> & {C?: Sigla[]};
+  /** os que voltaram da Série C na virada de temporada: na pré-temporada, reforçam mais o elenco */
+  voltaC?: Sigla[];
   P: Jogador[];
   /** quantos jogadores vêm da base de dados (os depois deles subiram da categoria de base) */
   nb?: number;

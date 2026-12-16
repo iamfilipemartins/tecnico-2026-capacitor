@@ -2,7 +2,7 @@
 import {ESTADIOS, TORCIDA} from "@dados";
 import {CLUBES} from "../data/base.ts";
 import {doClube, idadeEm, rng} from "./nucleo.ts";
-import {divDe} from "./temporada.ts";
+import {naSerieC, serieDe} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {bilheteriaEst, custoClube, fatorSal, manutMedia, salClube} from "./financas.ts";
 import {patBase} from "./patrocinio.ts";
@@ -20,9 +20,9 @@ export const porte = (s: Sigla): number => TORCIDA[s] || 2;
 export const capOriginal = (s: Sigla): number => ESTADIOS[s]?.[1] ?? 20000;
 export const capEstadio = (s: Sigla, G: Jogo): number => G?.inv?.[s]?.cap || capOriginal(s);  // com as ampliações feitas (investimentos)
 export const ECO = {
-  // TV por temporada, pelo porte (na B, os clubes de torcida grande recebem mais)
-  cota: {A: [0, 37, 39, 42, 46, 57], B: [0, 7, 8, 12, 18, 26]},
-  caixa0: {A: [0, 15, 20, 30, 45, 60], B: [0, 6, 8, 10, 12, 15]},
+  // TV por temporada, pelo porte (na B, os clubes de torcida grande recebem mais; na C, fora das competições, bem pouco)
+  cota: {A: [0, 37, 39, 42, 46, 57], B: [0, 7, 8, 12, 18, 26], C: [0, 2, 2, 3, 5, 7]},
+  caixa0: {A: [0, 15, 20, 30, 45, 60], B: [0, 6, 8, 10, 12, 15], C: [0, 4, 5, 6, 8, 10]},
   // premiação do campeonato pela posição (mais equilibrada) e bônus de acesso
   premioA: [36, 32, 29, 27, 25, 23, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 9, 8, 7],
   premioB: [10, 9, 8, 7, 6, 6, 5, 5, 5, 4, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2], acesso: 10,
@@ -71,6 +71,7 @@ export function iniciarContratos(G: Jogo): void {
   }
   G.cx ||= {};
   for (const d of ["A", "B"] as const) for (const s of G.div[d]) G.cx[s] ??= ECO.caixa0[d][porte(s)];
+  for (const s of naSerieC(G)) G.cx[s] ??= ECO.caixa0.C[porte(s)];
   G.ofertas ||= []; G.transf ||= []; G.bal ||= novoBalanco(); G.neg ||= []; G.lst ||= [];
   for (const o of G.ofertas) { o.st ||= "nova"; o.max ??= r1(o.v * 1.15); }
 }
@@ -103,13 +104,13 @@ export function numerarClube(G: Jogo, s: Sigla, tudo: boolean): void {
     p.cam = n; p.camC = s; usados.add(n!);  // sempre acha: são no máximo 45 no elenco
   }
 }
-export const numerarTodos = (G: Jogo, tudo: boolean): void => { for (const s of G.div.A.concat(G.div.B)) numerarClube(G, s, tudo); };
+export const numerarTodos = (G: Jogo, tudo: boolean): void => { for (const s of G.div.A.concat(G.div.B, naSerieC(G))) numerarClube(G, s, tudo); };
 export const contaSetor = (G: Jogo, s: Sigla): PorSetor => { const c = {G: 0, D: 0, M: 0, A: 0}; for (const p of doClube(G, s)) c[p.s]++; return c; };
 export const folhaMes = (G: Jogo, s: Sigla): number => doClube(G, s).reduce((a, p) => a + (p.sal || 0), 0);  // R$ mil por mês
-export const cotaTV = (G: Jogo, s: Sigla): number => ECO.cota[divDe(G, s)][porte(s)];
+export const cotaTV = (G: Jogo, s: Sigla): number => ECO.cota[serieDe(G, s)][porte(s)];
 // receita esperada por temporada (TV, patrocínio, bilheteria e um pouco de prêmio), já sem os custos do clube e a
 // manutenção média das estruturas: o que sobra para a folha (limite da IA)
-export const receitaEst = (G: Jogo, s: Sigla): number => cotaTV(G, s) + (G.pv?.[s] ?? patBase(G, s)) + bilheteriaEst(G, s) + (divDe(G, s) === "A" ? 15 : 4) - custoClube(G, s) - manutMedia(G, s);
+export const receitaEst = (G: Jogo, s: Sigla): number => { const d = serieDe(G, s); return cotaTV(G, s) + (G.pv?.[s] ?? patBase(G, s)) + bilheteriaEst(G, s) + (d === "A" ? 15 : d === "B" ? 4 : 0) - custoClube(G, s) - manutMedia(G, s); };
 // titular: entre os melhores do setor no time-base (4-4-2 e um a mais)
 export function titularDe(G: Jogo, p: Jogador): boolean {
   const q = {G: 1, D: 5, M: 5, A: 3}[p.s], melhores = doClube(G, p.c).filter(x => x.s === p.s).sort((a, b) => b.ce - a.ce).slice(0, q);

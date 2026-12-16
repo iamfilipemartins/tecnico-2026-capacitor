@@ -24,18 +24,20 @@ const clubes = (xs: Sigla[]): Parte[] => xs.flatMap((s, i) => [...(i ? [", "] : 
 
 export function ResumoTemporada() {
   const G = useJogo()!, R = G.resumo!, rc = R.clube ?? G.clube, sub = R.div === "B" && R.promovidos.includes(rc), cai = R.div === "A" && R.rebaixados.includes(rc);
-  const po = playoffResumo(G, R);
+  const caiC = !!R.sobemC && R.div === "B" && R.caemB.includes(rc), po = playoffResumo(G, R);
   return (
     <Cartao style={{marginTop: 14}} testID="resumo">
       <T v="h2" tam={24} style={{marginBottom: 10}}>Temporada {R.temp} encerrada</T>
       <Frase tam={18} partes={[`${nomeC(rc)} terminou em `, {b: `${R.pos}º na Série ${R.div}`}, ` com ${R.pts} pontos.`,
-        ...(sub ? [" ", {b: "Acesso à Série A!"}] : cai ? [" ", {b: "Rebaixado para a Série B."}] : [])]} />
+        ...(sub ? [" ", {b: "Acesso à Série A!"}] : cai ? [" ", {b: "Rebaixado para a Série B."}] : caiC ? [" ", {b: "Rebaixado para a Série C."}] : [])]} />
       <Frase style={estilos.p} partes={["Campeão da Série A: ", {sw: R.campA}, {b: nomeC(R.campA)}, " · Campeão da Série B: ", {sw: R.campB}, {b: nomeC(R.campB)}]} />
       {po ? <Frase style={estilos.p} partes={["Playoff de acesso: ", {sw: po.hi}, `${nomeC(po.hi)} `, {b: `${po.aH} × ${po.aL}`}, ` ${nomeC(po.lo)}`, {sw: po.lo}, ` no placar somado. ${po.txt}`,
         ...(po.subiu ? [] : [" ", {b: `${nomeC(rc)} não subiu.`}])]} /> : null}
       <View style={estilos.p}>
         <Frase partes={["Sobem: ", ...clubes(R.promovidos), "."]} />
         <Frase partes={["Caem da A: ", ...clubes(R.rebaixados), "."]} />
+        {R.sobemC ? <Frase partes={["Caem para a Série C (um ano fora das competições): ", ...clubes(R.caemB), "."]} /> : null}
+        {R.sobemC ? <Frase partes={["Voltam da Série C: ", ...clubes(R.sobemC), "."]} /> : null}
       </View>
       {R.campC ? <Frase style={estilos.p} partes={[`Campeão da ${NOMES.copa}: `, {sw: R.campC}, {b: nomeC(R.campC)}, R.copa ? ` · ${nomeC(rc)} na Copa: ${R.copa.toLowerCase()}` : ""]} /> : null}
       <Diretoria R={R} />

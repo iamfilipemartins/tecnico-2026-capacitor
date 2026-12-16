@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {NOMES} from "@dados";
 import {rng} from "./nucleo.ts";
-import {divDe, forcaTime} from "./temporada.ts";
+import {divDe, forcaTime, naSerieC} from "./temporada.ts";
 import {porte, r1} from "./mercado.ts";
 import {reais} from "./propostas.ts";
 import type {Jogo, ObjetivoPat, OfertaPat, Resposta, Sigla, TipoPat, ValoresPat} from "../tipos.ts";
@@ -74,8 +74,14 @@ export function assinarPat(G: Jogo, k: number, auto?: boolean): Resposta {
   if (v.luvas) pagarPat(G, v.luvas);  // as luvas entram no caixa na hora
   return {ok: true, msg: `Patrocínio assinado com ${o.n}: ${descPat(v, reais)}.`};
 }
-// patrocínio dos clubes da IA: o valor base, uma vez por temporada, com o mercado de patrocínio do ano
-export function patrociniosIA(G: Jogo): void { G.pv ||= {}; const c = G.pat?.clima ?? 1; for (const s of G.div.A.concat(G.div.B)) if (s !== G.clube) G.pv[s] = r1(patBase(G, s) * c); G.pv[G.clube] = G.pat?.ok?.fixo ?? 0; }
+// patrocínio dos clubes da IA: o valor base, uma vez por temporada, com o mercado de patrocínio do ano (na Série C, fora das
+// competições, 40% dele)
+export function patrociniosIA(G: Jogo): void {
+  G.pv ||= {}; const c = G.pat?.clima ?? 1;
+  for (const s of G.div.A.concat(G.div.B)) if (s !== G.clube) G.pv[s] = r1(patBase(G, s) * c);
+  for (const s of naSerieC(G)) G.pv[s] = r1(patBase(G, s) * c * 0.4);
+  G.pv[G.clube] = G.pat?.ok?.fixo ?? 0;
+}
 export function pagarPat(G: Jogo, v: number): void { G.cx[G.clube] = r1((G.cx[G.clube] ?? 0) + v); G.bal.pat = r1((G.bal.pat || 0) + v); }
 // bônus do contrato (vitória, gol, Copa, meta, título): entra no caixa e fica somado no contrato
 export function bonusPat(G: Jogo, v: number): void { if (!(v > 0)) return; pagarPat(G, v); const o = G.pat?.ok; if (o) o.bon = Math.round(((o.bon || 0) + v) * 100) / 100; }

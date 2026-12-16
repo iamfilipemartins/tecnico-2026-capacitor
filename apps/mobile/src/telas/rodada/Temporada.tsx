@@ -168,13 +168,14 @@ function PlayoffResumo({G, R}: {G: Jogo; R: Resumo}) {
 /** o resumo da temporada encerrada */
 export function ResumoTemporada({G}: {G: Jogo}) {
   const R = G.resumo!, rc = R.clube ?? G.clube, sub = R.div === "B" && R.promovidos.includes(rc), cai = R.div === "A" && R.rebaixados.includes(rc);
+  const caiC = !!R.sobemC && R.div === "B" && R.caemB.includes(rc);
   return (
     <Cartao style={{marginTop: 26}} testID="resumo-temporada">
       <T v="h2" tam={24} style={{marginBottom: 10}}>Temporada {R.temp} encerrada</T>
-      <P mt={0} mb={8} tam={18}>{nomeC(rc)} terminou em <B>{R.pos}º na Série {R.div}</B> com {R.pts} pontos.{sub ? <> <B>Acesso à Série A!</B></> : cai ? <> <B>Rebaixado para a Série B.</B></> : null}</P>
+      <P mt={0} mb={8} tam={18}>{nomeC(rc)} terminou em <B>{R.pos}º na Série {R.div}</B> com {R.pts} pontos.{sub ? <> <B>Acesso à Série A!</B></> : cai ? <> <B>Rebaixado para a Série B.</B></> : caiC ? <> <B>Rebaixado para a Série C.</B></> : null}</P>
       <P mt={8}>Campeão da Série A: <Clube s={R.campA} b /> · Campeão da Série B: <Clube s={R.campB} b /></P>
       <PlayoffResumo G={G} R={R} />
-      <P>Sobem: {clubes(R.promovidos)}.{"\n"}Caem da A: {clubes(R.rebaixados)}.</P>
+      <P>Sobem: {clubes(R.promovidos)}.{"\n"}Caem da A: {clubes(R.rebaixados)}.{R.sobemC ? <>{"\n"}Caem para a Série C (um ano fora das competições): {clubes(R.caemB)}.{"\n"}Voltam da Série C: {clubes(R.sobemC)}.</> : null}</P>
       {R.campC ? <P>Campeão da {NOMES.copa}: <Clube s={R.campC} b />{R.copa ? ` · ${nomeC(rc)} na Copa: ${R.copa.toLowerCase()}` : ""}</P> : null}
       <Diretoria G={G} R={R} />
       <Financas G={G} R={R} />

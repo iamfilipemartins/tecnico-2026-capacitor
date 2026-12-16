@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {escalarAuto, rng} from "./nucleo.ts";
 import {calendario, classificacao} from "./tabela.ts";
-import {divDe, forcaTime} from "./temporada.ts";
+import {caemParaC, divDe, forcaTime} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {novoBalanco} from "./mercado.ts";
 import {novaBase} from "./categoria-base.ts";
@@ -77,21 +77,24 @@ export function diretoriaFim(G: Jogo): void {
   const dl = (okL ? 10 : -(8 + 2 * falta)) - (caiu ? 8 : 0) + (D.copa ? (okC ? 3 : -3) : 0) + (okF ? 3 : -6);
   D.conf = Math.round(clamp(D.conf + dl, 0, 100));
   R.dir = {liga: okL, copa: D.copa ? okC : null, fin: okF, conf: D.conf, metas: {liga: D.liga.txt, copa: D.copa?.txt || null, fin: D.fin.txt}};
-  if (D.conf < 20) demitir(G, "fim");
+  // o clube caiu para a Série C (uma temporada fora das competições): a diretoria encerra o contrato
+  if (G.div.C && R.caemB.includes(G.clube)) demitir(G, "queda");
+  else if (D.conf < 20) demitir(G, "fim");
   else if (D.conf >= 75 && okL && rng() < 0.6) G.conv = convitesDe(G);
 }
 // clubes que oferecem o cargo: demitido, os que vão mal (de força parecida ou menor); com prestígio, os mais fortes
+// (no fim da temporada, nunca os que caem para a Série C)
 export function convitesDe(G: Jogo): Sigla[] {
-  const f = forcaTime(G, G.clube), d = divDe(G, G.clube);
-  const xs = G.div.A.concat(G.div.B).filter(s => s !== G.clube && (forcaTime(G, s) > f + 1.5 || (d === "B" && G.div.A.includes(s)))).map((s): [Sigla, number] => [s, forcaTime(G, s) + rng() * 4]).sort((a, b) => a[1] - b[1]);
+  const f = forcaTime(G, G.clube), d = divDe(G, G.clube), fora = caemParaC(G);
+  const xs = G.div.A.concat(G.div.B).filter(s => s !== G.clube && !fora.includes(s) && (forcaTime(G, s) > f + 1.5 || (d === "B" && G.div.A.includes(s)))).map((s): [Sigla, number] => [s, forcaTime(G, s) + rng() * 4]).sort((a, b) => a[1] - b[1]);
   const n = xs.length ? 1 + (rng() < 0.5 ? 1 : 0) : 0;
   return xs.slice(0, 6).sort(() => rng() - 0.5).slice(0, n).map(x => x[0]);
 }
 export function demitir(G: Jogo, quando: Demissao["quando"]): void {
-  const f = forcaTime(G, G.clube), pos: PorClube<number> = {};
+  const f = forcaTime(G, G.clube), pos: PorClube<number> = {}, fora = quando === "meio" ? [] : caemParaC(G);
   for (const d of ["A", "B"] as const) classificacao(G, d).forEach((x, i) => { pos[x.s] = i + 1; });
-  let xs = G.div.A.concat(G.div.B).filter(s => s !== G.clube && forcaTime(G, s) <= f + 1).map((s): [Sigla, number] => [s, (pos[s] > 10 ? 2 : 0) + rng() * 3 - Math.abs(forcaTime(G, s) - (f - 3)) * 0.15]);
-  if (xs.length < 3) xs = G.div.B.filter(s => s !== G.clube).map(s => [s, rng()]);
+  let xs = G.div.A.concat(G.div.B).filter(s => s !== G.clube && !fora.includes(s) && forcaTime(G, s) <= f + 1).map((s): [Sigla, number] => [s, (pos[s] > 10 ? 2 : 0) + rng() * 3 - Math.abs(forcaTime(G, s) - (f - 3)) * 0.15]);
+  if (xs.length < 3) xs = G.div.B.filter(s => s !== G.clube && !fora.includes(s)).map(s => [s, rng()]);
   G.dem = {de: G.clube, quando, temp: G.temp, rod: G.rod, conf: Math.round(G.dir?.conf ?? 0), ofs: xs.sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0])};
   G.conv = null;
 }

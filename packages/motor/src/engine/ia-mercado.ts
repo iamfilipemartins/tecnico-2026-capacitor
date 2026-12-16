@@ -1,10 +1,11 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES} from "../data/base.ts";
 import {doClube, idadeEm, rng} from "./nucleo.ts";
-import {divDe, forcaTime} from "./temporada.ts";
+import {divDe, forcaTime, naSerieC} from "./temporada.ts";
 import {SETS, clamp, ultimaTemp} from "./entressafra.ts";
 import {BASE_C, ECO, LIVRE, anoBase, contaSetor, elencoDe, folhaMes, insatisfeito, r1, r5, receitaEst, salMercado, titularDe, valorDe} from "./mercado.ts";
-import {janelaAberta, janelaN, liberar, mapaElencos, minimoVenda, movidos, rodTransf, transferir} from "./negociacao.ts";
+import {VENDA_C, janelaAberta, janelaN, liberar, mapaElencos, minimoVenda, movidos, rodTransf, transferir} from "./negociacao.ts";
+import {emprestar, emprestavel} from "./emprestimos.ts";
 import {fatorSal, salClube} from "./financas.ts";
 import type {Jogador, Jogo, PorClube, PorSetor, Sigla} from "../tipos.ts";
 import type {MapaElencos} from "./negociacao.ts";
@@ -45,14 +46,16 @@ export function turnoIA(G: Jogo, chance: number): void {
   for (const x of G.neg || []) if (x.st === "acordo") mov.add(x.id);
   let M = mapaElencos(G); const ch = chegadasJanela(G);
   for (const s of clubes) {
-    const rec = receitaEst(G, s), rico = clamp((G.cx[s] ?? 0) / rec, 0, 2), ks = fatorSal(G, s), lim = pre ? {pagos: rico > 1.5 ? 4 : rico > 1 ? 3 : 2, total: 5, teto: 8} : {pagos: 1, total: 2, teto: 3};
+    // quem volta da Série C chega com o elenco desfeito: na pré-temporada, mais compras e chegadas (sempre dentro do caixa e da folha)
+    const volta = pre && !!G.voltaC?.includes(s);
+    const rec = receitaEst(G, s), rico = clamp((G.cx[s] ?? 0) / rec, 0, 2), ks = fatorSal(G, s), lim = volta ? {pagos: rico > 1 ? 5 : 4, total: 10, teto: 14} : pre ? {pagos: rico > 1.5 ? 4 : rico > 1 ? 3 : 2, total: 5, teto: 8} : {pagos: 1, total: 2, teto: 3};
     for (let k = 0; k < 3; k++) {
       const feito = ch[s] || {pagos: 0, total: 0}, el = elencoDe(G, s), c = contaSetor(G, s), n = el.length, folha = folhaMes(G, s);
       const falta = SETS.filter(st => c[st] < ECO.alvoSetor[st]).sort((a, b) => (c[a] - ECO.alvoSetor[a]) - (c[b] - ECO.alvoSetor[b]));
       // reforço: até 5 chegadas na pré-temporada (2 no meio do ano); para completar o elenco até o alvo, até 8 (3); abaixo do
       // mínimo de um setor, sem limite
       const urgente = SETS.some(st => c[st] < ECO.minSetor[st]);
-      if (n >= ECO.max || (feito.total >= lim.teto && !urgente) || (!falta.length && (feito.total >= lim.total || k > 0 || n >= ECO.max - 4 || rng() > chance * (1 + rico)))) break;
+      if (n >= ECO.max || (feito.total >= lim.teto && !urgente) || (!falta.length && (feito.total >= lim.total || (k > 0 && !volta) || n >= ECO.max - 4 || rng() > chance * (1 + rico) * (volta ? 3 : 1)))) break;
       const reserva = folha * 3 / 1000, verba = (G.cx[s] ?? 0) - reserva, tetoFolha = (rec * (falta.length ? 1.05 : 0.9) + Math.max(0, (G.cx[s] ?? 0) - rec / 2) * 0.5) * 1000 / 12;
       const xi = forcaTime(G, s), fraco = {} as PorSetor;  // preenchido logo abaixo, setor a setor
       for (const st of SETS) { const ps = el.filter(p => p.s === st).sort((a, b) => b.ce - a.ce), q = {G: 1, D: 4, M: 4, A: 2}[st]; fraco[st] = ps[q - 1]?.ce ?? 40; }
@@ -83,6 +86,7 @@ export function turnoIA(G: Jogo, chance: number): void {
 // interessado assina. Quem já está em acordo com você fica de fora; quem só tem uma proposta sua pode ser contratado antes.
 export function livresIA(G: Jogo, frac: number): number {
   const clubes = G.div.A.concat(G.div.B).filter(s => s !== G.clube), mov = movidos(G), ch = chegadasJanela(G), cache: PorClube<DadosLivres> = {};
+  const volta = new Set(G.fase === "mercado" ? G.voltaC || [] : []);  // quem voltou da Série C: mais chegadas e preferência
   for (const x of G.neg || []) if (x.st === "acordo") mov.add(x.id);
   const dados = (s: Sigla): DadosLivres => cache[s] ||= (() => {
     const el = elencoDe(G, s), fraco = {} as PorSetor, rec = receitaEst(G, s);
@@ -98,12 +102,12 @@ export function livresIA(G: Jogo, frac: number): number {
     let melhor: [s: Sigla, sal: number] | null = null, nota = -Infinity;
     const idade = idadeEm(p, anoBase(G)) ?? 27, promessa = idade <= 22 && p.pot >= 80, bom = p.ce >= 76 || promessa;
     for (const s of clubes) {
-      if (apertado(G, s) || (ch[s]?.total || 0) >= (bom ? 10 : 8)) continue;
+      if (apertado(G, s) || (ch[s]?.total || 0) >= (bom ? 10 : 8) + (volta.has(s) ? 6 : 0)) continue;
       const d = dados(s); if (d.n >= ECO.max) continue;
       const ganho = p.ce - d.fraco[p.s], falta = d.c[p.s] < ECO.alvoSetor[p.s];
       if (ganho < 1 && !(falta && p.ce >= d.xi - 12) && !(promessa && d.n < ECO.max - 2)) continue;
       const sal = r5(salClube(G, s, p, null, d.ks) * (1 - 0.4 * frac)); if (d.folha + sal > (bom ? d.tetoBom : d.teto)) continue;
-      const v = Math.max(ganho, 0) + (falta ? 3 : 0) + (promessa ? (p.pot - 78) * 0.4 : 0) + (divDe(G, s) === "A" ? 2 : 0) + d.xi * 0.05 + rng() * 3;
+      const v = Math.max(ganho, 0) + (falta ? 3 : 0) + (promessa ? (p.pot - 78) * 0.4 : 0) + (divDe(G, s) === "A" ? 2 : 0) + (volta.has(s) ? 3 : 0) + d.xi * 0.05 + rng() * 3;
       if (v > nota) { nota = v; melhor = [s, sal]; }
     }
     if (!melhor) continue;
@@ -153,7 +157,8 @@ export function pesoIA(G: Jogo, chance: number): number {
 export const apertado = (G: Jogo, s: Sigla): boolean => { const f = folhaMes(G, s) * 12 / 1000; return G.cx[s] < 0 || (f > receitaEst(G, s) * 1.05 && G.cx[s] < f / 2); };
 export function vendasForcadas(G: Jogo): void {
   const clubes = G.div.A.concat(G.div.B).filter(s => s !== G.clube);
-  for (const s of clubes) for (let k = 0; k < 3 && apertado(G, s); k++) {
+  // vendem também os clubes na Série C (que não compram)
+  for (const s of clubes.concat(naSerieC(G))) for (let k = 0; k < 3 && apertado(G, s); k++) {
     const c = contaSetor(G, s), mov = movidos(G), el = elencoDe(G, s).filter(p => c[p.s] > ECO.minSetor[p.s] && !mov.has(p.id) && !p.ep).sort((a, b) => b.sal * (titularDe(G, b) ? 0.6 : 1) - a.sal * (titularDe(G, a) ? 0.6 : 1));
     let feito = false;
     for (const p of el.slice(0, 4)) {
@@ -191,4 +196,44 @@ export function propostasIA(G: Jogo, chance: number): void {
     const ini = r1(Math.min(max, v * (lst ? 0.7 + 0.2 * rng() : 0.95 + 0.2 * rng())));
     G.ofertas.push({id: p.id, clube: s, v: ini, max, ate: 2, st: "nova"});
   }
+}
+// quem cai para a Série C perde os melhores: na pré-temporada, os clubes das Séries A e B que precisam e podem pagar levam os
+// 8 mais fortes por 60% do valor (os 3 primeiros com 85% de chance; os outros, 65%); sem comprador, os 3 primeiros rescindem e
+// saem sem custo. Ninguém sai se deixar o setor abaixo do mínimo. Devolve quantos saíram de cada clube
+export function debandada(G: Jogo): PorClube<number> {
+  const sairam: PorClube<number> = {};
+  for (const s of naSerieC(G)) {
+    if (s === G.clube) continue;
+    sairam[s] = 0;
+    elencoDe(G, s).filter(p => !p.ep).sort((a, b) => b.ce - a.ce).slice(0, 8).forEach((p, i) => {
+      if (contaSetor(G, s)[p.s] <= ECO.minSetor[p.s] || rng() > (i < 3 ? 0.85 : 0.65)) return;
+      const v = r1(valorDe(G, p) * VENDA_C), comp = interessados(G, p, v);
+      if (comp.length) transferir(G, p, comp[Math.floor(rng() * Math.min(3, comp.length))], v);
+      else if (i < 3) liberar(G, p); else return;
+      sairam[s]++;
+    });
+  }
+  return sairam;
+}
+// quem volta da Série C também reforça com empréstimos: reservas de clubes das Séries A e B que entrariam no time titular,
+// com o salário (pago por quem recebe) dentro do orçamento; até 3 por clube na pré-temporada
+export function emprestimosIA(G: Jogo, chance: number): number {
+  const vs = (G.voltaC || []).filter(s => s !== G.clube && G.div.B.includes(s)); if (!vs.length || G.fase !== "mercado") return 0;
+  const M = mapaElencos(G), mov = movidos(G), t = anoBase(G); let n = 0;
+  for (const x of G.neg || []) if (x.st === "acordo") mov.add(x.id);
+  for (const s of vs) {
+    const el = elencoDe(G, s), ja = (G.transf || []).filter(x => x[0] === t && x[1] === 0 && x[4] === s && x[6]).length;
+    if (ja >= 3 || el.length >= ECO.max || apertado(G, s) || rng() > chance) continue;
+    const rec = receitaEst(G, s), folha = folhaMes(G, s), teto = (rec * 1.05 + Math.max(0, (G.cx[s] ?? 0) - rec / 2) * 0.5) * 1000 / 12, fraco = {} as PorSetor;
+    for (const st of SETS) { const ps = el.filter(p => p.s === st).sort((a, b) => b.ce - a.ce), q = {G: 1, D: 4, M: 4, A: 2}[st]; fraco[st] = ps[q - 1]?.ce ?? 40; }
+    let melhor: Jogador | null = null, nota = -Infinity;
+    for (const p of G.P) {
+      if (p.c === s || p.c === G.clube || p.c === LIVRE || p.c === BASE_C || !CLUBES[p.c] || p.ep || mov.has(p.id) || G.div.C?.includes(p.c)) continue;
+      if (p.ce < fraco[p.s] + 2 || folha + (p.sal || 0) > teto || !emprestavel(G, p, M)) continue;
+      const v = p.ce - fraco[p.s] - (p.sal || 0) / 100 + rng() * 2;
+      if (v > nota) { nota = v; melhor = p; }
+    }
+    if (melhor) { emprestar(G, melhor, s); mov.add(melhor.id); n++; }
+  }
+  return n;
 }

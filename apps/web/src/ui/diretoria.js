@@ -10,6 +10,7 @@ import {confTxt, posAtual} from "@jogo/motor/engine/diretoria";
 import {naFase} from "@jogo/motor/engine/premios";
 import {$, camisa, forcaXI, selo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
+import {textoSerieCInicio} from "@jogo/motor/consultas";
 import {linhasTopo} from "./render.js";
 import {regrasHTML} from "./regras.js";
 import {colarCodigo, conta, destaquesTime, historicoHTML} from "./painel.js";
@@ -50,7 +51,7 @@ export function ofertaClube(s) {
 // demitido: a escolha do clube novo (o jogo só continua depois dela)
 export function pDem() {
   const X = G.dem;
-  $("painel").innerHTML = `<section class="card sec dem"><h2>Você foi demitido</h2><p>${X.quando === "meio" ? `Depois da rodada ${X.rod}, a diretoria ${esc(doC(X.de))} perdeu a confiança no seu trabalho (${X.conf} de 100) e encerrou o contrato.` : `A diretoria ${esc(doC(X.de))} decidiu não renovar o seu contrato depois da temporada ${X.temp} (confiança de ${X.conf} de 100).`}</p>` +
+  $("painel").innerHTML = `<section class="card sec dem"><h2>Você foi demitido</h2><p>${X.quando === "meio" ? `Depois da rodada ${X.rod}, a diretoria ${esc(doC(X.de))} perdeu a confiança no seu trabalho (${X.conf} de 100) e encerrou o contrato.` : X.quando === "queda" ? `Com a queda para a Série C, a diretoria ${esc(doC(X.de))} encerrou o seu contrato: o clube passa a temporada ${X.temp + 1} fora das competições.` : `A diretoria ${esc(doC(X.de))} decidiu não renovar o seu contrato depois da temporada ${X.temp} (confiança de ${X.conf} de 100).`}</p>` +
     `<p>Estes clubes querem você como técnico. Escolha um para continuar${X.quando === "meio" ? " a temporada" : ""}:</p>${X.ofs.map(ofertaClube).join("")}<p class="muted">No clube novo, a diretoria define metas de acordo com o elenco e a posição de hoje, e a confiança recomeça em 60.</p></section>`;
 }
 
@@ -78,6 +79,7 @@ export function inicio() {
     `<details class="carregar"${listaJogos().length ? " open" : ""}><summary>Já tem um jogo? Abra um jogo salvo</summary>${S.trocando ? `<p class="muted" style="margin:0">O jogo atual fica guardado na lista antes de abrir outro.</p>` : ""}` +
     `<p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${listaHTML()}<details class="cod"><summary>Tenho um código em vez do arquivo</summary>${colarCodigo}</details></details>`;
   for (const d of ["A", "B"]) h += `<h3 class="serie">Série ${d}</h3><div class="clubes">${lista(d).map(c => `<button type="button" class="cb" data-c="${c.s}" aria-pressed="${S.escolha === c.s}">${camisa(c.s)}<span${!/[ -]/.test(c.n) && c.n.length > 10 ? ' class="lg"' : ""}>${esc(c.n)}</span>${selo(c.x)}</button>`).join("")}</div>`;
+  if (textoSerieCInicio()) h += `<p class="muted serie-c">${esc(textoSerieCInicio())}</p>`;
   h += `</section><div class="barra"><button type="button" class="pri" id="comecar"${S.escolha ? "" : " disabled"}>${S.escolha ? "Começar com " + esc(nomeC(S.escolha)) : "Toque em um clube"}</button>${S.trocando ? '<button type="button" id="voltar">Voltar ao jogo atual</button>' : ""}</div>`;
   $("painel").innerHTML = h;
 }

@@ -1,11 +1,12 @@
 // Consultas e formatos que as telas (web e app) usam: a agenda do clube, a competição do próximo jogo, números e nomes
 // curtos, notas, potencial, capitão, negociação aberta. Só leem o jogo; nenhuma muda nada.
 import {FINAL_COPA, NOMES} from "@dados";
-import {CLUBES} from "./data/base.ts";
+import {ANO0, CLUBES} from "./data/base.ts";
 import type {Id, Jogador, Jogo, JogoFeito, Negociacao, Setor, Sigla, TipoNeg} from "./tipos.ts";
 import {MOT, idadeEm} from "./engine/nucleo.ts";
 import {calendario} from "./engine/tabela.ts";
-import {divDe, envolvidoPlayoff} from "./engine/temporada.ts";
+import {divDe, envolvidoPlayoff, naSerieC} from "./engine/temporada.ts";
+import {nomeC} from "./texto.ts";
 import {COPA, diaCopa, diaRodada} from "./engine/copa.ts";
 import {anoBase} from "./engine/mercado.ts";
 import {capitaoAuto} from "./engine/partida.ts";
@@ -138,4 +139,16 @@ export function compProx(G: Jogo): "A" | "B" | "C" {
   if (G.fase !== "liga" && G.fase !== "final") return d;
   const x = agendaClube(G).find(x => !x.res && !x.futuro && !x.passado);
   return x?.tipo === "copa" ? "C" : d;
+}
+// quem está na Série C (fora das competições) na temporada, embaixo da tabela da Série B; "" sem clubes na Série C. Na
+// pré-temporada, já os que caíram (a temporada que vai começar)
+export function textoSerieC(G: Jogo): string {
+  const C = naSerieC(G); if (!C.length) return "";
+  const ano = G.fase === "mercado" ? G.temp + 1 : G.temp;
+  return `Na Série C em ${ano}, fora das competições (voltam para a B em ${ano + 1}): ${C.map(nomeC).join(", ")}.`;
+}
+// na escolha do clube: quem começa na Série C (não dá para escolher); "" sem clubes na Série C
+export function textoSerieCInicio(): string {
+  const C = Object.values(CLUBES).filter(c => c.d === "C"); if (!C.length) return "";
+  return `Na Série C em ${ANO0}, fora das competições (voltam para a B em ${ANO0 + 1}): ${C.map(c => c.n).join(", ")}.`;
 }

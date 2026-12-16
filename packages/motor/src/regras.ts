@@ -1,6 +1,9 @@
 // As regras do jogo em tópicos (título e itens), mostradas antes do primeiro jogo e na aba Carreira, na versão web e no app
 import {FINAL_COPA, NOMES} from "@dados";
-import {ANO0} from "./data/base.ts";
+import {ANO0, CLUBES} from "./data/base.ts";
+
+// base com clubes na Série C: os 4 últimos da B passam uma temporada fora das competições
+const SERIE_C = Object.values(CLUBES).some(c => c.d === "C");
 
 // regras do jogo em tópicos: na tela antes do primeiro jogo e na aba Carreira
 export const REGRAS: [string, string[]][] = [
@@ -64,7 +67,7 @@ export const REGRAS: [string, string[]][] = [
     `Cerca de 2 em cada 3 gols têm assistência, ${NOMES.txt.assist}. Ela aparece no lance, com uma chuteira (👟) antes do nome de quem deu o passe, embaixo de quem marcou, e conta na linha de estatísticas do jogador.`,
     "Gols e assistências melhoram a fase do jogador (a assistência vale metade de um gol)."]],
   [`${NOMES.copa}`, [
-    `Os 40 clubes disputam a ${NOMES.copa} em mata-mata de ida e volta, no meio do campeonato; só a final é em jogo único, no ${FINAL_COPA[0]}, em ${FINAL_COPA[2]}. Datas: 1ª fase depois das rodadas 3 e 5; 2ª fase, 8 e 10; oitavas, 13 e 15; quartas, 19 e 21; semifinal, 30 e 33. A final é o último jogo da temporada: num domingo de dezembro, na semana seguinte ao playoff da Série B, sem nenhum outro jogo na semana.`,
+    `Os 40 clubes${SERIE_C ? " das Séries A e B" : ""} disputam a ${NOMES.copa} em mata-mata de ida e volta, no meio do campeonato; só a final é em jogo único, no ${FINAL_COPA[0]}, em ${FINAL_COPA[2]}. Datas: 1ª fase depois das rodadas 3 e 5; 2ª fase, 8 e 10; oitavas, 13 e 15; quartas, 19 e 21; semifinal, 30 e 33. A final é o último jogo da temporada: num domingo de dezembro, na semana seguinte ao playoff da Série B, sem nenhum outro jogo na semana.`,
     "Os 20 da Série A e os 4 mais fortes da B entram na segunda fase; os outros 16 da B jogam a primeira. Depois vêm oitavas, quartas, semifinal e a final.",
     "O sorteio é livre: o time mais fraco faz a ida em casa e o mais forte decide em casa, na volta. Passa quem fizer mais gols na soma dos dois jogos (gol fora não vale mais); empate no agregado vai para os pênaltis no fim da volta. Na final, empate vai direto para os pênaltis.",
     "Com o seu time na fase, cada jogo é ao vivo antes da rodada, e na volta o placar mostra o agregado; empatando no agregado, a disputa de pênaltis também é ao vivo, cobrança a cobrança (dá para pular).",
@@ -92,6 +95,11 @@ export const REGRAS: [string, string[]][] = [
     "Os 4 últimos da Série A caem para a B.",
     "Da Série B sobem os 2 primeiros e os vencedores do playoff (3º × 6º e 4º × 5º, em ida e volta); empate no placar somado classifica o mais bem colocado.",
     "Quem sobe ganha um pouco de força e quem cai perde um pouco; o resto vem do mercado (quem sobe passa a receber a cota da Série A).",
+    ...(SERIE_C ? [
+      "Os 4 últimos da Série B caem para a Série C e passam a temporada seguinte fora das competições: não jogam o campeonato nem a Copa. No lugar deles entram os 4 que estavam na Série C, que voltam para a B depois de um ano.",
+      "Quem cai para a Série C perde os melhores com facilidade: na pré-temporada, os clubes das Séries A e B levam os destaques por bem menos que o valor (sem comprador, os 3 melhores rescindem e saem sem custo), ninguém renova contrato e, durante o ano, qualquer jogador sai por 60% do valor. Na Série C o clube recebe só uma cota de TV pequena e parte do patrocínio, sem bilheteria, e continua pagando os salários.",
+      "Na volta para a Série B, o clube reforça o elenco na pré-temporada com agentes livres, empréstimos (reservas de outros clubes que entrariam no time) e compras, mais do que os outros clubes, mas sempre dentro do caixa e da folha que pode pagar.",
+      "Se o seu time cair para a Série C, a diretoria encerra o seu contrato e você escolhe outro clube entre os que oferecem o cargo."] : []),
     `A partir dos 35 anos, o jogador pode anunciar, no começo da temporada, que ela será a última da carreira: quanto mais velho, maior a chance (aos 41, sempre; a média fica perto dos 38). Ele aparece com “última temporada”, vale metade no mercado e não renova além dela. No fim da temporada, ele se aposenta e renasce com o mesmo nome, como um jovem de 16 a 18 anos, com potencial perto do auge da carreira: o melhor overall que teve no jogo ou, para os consagrados, ${NOMES.txt.auge}. Mantém as características (Fin, Pas, Dri…) e escolhe um número livre. Quem renasce no seu time vai para a categoria de base, junto com os jovens da temporada: promova ou libere até a pré-temporada seguinte.`,
     "Cartões, lesões, gols e assistências zeram na temporada nova."]],
   ["Mercado e finanças", [

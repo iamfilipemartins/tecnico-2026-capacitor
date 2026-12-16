@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES} from "../data/base.ts";
 import {idadeEm, mudouElenco} from "./nucleo.ts";
-import {divDe, forcaTime} from "./temporada.ts";
+import {forcaTime, serieDe} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {ECO, LIVRE, anoBase, anosContrato, insatisfeito, porte, r1, r5, salMercado, salRenovacao, valorDe} from "./mercado.ts";
 import {salClube, semEspaco} from "./financas.ts";
@@ -38,21 +38,22 @@ export function mapaElencos(G: Jogo): MapaElencos {
   return M;
 }
 // o mínimo que o clube aceita: destaque 2 vezes o valor; titular 1,4; reserva 1,1; negociável 0,85; caixa negativo, 15% menos.
-// Ninguém vende quem deixaria o setor abaixo do mínimo
+// Na Série C (fora das competições), qualquer um sai por 60% do valor. Ninguém vende quem deixaria o setor abaixo do mínimo
+export const VENDA_C = 0.6;
 export function minimoVenda(G: Jogo, p: Jogador, M: MapaElencos = mapaElencos(G)): number {
   if (p.c === LIVRE) return 0;
   if (p.ep) return Infinity;  // emprestado: não pode ser vendido
   const e = M.get(p.id); if (!e || e.setor <= ECO.minSetor[p.s]) return Infinity;
-  return r1(valorDe(G, p) * (e.neg ? 0.85 : e.chave ? 2 : e.tit ? 1.4 : 1.1) * (G.cx[p.c] < 0 ? 0.85 : 1));
+  return r1(valorDe(G, p) * (G.div.C?.includes(p.c) ? VENDA_C : e.neg ? 0.85 : e.chave ? 2 : e.tit ? 1.4 : 1.1) * (G.cx[p.c] < 0 ? 0.85 : 1));
 }
 export const pedidoDe = (G: Jogo, p: Jogador): number => minimoVenda(G, p);
 // salário que o jogador pede para mudar de clube: o de mercado (ou 5% acima do que ganha); clube maior, da Série A ou mais
-// forte atrai e ele aceita menos; o contrário, pede mais. Sem clube, pede o de mercado
+// forte atrai e ele aceita menos; o contrário, pede mais (subir de série atrai; descer, não). Sem clube, pede o de mercado
 export function pedidaJogador(G: Jogo, p: Jogador, dest: Sigla): number {
   const sm = salMercado(G, p);
   if (p.c === LIVRE || !CLUBES[p.c]) return r5(sm * (1 - (porte(dest) - 3) * 0.03));
-  const o = p.c, dd = divDe(G, dest), dO = divDe(G, o);
-  const atr = (porte(dest) - porte(o)) * 0.04 + (dd !== dO ? (dd === "A" ? 0.12 : -0.15) : 0) + (forcaTime(G, dest) - forcaTime(G, o)) * 0.008;
+  const o = p.c, dd = serieDe(G, dest), dO = serieDe(G, o);
+  const atr = (porte(dest) - porte(o)) * 0.04 + (dd !== dO ? (dd < dO ? 0.12 : -0.15) : 0) + (forcaTime(G, dest) - forcaTime(G, o)) * 0.008;
   return r5(Math.max(sm * 0.8, Math.max(sm, (p.sal || 0) * 1.05) * clamp(1 - atr, 0.8, 1.3)));
 }
 // renovação: o salário de mercado (quem ganha acima aceita até 20% a menos); destaque, titular, insatisfeito e quem joga pouco

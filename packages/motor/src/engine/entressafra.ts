@@ -79,15 +79,18 @@ export function entressafra(G: Jogo): void {
   for (const [, c, p] of renascem) { renascer(G, p); if ((c === G.clube && !p.ep) || p.ep === G.clube) paraBase(G, p); else if (p.c !== LIVRE) p.sal = salMercado(G, p); }
   // os emprestados voltam para os clubes de origem (depois de evoluir com os jogos da temporada)
   const voltam = devolverEmprestimos(G);
-  // 2) a tabela final fica na aba Tabela durante a pré-temporada; troca de divisão
+  // 2) a tabela final fica na aba Tabela durante a pré-temporada; troca de divisão. Com a Série C, os 4 últimos da B vão
+  // para ela (uma temporada fora das competições) e os que estavam nela voltam para a B
   G.final = {A: classificacao(G, "A"), B: classificacao(G, "B")};
+  const vaoC = G.div.C ? R.caemB : [], daC = G.div.C ? R.sobemC ?? G.div.C : [];
   G.div.A = G.div.A.filter(s => !R.rebaixados.includes(s)).concat(R.promovidos);
-  G.div.B = G.div.B.filter(s => !R.promovidos.includes(s)).concat(R.rebaixados);
+  G.div.B = G.div.B.filter(s => !R.promovidos.includes(s) && !vaoC.includes(s)).concat(R.rebaixados, daC);
+  if (G.div.C) { G.div.C = vaoC.slice(); G.voltaC = daC.slice(); }
   // 3) quem sobe ganha força e quem cai perde (metade da diferença até o nível da nova divisão: o resto vem do mercado)
   const xi: PorClube<number> = {}; for (const s of G.div.A.concat(G.div.B)) xi[s] = forcaTime(G, s);
   const q = (arr: number[], t: number) => { const a = [...arr].sort((x, y) => x - y), i = (a.length - 1) * t, lo = Math.floor(i); return a[lo] + (a[Math.min(a.length - 1, lo + 1)] - a[lo]) * (i - lo); };
   const alvoSobe = q(G.div.A.filter(s => !R.promovidos.includes(s)).map(s => xi[s]), MOT.qSobe);
-  const alvoCai = q(G.div.B.filter(s => !R.rebaixados.includes(s)).map(s => xi[s]), MOT.qCai) + MOT.margemCai;
+  const alvoCai = q(G.div.B.filter(s => !R.rebaixados.includes(s) && !daC.includes(s)).map(s => xi[s]), MOT.qCai) + MOT.margemCai;
   const ajuste: PorClube<number> = {}, med = (l: Sigla[]) => l.reduce((x, s) => x + xi[s], 0) / l.length, mS = med(R.promovidos), mC = med(R.rebaixados);
   for (const s of R.promovidos) ajuste[s] = 0.5 * Math.max(0, alvoSobe + 0.5 * (xi[s] - mS) - xi[s]);
   for (const s of R.rebaixados) ajuste[s] = 0.5 * Math.min(0, alvoCai + 0.5 * (xi[s] - mC) - xi[s]);

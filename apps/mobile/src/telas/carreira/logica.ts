@@ -48,7 +48,7 @@ export function historico(G: Jogo) {
     .map(([n, f]): [string, number[]] => [n, H.filter(f).map(r => r.temp)]).filter(x => x[1].length);
   const art = Object.values(G.hc || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
   /** a campanha de uma temporada: "2º na Série A, 77 pts · subiu" (com o clube, se era outro) */
-  const campanha = (r: Resumo) => `${r.pos}º na Série ${r.div}, ${r.pts} pts${r.promovidos.includes(meu(r)) && r.div === "B" ? " · subiu" : r.rebaixados.includes(G.clube) ? " · caiu" : ""}`;
+  const campanha = (r: Resumo) => `${r.pos}º na Série ${r.div}, ${r.pts} pts${r.promovidos.includes(meu(r)) && r.div === "B" ? " · subiu" : r.rebaixados.includes(G.clube) ? " · caiu" : r.sobemC && r.caemB.includes(meu(r)) ? " · caiu para a C" : ""}`;
   return {H, tit, art, campanha};
 }
 

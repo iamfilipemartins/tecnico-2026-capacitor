@@ -283,6 +283,7 @@ export function TelaDemissao() {
     <Cartao style={{marginTop: 14}} testID="demissao">
       <T v="h2" cor={c.loss}>Você foi demitido</T>
       <T style={{marginTop: 10}}>{X.quando === "meio" ? `Depois da rodada ${X.rod}, a diretoria ${doC(X.de)} perdeu a confiança no seu trabalho (${X.conf} de 100) e encerrou o contrato.`
+        : X.quando === "queda" ? `Com a queda para a Série C, a diretoria ${doC(X.de)} encerrou o seu contrato: o clube passa a temporada ${X.temp + 1} fora das competições.`
         : `A diretoria ${doC(X.de)} decidiu não renovar o seu contrato depois da temporada ${X.temp} (confiança de ${X.conf} de 100).`}</T>
       <T style={{marginTop: 14, marginBottom: 12}}>Estes clubes querem você como técnico. Escolha um para continuar{X.quando === "meio" ? " a temporada" : ""}:</T>
       {X.ofs.map(s => <OfertaClube key={s} G={G} s={s} testID={`dem-assumir-${s}`} aoAssumir={assumir} />)}

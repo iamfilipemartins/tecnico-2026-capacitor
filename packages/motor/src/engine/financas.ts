@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES} from "../data/base.ts";
 import {idadeEm} from "./nucleo.ts";
-import {divDe} from "./temporada.ts";
+import {naSerieC, serieDe} from "./temporada.ts";
 import {ECO, LIVRE, anoBase, capEstadio, capOriginal, cotaTV, porte, r1, r5, receitaEst, salMercado} from "./mercado.ts";
 import {mapaElencos} from "./negociacao.ts";
 import type {LugarElenco} from "./negociacao.ts";
@@ -16,7 +16,8 @@ export type Estrutura = [k: string, nome: string, custo: number, art: string];
 // ---------- custos do clube e manutenção das estruturas ----------
 // custos de operação (funcionários, viagens, concentração, departamento médico): uma parte da receita de TV, patrocínio e
 // bilheteria, maior nos clubes de torcida grande (estrutura maior), paga a cada rodada
-export const bilheteriaEst = (G: Jogo, s: Sigla): number => { const t = porte(s); return 19 * Math.min(capEstadio(s, G), ECO.estadio[t] * 0.55) * ECO.ingresso[t] * (divDe(G, s) === "B" ? 0.7 : 1) / 1e6; };
+// (na Série C o clube não joga: sem bilheteria)
+export const bilheteriaEst = (G: Jogo, s: Sigla): number => { const t = porte(s), d = serieDe(G, s); return d === "C" ? 0 : 19 * Math.min(capEstadio(s, G), ECO.estadio[t] * 0.55) * ECO.ingresso[t] * (d === "B" ? 0.7 : 1) / 1e6; };
 export const custoClube = (G: Jogo, s: Sigla): number => r1(ECO.custo[porte(s)] * (cotaTV(G, s) + (G.pv?.[s] ?? patBase(G, s)) + bilheteriaEst(G, s)) + custoInv(G, s));
 // ---------- investimentos no clube ----------
 // estádio: ampliações de 5.000 lugares, até 100.000; R$ 2 mi por mil lugares, prontas no começo da próxima temporada (feitas na
@@ -73,13 +74,13 @@ export function investirIA(G: Jogo, s: Sigla, verba: number): void {
 export const ESTRUT: Estrutura[] = [["ct", "centro de treinamento", 2.2, "do"], ["est", "estádio", 1.8, "do"], ["base", "categoria de base", 1, "da"]];
 export const somaLetras = (s: string): number => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 export const estrutDoAno = (s: Sigla, t: number): number => ESTRUT.findIndex((e, k) => (somaLetras(s) + k) % 3 === t % 3);
-export const custoManut = (G: Jogo, s: Sigla, k: number): number => r1(ESTRUT[k][2] * porte(s) * (divDe(G, s) === "B" ? 0.6 : 1) * (ESTRUT[k][0] === "est" ? capEstadio(s, G) / capOriginal(s) : 1));
+export const custoManut = (G: Jogo, s: Sigla, k: number): number => r1(ESTRUT[k][2] * porte(s) * (serieDe(G, s) !== "A" ? 0.6 : 1) * (ESTRUT[k][0] === "est" ? capEstadio(s, G) / capOriginal(s) : 1));
 export const manutMedia = (G: Jogo, s: Sigla): number => ESTRUT.reduce((a, e, k) => a + custoManut(G, s, k), 0) / 3;
 // clubes da IA com caixa acima de 1,1 temporada de receita: metade do excesso pode ir para investimentos (comissão técnica e
 // estádio) e 10% somem em obras gerais; o resto fica no caixa para as contratações de peso
 export function cobrarManutencao(G: Jogo, t: number): string {
   let meu = "";
-  for (const s of G.div.A.concat(G.div.B)) {
+  for (const s of G.div.A.concat(G.div.B, naSerieC(G))) {
     const k = estrutDoAno(s, t), v = custoManut(G, s, k), exc = s === G.clube ? 0 : (G.cx[s] ?? 0) - 1.1 * receitaEst(G, s);
     G.cx[s] = r1((G.cx[s] ?? 0) - v - (exc > 0 ? 0.1 * exc : 0));
     if (exc > 0) investirIA(G, s, 0.5 * exc);
@@ -96,7 +97,7 @@ export const salClube = (G: Jogo, s: Sigla, p: Jogador, e?: Pick<LugarElenco, "t
 export function segurarDestaques(G: Jogo): void {
   const M = mapaElencos(G), ks: PorClube<number> = {}, ap: PorClube<boolean> = {};
   for (const p of G.P) {
-    if (p.c === LIVRE || !CLUBES[p.c] || p.c === G.clube || p.ep) continue;
+    if (p.c === LIVRE || !CLUBES[p.c] || p.c === G.clube || p.ep || G.div.C?.includes(p.c)) continue;  // na Série C, ninguém segura
     const e = M.get(p.id); if (!e || !(e.tit || e.chave) || (ap[p.c] ??= apertado(G, p.c))) continue;
     const alvo = salClube(G, p.c, p, e, ks[p.c] ??= fatorSal(G, p.c)); if ((p.sal || 0) < alvo) p.sal = alvo;
   }

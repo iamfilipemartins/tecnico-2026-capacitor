@@ -3,11 +3,11 @@ import {FEM} from "@dados";
 import {CLUBES} from "../data/base.ts";
 import {doClube, escalarAuto, idadeEm} from "./nucleo.ts";
 import {zerarTabela} from "./tabela.ts";
-import {divDe} from "./temporada.ts";
+import {divDe, naSerieC} from "./temporada.ts";
 import {SETS, anunciosApo, decidirAposentadorias, entressafra} from "./entressafra.ts";
 import {ECO, LIVRE, anosContrato, contaSetor, elencoDe, insatisfeito, numerarTodos, porte, r5, valorDe} from "./mercado.ts";
 import {liberar, mapaElencos, transferir} from "./negociacao.ts";
-import {apertado, livresIA, pesoIA, propostasIA, turnoIA, vendasForcadas} from "./ia-mercado.ts";
+import {apertado, debandada, emprestimosIA, livresIA, pesoIA, propostasIA, turnoIA, vendasForcadas} from "./ia-mercado.ts";
 import {processarNegociacoes, reais} from "./propostas.ts";
 import {aplicarObras, cobrarManutencao, fatorSal, salClube, segurarDestaques} from "./financas.ts";
 import {novaBase} from "./categoria-base.ts";
@@ -28,6 +28,7 @@ export function fimContratos(G: Jogo): Jogador[] {
   const M = mapaElencos(G), ks: PorClube<number> = {};
   for (const p of G.P) {
     if (p.c === LIVRE || !CLUBES[p.c] || p.c === G.clube || p.ct == null || p.ct > G.temp) continue;
+    if (G.div.C?.includes(p.c)) { liberar(G, p); continue; }  // na Série C, ninguém renova
     const i = idadeEm(p, G.temp + 1) ?? 27, e = M.get(p.id), bom = p.ce >= 74 || (i <= 23 && p.pot >= 80);
     const util = e && (e.tit || e.i < 30 || (i <= 23 && p.pot >= p.ce + 4) || bom), velhoBom = (e?.tit && p.ce >= 72) || p.ce >= 76;
     if (util && (i <= 34 || velhoBom) && !(apertado(G, p.c) && !e.tit && !bom)) { p.ct = G.temp + anosContrato(G, p); p.sal = Math.max(salClube(G, p.c, p, e, ks[p.c] ??= fatorSal(G, p.c)), r5((p.sal || 0) * 0.8)); } else liberar(G, p);
@@ -43,11 +44,15 @@ export function abrirPreTemporada(G: Jogo): void {
   const venc = fimContratos(G); segurarDestaques(G); novaBase(G);
   G.fase = "mercado"; G.merc = {dia: 1, dias: ECO.dias}; G.ofertas = []; fecharJanela(G);
   for (const s of G.div.A.concat(G.div.B)) { G.cx[s] ??= ECO.caixa0[divDe(G, s)][porte(s)]; const el = elencoDe(G, s); if (s !== G.clube && el.length > ECO.max) { const c = contaSetor(G, s); el.filter(p => c[p.s] > ECO.minSetor[p.s]).sort((a, b) => valorDe(G, a) - valorDe(G, b)).slice(0, el.length - ECO.max).forEach(p => liberar(G, p)); } }
+  for (const s of naSerieC(G)) G.cx[s] ??= ECO.caixa0.C[porte(s)];
+  // quem caiu para a Série C perde os melhores; quem voltou dela reforça o elenco
+  const sairam = naSerieC(G).length ? debandada(G) : {}, nSai = Object.values(sairam).reduce((a, b) => a + b, 0);
   vendasForcadas(G);
   novasOfertasPat(G, G.temp + 1);
   const n = venc.length;
   G.aviso = n ? `Fim de contrato: ${venc.slice(0, 6).map(p => p.n).join(", ")}${n > 6 ? ` e mais ${n - 6}` : ""} ${n === 1 ? "virou agente livre" : "viraram agentes livres"}. Para trazer de volta, faça uma proposta na aba Mercado (Mostrar: Sem clube), disputando com os outros clubes: os bons jogadores sem clube são contratados rápido.` : "";
-  G.aviso = [G.aviso, `A categoria de base revelou ${G.base.length} jovens: promova ou libere na aba Mercado.`, anunciosApo(G, decidirAposentadorias(G, G.temp + 1))].filter(Boolean).join(" ");
+  const serieC = naSerieC(G).length ? `Caíram para a Série C e ficam fora das competições em ${G.temp + 1}: ${naSerieC(G).map(nomeC).join(", ")}${nSai ? ` (${nSai === 1 ? "1 jogador já saiu" : `${nSai} jogadores já saíram`}: os outros clubes levam os melhores por bem menos)` : ""}.${G.voltaC?.length ? ` Voltam da Série C: ${G.voltaC.map(nomeC).join(", ")}.` : ""}` : "";
+  G.aviso = [G.aviso, `A categoria de base revelou ${G.base.length} jovens: promova ou libere na aba Mercado.`, serieC, anunciosApo(G, decidirAposentadorias(G, G.temp + 1))].filter(Boolean).join(" ");
 }
 // um dia da pré-temporada: a IA negocia e faz propostas pelos seus jogadores
 export function avancarDia(G: Jogo): void {
@@ -55,6 +60,7 @@ export function avancarDia(G: Jogo): void {
   pesoIA(G, 0.2);
   turnoIA(G, 0.15);
   livresIA(G, G.merc!.dia / G.merc!.dias);
+  if (G.voltaC?.length) emprestimosIA(G, 0.35);
   propostasIA(G, 1);
   G.merc!.dia++;
 }
@@ -91,6 +97,7 @@ export function iniciarTemporada(G: Jogo): void {
   G.nt = {}; G.seq = {}; G.manch = null; G.copaUlt = null; G.copaManch = null; G.posH = [];
   for (const p of G.P) p.dg = 0;
   G.merc = null; G.final = null; G.ofertas = []; G.transf = (G.transf || []).filter(x => x[0] === G.temp);
+  if (G.voltaC) delete G.voltaC;
   zerarTabela(G);
   G.copa = novaCopa(G);
   G.esc = escalarAuto(G, G.clube, G.form);
