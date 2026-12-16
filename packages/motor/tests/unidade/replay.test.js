@@ -115,7 +115,11 @@ describe("as camisas da cena", () => {
     expect(ss.length).toBeGreaterThan(30);
     for (const h of ss) for (const a of ss) if (h !== a) for (const l of ["h", "a"]) {
       const c = R.coresDaCena({h, a}, l), onde = `${h}x${a} ${l}`;
-      expect(c[l === "h" ? "at" : "def"], onde).toEqual([CL[h].c1, CL[h].c2]);  // o mandante joga com a sua camisa
+      // o mandante joga com a sua camisa; o visitante, com a dele se as duas não se confundem
+      const dh = l === "h" ? "at" : "def", da = l === "h" ? "def" : "at";
+      expect(c[dh], onde).toEqual([CL[h].c1, CL[h].c2]); expect(c.um[dh], onde).toBe(h);
+      expect(c.um[da], onde).toBe(c[da][0] === CL[a].c1 ? a : null);
+      if (Q.distCor(CL[h].c1, CL[a].c1) > 45) expect(c.um[da], onde).toBe(a);
       expect(Q.distCor(c.at[0], c.def[0]), onde).toBeGreaterThan(38);
       for (const k of [c.at[0], c.def[0]]) expect(Q.distCor(c.gol, k), onde).toBeGreaterThan(38);
       expect(Q.distCor(c.gol, "#2f7a3d"), onde).toBeGreaterThan(28);  // nem com o gramado

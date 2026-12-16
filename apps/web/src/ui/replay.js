@@ -37,30 +37,37 @@ export function camera(rot, inv = false) {
 }
 // a transformação que põe um quadro da câmera no desenho inteiro (o viewBox é a metade do campo toda)
 const vista = (inv, v) => `translate(-3px,${inv ? -SOBRA : -ATRAS}px) scale(${Math.round(LARG / v[3] * 1000) / 1000}) translate(${r2(-v[1])}px,${r2(-v[2])}px)`;
-// a camisa de um ator: a do time (corpo e mangas) ou a do goleiro (faixa no peito e a gola na cor do time dele)
-function camisa(papel, cores) {
-  const gk = papel === "g", [c1, c2] = papel === "a" || papel === "b" || papel === "c" ? cores.at : cores.def;
+// a camisa de um ator: a do time (lisa, corpo e mangas, ou com o desenho d da camisa 1: listras, faixa diagonal, faixas no
+// peito, recortado no formato da camisa) ou a do goleiro (faixa no peito e a gola na cor do time dele)
+const GOLA = "M8.6 2.5Q12 4.7 15.4 2.5", CONTORNO = `<path d="${CAM}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".9" stroke-linejoin="round"/></svg>`;
+function camisa(papel, cores, d) {
+  const gk = papel === "g", [c1, c2] = papel === "d" || gk ? cores.def : cores.at, abre = `<svg x="-3.7" y="-4" width="7.4" height="7.4" viewBox="0 0 24 24">`;
+  if (d && !gk) return `${abre}<g clip-path="url(#repCam)">` + (d.fundo ? `<rect width="24" height="24" fill="${d.fundo}"/>` : "") +
+    d.pecas.map(p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${p.cor}"/>`).join("") + (d.faixa ? `<path d="${d.faixa.d}" stroke="${d.faixa.cor}" stroke-width="${d.faixa.larg}"/>` : "") +
+    (d.mangas ? `<path d="${MANGAS}" fill="${d.mangas}"/>` : "") + `</g><path d="${GOLA}" fill="none" stroke="${d.gola}" stroke-width="1.6"/>${CONTORNO}`;
   const corpo = gk ? cores.gol : c1, manga = gk ? escurecer(cores.gol, .72) : c2;
-  return `<svg x="-3.7" y="-4" width="7.4" height="7.4" viewBox="0 0 24 24"><path d="${CAM}" fill="${corpo}"/><path d="${MANGAS}" fill="${manga}"/>` +
-    (gk ? `<path d="M6.7 12h10.6v2.2H6.7Z" fill="${manga}"/>` : "") + `<path d="M8.6 2.5Q12 4.7 15.4 2.5" fill="none" stroke="${gk ? c1 : c2}" stroke-width="1.6"/><path d="${CAM}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".9" stroke-linejoin="round"/></svg>`;
+  return `${abre}<path d="${CAM}" fill="${corpo}"/><path d="${MANGAS}" fill="${manga}"/>` + (gk ? `<path d="M6.7 12h10.6v2.2H6.7Z" fill="${manga}"/>` : "") + `<path d="${GOLA}" fill="none" stroke="${gk ? c1 : c2}" stroke-width="1.6"/>${CONTORNO}`;
 }
 /** o desenho da cena no começo dela (só elementos de texto: cabe dentro de um botão). numeros e rotulos: o que escrever
  *  na camisa e junto dela, pela chave do ator; inv: o gol é do adversário (o ataque vai para baixo); rodape: o texto da
- *  faixa embaixo do campo */
-export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = "Replay"} = {}) {
+ *  faixa embaixo do campo; desenhos: o desenho da camisa 1 de quem ataca (at) e de quem defende (def), o de desenhoCamisa
+ *  do motor (sem ele, a camisa é lisa); peito: a cor no centro do peito de cada uma, para o número */
+export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = "Replay", desenhos = {}, peito = {}} = {}) {
   const linhas = `<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.3" vector-effect="non-scaling-stroke">` +
     ["M0 0H100V77.2H0Z", "M20.35 0V24.26H79.65V0", "M36.53 0V8.09H63.47V0", "M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26", "M36.54 77.2A13.46 13.46 0 0 1 63.46 77.2", "M0 1.5A1.5 1.5 0 0 0 1.5 0", "M98.5 0A1.5 1.5 0 0 0 100 1.5"]
       .map(d => `<path d="${d}" vector-effect="non-scaling-stroke"/>`).join("") + `</g><circle cx="50" cy="16.18" r=".55" fill="rgba(255,255,255,.6)"/>`;
   const gol = `<g class="rede"><rect x="44.62" y="-3.4" width="10.76" height="3.4" fill="rgba(255,255,255,.14)"/><rect x="44.62" y="-3.4" width="10.76" height="3.4" fill="url(#repRede)"/>` +
     `<path d="M44.62 0V-3.4H55.38V0" fill="none" stroke="rgba(255,255,255,.85)" stroke-width=".35"/></g><path d="M44.62 0H55.38" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`;
   const ator = a => {
-    const [x, y] = ponto(inv, a.q[0][1], a.q[0][2]), cor = a.papel === "g" ? rot.cores.gol : (a.papel === "d" ? rot.cores.def : rot.cores.at)[0], n = numeros[a.k], nome = rotulos[a.k];
-    return `<g class="at p-${a.papel}" data-k="${a.k}" style="transform:translate(${x}px,${y}px)"><ellipse cy="3.5" rx="2.9" ry=".95" fill="rgba(0,0,0,.2)"/>${camisa(a.papel, rot.cores)}` +
-      (n != null ? `<text class="nu" y="1.9" fill="${corTxt(cor)}">${esc(n)}</text>` : "") + (nome ? `<text class="nm" y="${a.papel === "g" && !inv ? -5.1 : 6.9}">${esc(nome)}</text>` : "") + `</g>`;
+    const [x, y] = ponto(inv, a.q[0][1], a.q[0][2]), gk = a.papel === "g", lado = a.papel === "d" || gk ? "def" : "at", d = gk ? null : desenhos[lado], n = numeros[a.k], nome = rotulos[a.k];
+    // o número na cor que se lê no peito; nas camisas com desenho, com um contorno na cor oposta
+    const tinta = corTxt(gk ? rot.cores.gol : d && peito[lado] || rot.cores[lado][0]), borda = d ? ` style="paint-order:stroke;stroke:${tinta === "#fff" ? "#111" : "#fff"};stroke-width:.7px;stroke-linejoin:round"` : "";
+    return `<g class="at p-${a.papel}" data-k="${a.k}" style="transform:translate(${x}px,${y}px)"><ellipse cy="3.5" rx="2.9" ry=".95" fill="rgba(0,0,0,.2)"/>${camisa(a.papel, rot.cores, d)}` +
+      (n != null ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(n)}</text>` : "") + (nome ? `<text class="nm" y="${a.papel === "g" && !inv ? -5.1 : 6.9}">${esc(nome)}</text>` : "") + `</g>`;
   };
   const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]);
   return `<span class="repq"><svg class="repsvg" viewBox="-3 ${inv ? -SOBRA : -ATRAS} ${LARG} ${ALT}" aria-hidden="true">` +
-    `<defs><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern></defs>` +
+    `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern></defs>` +
     `<g class="cam" style="transform:${vista(inv, camera(rot, inv)[0])}"><g transform="${inv ? `translate(100 ${r2(YM)}) scale(-1 -${ESC})` : `scale(1 ${ESC})`}">${linhas}${gol}</g>` +
     rot.atores.map(ator).join("") +
     `<ellipse class="sb" rx="1.25" ry=".8" fill="rgba(0,0,0,.3)" style="transform:translate(${bx}px,${by + .9}px)"/>` +

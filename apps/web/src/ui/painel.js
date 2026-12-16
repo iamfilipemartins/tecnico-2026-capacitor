@@ -96,7 +96,9 @@ export function replayNaTela(P) {
   for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && citaGoleiro)) rotulos[a.k] = nomeCurto(p.n); }
   el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
   el.setAttribute("aria-label", `Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`);
-  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, rodape: `Replay · ${e[0]}' · gol ${doC(s)}`});
+  // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
+  const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
+  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape: `Replay · ${e[0]}' · gol ${doC(s)}`});
   cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde: agora - r.t0, aoGol: vibrar});
 }
 // toque no replay: pula o resto da comemoração

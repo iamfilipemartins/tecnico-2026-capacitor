@@ -9,7 +9,7 @@
 import {CLUBES} from "./data/base.ts";
 import {GOL_CORES, corGoleiro, distCor} from "./consultas.ts";
 import {NARRA, comoDoGol, goleiroAte, semente, type GrupoGol} from "./narrador.ts";
-import type {Id, Jogo, Lado, Partida, Setor} from "./tipos.ts";
+import type {Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
 
 // ---------- o roteiro ----------
 /** onde um ator está num instante (t de 0 a 1 na cena) */
@@ -42,8 +42,9 @@ export interface Roteiro {
   alto: boolean;
   /** instantes dos toques na bola */
   toques: number[];
-  /** as camisas: quem ataca, quem defende e o goleiro */
-  cores: {at: CoresCamisa; def: CoresCamisa; gol: string};
+  /** as camisas: quem ataca, quem defende e o goleiro. um: o clube de quem está com a camisa 1 (a tela desenha as
+   *  listras e faixas dela, desenhoCamisa); null, o visitante que trocou de camisa: lisa, nas cores dadas */
+  cores: {at: CoresCamisa; def: CoresCamisa; gol: string; um: {at: Sigla | null; def: Sigla | null}};
 }
 /** medidas do campo da cena, para quem desenha */
 export const CAMPO = {fundo: 77.2, gol: [44.62, 55.38], rede: 3.4, area: [20.35, 79.65, 24.26], pequena: [36.53, 63.47, 8.09], marca: 16.18, raio: 13.46} as const;
@@ -701,8 +702,9 @@ export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["core
   const h = CLUBES[P.h], a = CLUBES[P.a], LIM = 40;
   // camisas parecidas: o visitante joga com a segunda cor. Se ela também é do mandante (rubro-negro contra rubro-negro,
   // alvinegro contra alvinegro), vale a mais distante da camisa da casa entre ela, o branco e o escuro
-  let fora: CoresCamisa = [a.c1, a.c2];
+  let fora: CoresCamisa = [a.c1, a.c2], trocou = false;
   if (distCor(h.c1, a.c1) < LIM) {
+    trocou = true;
     const longe = (k: string) => (distCor(k, h.c1) >= LIM ? 1000 : 0) + distCor(k, h.c1) + distCor(k, h.c2) / 4;
     fora = [distCor(h.c1, a.c2) >= LIM && distCor(h.c2, a.c2) >= LIM ? a.c2 : [a.c2, "#f4f4f1", "#23272c"].sort((x, y) => longe(y) - longe(x))[0], a.c1];
   }
@@ -710,7 +712,8 @@ export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["core
   // o goleiro, com a cor de sempre do clube; se ela some entre as camisas ou no gramado, a que mais se destaca
   const folga = (k: string) => Math.min(distCor(k, at[0]), distCor(k, def[0]), distCor(k, "#2f7a3d") * 1.4), usual = corGoleiro(l === "h" ? P.a : P.h);
   const gol = folga(usual) >= LIM ? usual : [...GOL_CORES, "#ff8a1f", "#35b6ff", "#e85ab0", "#16181c"].map(k => [k, folga(k)] as const).sort((x, y) => y[1] - x[1])[0][0];
-  return {at, def, gol};
+  const f1 = trocou ? null : P.a;
+  return {at, def, gol, um: l === "h" ? {at: P.h, def: f1} : {at: f1, def: P.h}};
 }
 /** o roteiro do gol do lance i (null: o lance não é gol): a jogada da frase do narrador, com quem marcou, quem deu o
  *  passe, o goleiro e, no resto da cena, quem estava em campo */
