@@ -13,16 +13,18 @@ interface Props {
   aberto?: boolean;
   aoMudar?: (aberto: boolean) => void;
   testID?: string;
+  /** resumo discreto, em cinza (details.mini da versão web) */
+  mini?: boolean;
 }
-export function Detalhes({resumo, children, inicial, aberto, aoMudar, testID}: Props) {
+export function Detalhes({resumo, children, inicial, aberto, aoMudar, testID, mini}: Props) {
   const [proprio, setProprio] = useState(!!inicial), t = useTinta(), on = aberto ?? proprio;
   const mudar = () => { const n = !on; if (aberto == null) setProprio(n); aoMudar?.(n); };
   return (
     <View>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityState={{expanded: on}} onPress={mudar} style={estilos.resumo}>
-        <T v="peq" tam={15} peso={600} muted style={{flex: 1}}>{resumo}</T>
+      <Pressable testID={testID} accessibilityRole="button" aria-expanded={on} onPress={mudar} style={estilos.resumo}>
+        <T v={mini ? "peq" : "corpo"} tam={mini ? 15 : undefined} peso={mini ? 600 : 700} muted={mini} style={{flex: 1}}>{resumo}</T>
         <Svg width={14} height={14} viewBox="0 0 14 14" style={{transform: [{rotate: on ? "180deg" : "0deg"}]}}>
-          <Path d="M3 5l4 4 4-4" stroke={t.muted} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M3 5l4 4 4-4" stroke={mini ? t.muted : t.ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Pressable>
       {on ? children : null}

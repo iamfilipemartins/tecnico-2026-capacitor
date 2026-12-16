@@ -25,7 +25,7 @@ export function Abas({abas, atual, aoMudar, ponto}: {abas: Aba[]; atual: Aba; ao
       {abas.map(a => {
         const sel = a === atual, cor = sel ? "#fff" : FIXAS.giz2, tem = !!ponto?.[a];
         return (
-          <Pressable key={a} testID={`aba-${a}`} accessibilityRole="tab" accessibilityState={{selected: sel}} accessibilityLabel={NOMES[a] + (tem ? ", novidades" : "")}
+          <Pressable key={a} testID={`aba-${a}`} accessibilityRole="tab" aria-selected={sel} accessibilityLabel={NOMES[a] + (tem ? ", novidades" : "")}
             onPress={() => aoMudar(a)} style={({pressed}) => [estilos.aba, {borderBottomColor: sel ? FIXAS.acc : "transparent"}, pressed && {backgroundColor: "rgba(255,255,255,.07)"}]}>
             <Icone aba={a} cor={cor} sel={sel} />
             <View>

@@ -20,7 +20,7 @@ export function Segmento<V extends string>({opcoes, valor, aoMudar, rotulo, min 
         {opcoes.map(o => {
           const sel = o.v === valor;
           return (
-            <Pressable key={o.v} testID={o.testID} accessibilityRole="tab" accessibilityState={{selected: sel}} onPress={() => aoMudar(o.v)}
+            <Pressable key={o.v} testID={o.testID} accessibilityRole="tab" aria-selected={sel} onPress={() => aoMudar(o.v)}
               style={[estilos.op, {minWidth: min}, sel && {backgroundColor: grama ? "#fff" : c.pitch}]}>
               <Text style={[estilos.txt, {color: sel ? (grama ? "#14532d" : "#fff") : t.ink}]} numberOfLines={1}>{o.rot}</Text>
             </Pressable>

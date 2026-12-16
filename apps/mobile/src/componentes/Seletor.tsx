@@ -24,15 +24,17 @@ interface Props<V> {
   vazio?: string;
   testID?: string;
   disabled?: boolean;
+  /** menor (texto 13.5, altura 40): para colunas apertadas */
+  peq?: boolean;
 }
-export function Seletor<V extends string | number | null>({rotulo, valor, opcoes, aoMudar, vazio = "—", testID, disabled}: Props<V>) {
+export function Seletor<V extends string | number | null>({rotulo, valor, opcoes, aoMudar, vazio = "—", testID, disabled, peq}: Props<V>) {
   const c = useCores(), [aberto, setAberto] = useState(false), baixo = useSafeAreaInsets().bottom;
   const atual = opcoes.find(o => o.v === valor);
   return (
     <>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${rotulo}: ${atual?.rot ?? vazio}`} accessibilityState={{disabled: !!disabled}}
-        disabled={disabled} onPress={() => setAberto(true)} style={[estilos.campo, {backgroundColor: c.bg, borderColor: c.line}, disabled && {opacity: 0.55}]}>
-        <Text style={[estilos.txt, {color: c.ink}]} numberOfLines={1}>{atual?.rot ?? vazio}</Text>
+      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${rotulo}: ${atual?.rot ?? vazio}`} aria-disabled={!!disabled}
+        disabled={disabled} onPress={() => setAberto(true)} style={[estilos.campo, peq && estilos.campoPeq, {backgroundColor: c.bg, borderColor: c.line}, disabled && {opacity: 0.55}]}>
+        <Text style={[estilos.txt, peq && estilos.txtPeq, {color: c.ink}]} numberOfLines={1}>{atual?.rot ?? vazio}</Text>
         <Svg width={12} height={12} viewBox="0 0 12 12"><Path d="M2 4l4 4 4-4" stroke={c.muted} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
       </Pressable>
       <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)} statusBarTranslucent navigationBarTranslucent>
@@ -46,7 +48,7 @@ export function Seletor<V extends string | number | null>({rotulo, valor, opcoes
                 return (
                   <View key={i}>
                     {grupo ? <Text style={[estilos.grupo, {color: c.muted}]}>{grupo}</Text> : null}
-                    <Pressable testID={testID ? `${testID}-op-${i}` : undefined} accessibilityRole="button" accessibilityState={{selected: sel, disabled: !!o.desligada}}
+                    <Pressable testID={testID ? `${testID}-op-${i}` : undefined} accessibilityRole="button" aria-selected={sel} aria-disabled={!!o.desligada}
                       disabled={o.desligada} onPress={() => { setAberto(false); if (!sel) aoMudar(o.v); }}
                       style={({pressed}) => [estilos.op, {borderTopColor: c.line}, sel && {backgroundColor: c.sel}, pressed && {backgroundColor: c.panel}, o.desligada && {opacity: 0.45}]}>
                       <View style={{flex: 1}}>
@@ -67,7 +69,9 @@ export function Seletor<V extends string | number | null>({rotulo, valor, opcoes
 }
 const estilos = StyleSheet.create({
   campo: {minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8},
+  campoPeq: {minHeight: 40, paddingHorizontal: 8, gap: 4},
   txt: {flex: 1, fontFamily: texto(500), fontSize: 16},
+  txtPeq: {fontSize: 13.5},
   fundo: {flex: 1, backgroundColor: "rgba(0,0,0,.45)"},
   folha: {position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingHorizontal: 8, maxWidth: 640, alignSelf: "center", width: "100%"},
   tit: {fontFamily: titulo(800), fontSize: 22, paddingHorizontal: 10, marginBottom: 8},

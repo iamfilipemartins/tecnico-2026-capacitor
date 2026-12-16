@@ -27,7 +27,7 @@ export function Botao({children, onPress, pri, peq, perigo, disabled, ligado, te
   const cor = pri ? FIXAS.accTxt : perigo ? c.loss : c.ink;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={rotulo}
-      accessibilityState={{disabled: !!disabled, ...(ligado != null ? {selected: ligado} : null)}} disabled={disabled} onPress={onPress}
+      aria-disabled={!!disabled} aria-pressed={ligado} disabled={disabled} onPress={onPress}
       style={({pressed}) => [estilos.base, peq && estilos.peq, {backgroundColor: pri ? FIXAS.acc : ligado ? c.sel : c.bg, borderColor: ligado ? c.pitch : borda, shadowColor: borda},
         flex != null && {flex}, disabled ? estilos.desligado : pressed ? estilos.apertado : estilos.solto, style]}>
       <SuperficieCtx.Provider value="sumula">

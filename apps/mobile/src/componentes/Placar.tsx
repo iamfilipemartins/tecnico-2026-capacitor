@@ -2,7 +2,7 @@
 // gols no miolo escuro. Sem gols (gh null), mostra "×" (próximo jogo). Versão web: placar() em render.js.
 // O que vier em children aparece embaixo, dentro da súmula (chances, agregado...).
 import type {ReactNode} from "react";
-import {StyleSheet, Text, View} from "react-native";
+import {StyleSheet, Text, View, useWindowDimensions} from "react-native";
 import {CLUBES} from "@jogo/motor/data/base";
 import {EST} from "@jogo/motor/engine/estrategia";
 import {nomeC, txt} from "@jogo/motor/texto";
@@ -22,17 +22,20 @@ interface Props {
   testID?: string;
 }
 function Placa({s, lado, est}: {s: Sigla; lado: "h" | "a"; est?: Estrategia}) {
-  const cl = CLUBES[s], cor = cl ? txt(cl.c1) : "#fff", dir = lado === "a";
+  const cl = CLUBES[s], cor = cl ? txt(cl.c1) : "#fff", dir = lado === "a", w = useWindowDimensions().width;
+  const tam = Math.round(Math.min(28, Math.max(18, w * 0.046)));
   return (
     <View style={[estilos.t, {backgroundColor: cl?.c1 ?? "#555", borderBottomColor: cl?.c2 ?? "#333"}, dir && estilos.tDir]}>
-      <Text style={[estilos.nome, {color: cor}, dir && {textAlign: "right"}]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{nomeC(s)}</Text>
+      <Text style={[estilos.nome, {color: cor, fontSize: tam, lineHeight: Math.round(tam * 1.05)}, dir && {textAlign: "right"}]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{nomeC(s)}</Text>
       <Text style={[estilos.peq, {color: cor}]}>{lado === "h" ? "mandante" : "visitante"}</Text>
       {est ? <Text style={[estilos.peq, estilos.est, {color: cor}]}>{EST[est].n}</Text> : null}
     </View>
   );
 }
 export function Placar({h, a, rot, gh, ga, estado, est, children, testID}: Props) {
-  const c = useCores(), feito = gh != null && ga != null;
+  const c = useCores(), feito = gh != null && ga != null, w = useWindowDimensions().width;
+  // gols como clamp(40px, 10vw, 60px) da versão web
+  const g = Math.round(Math.min(60, Math.max(40, w * 0.1))), gols = {fontSize: g, lineHeight: Math.round(g * 1.08)};
   const leitura = `${rot}. ${nomeC(h)}${feito ? ` ${gh}` : ""} contra ${nomeC(a)}${feito ? ` ${ga}` : ""}`;
   return (
     <SuperficieCtx.Provider value="sumula">
@@ -45,7 +48,7 @@ export function Placar({h, a, rot, gh, ga, estado, est, children, testID}: Props
           <View style={estilos.pl}>
             <Placa s={h} lado="h" est={est?.[0]} />
             <View style={estilos.s}>
-              {feito ? <><Text style={estilos.gols}>{gh}</Text><Text style={estilos.x}>×</Text><Text style={estilos.gols}>{ga}</Text></> : <Text style={estilos.x}>×</Text>}
+              {feito ? <><Text style={[estilos.gols, gols]}>{gh}</Text><Text style={[estilos.x, {fontSize: g / 2}]}>×</Text><Text style={[estilos.gols, gols]}>{ga}</Text></> : <Text style={[estilos.x, {fontSize: g / 2}]}>×</Text>}
             </View>
             <Placa s={a} lado="a" est={est?.[1]} />
           </View>
@@ -66,6 +69,6 @@ const estilos = StyleSheet.create({
   peq: {fontFamily: texto(500), fontSize: 13, opacity: 0.85},
   est: {fontFamily: texto(700), opacity: 1, marginTop: 2},
   s: {flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12, backgroundColor: FIXAS.placarGols, minWidth: 64},
-  gols: {fontFamily: titulo(800), fontSize: 48, lineHeight: 52, color: "#fff", fontVariant: ["tabular-nums"]},
+  gols: {fontFamily: titulo(800), fontSize: 46, lineHeight: 50, color: "#fff", fontVariant: ["tabular-nums"]},
   x: {fontFamily: titulo(800), fontSize: 24, color: "rgba(255,255,255,.6)"}
 });

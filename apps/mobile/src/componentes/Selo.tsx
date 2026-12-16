@@ -10,8 +10,10 @@ const FAIXAS: [number, string, string, string, string][] = [
   [55, "#d3e8da", "#173322", "#22412d", "#d6eedf"],
   [0, "#e7ece9", "#13201a", "#25302a", "#e9f1ec"]
 ];
-export function Selo({f}: {f: number}) {
+/** tam: altura (26 padrão; 24 nas listas da escolha de clube, 21 no campinho, 30 nas linhas de jogador grandes) */
+export function Selo({f, tam}: {f: number; tam?: number}) {
   const escuro = useColorScheme() === "dark", x = FAIXAS.find(([m]) => f >= m)!;
-  return <Text style={[estilos.selo, {backgroundColor: escuro ? x[3] : x[1], color: escuro ? x[4] : x[2]}]} accessibilityLabel={`força ${f}`}>{f}</Text>;
+  const t = tam && tam !== 26 ? {height: tam, lineHeight: tam, minWidth: Math.round(tam * 1.3), fontSize: Math.round(tam * 0.65 * 2) / 2, borderRadius: Math.round(tam * 0.27)} : null;
+  return <Text style={[estilos.selo, t, {backgroundColor: escuro ? x[3] : x[1], color: escuro ? x[4] : x[2]}]} accessibilityLabel={`força ${f}`}>{f}</Text>;
 }
 const estilos = StyleSheet.create({selo: {minWidth: 34, height: 26, lineHeight: 26, paddingHorizontal: 5, borderRadius: 7, overflow: "hidden", textAlign: "center", fontFamily: titulo(800), fontSize: 17}});
