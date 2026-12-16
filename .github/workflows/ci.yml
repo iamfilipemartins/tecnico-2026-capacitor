@@ -1,9 +1,7 @@
 # Tipos, testes (motor, base fictícia, salvamento, temporada), builds, conferência de nomes e teste de ponta a ponta no navegador.
 name: CI
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # só sob demanda: Actions > CI > Run workflow (os testes rodam localmente antes de cada push)
   workflow_dispatch:
 
 jobs:
