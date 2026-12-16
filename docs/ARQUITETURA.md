@@ -12,6 +12,9 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 ├─ engine/               regras: partida, rodada, tabela, temporada, Copa, mercado, finanças…
 ├─ comandos.ts           o que cada toque do jogador muda no jogo (botão principal, fim dos jogos, escalação, convites…)
 ├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
+├─ consultas.ts          o que as telas (web e app) leem do jogo: agenda do clube, formatos, notas, potencial, capitão
+├─ regras.ts             o texto das regras que o jogador lê (antes do primeiro jogo e na aba Carreira)
+├─ marca.ts              nome e proposta do jogo (do conjunto de dados)
 ├─ save/compactar.ts     o jogo compactado (o que vai para o jogo salvo)
 ├─ save/local.ts         o jogo aberto no armazém do aparelho (as chaves "<id>-meta/-jog/-base"); base em texto
 ├─ save/codigo.ts        código do jogo (T26Z/T26J) e arquivo .json; pacote compactado do banco do artefato
@@ -29,12 +32,14 @@ apps/web/src/            @jogo/web (JavaScript)
 ├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
 └─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
 apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app React Native, que vai substituir o Capacitor
-├─ app/                  telas (rotas): _layout (fontes, jogo salvo), index (escolha do clube), jogo
+├─ app/                  rotas: _layout (fontes, jogo salvo), index (escolha do clube), regras, jogo (cabeçalho, abas, barra)
 ├─ src/motor.ts          importa o motor na ordem da versão web
 ├─ src/jogo.ts           o jogo aberto para as telas: useJogo (contador de versão), agir (comando + salvar)
 ├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar
-├─ src/componentes/      camisa, cabeçalho, botões, barra de ações, selo de força
-├─ src/tema.ts           cores (claro e escuro) e fontes da versão web
+├─ src/ui.ts             estado da tela que passa de uma aba a outra (aba aberta, série da Tabela, ficha do jogador)
+├─ src/telas/            uma pasta por aba (escalacao, calendario, mercado, tabela, carreira, rodada) e as regras
+├─ src/componentes/      o kit das telas: texto, súmula, seção, aviso, botões, seletor, segmentos, placar, camisa…
+├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes
 ├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)
 └─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
@@ -53,7 +58,7 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   lesões, cartões…) ficam em `engine/nucleo.ts`. Os cliques da interface (`acoes.js`) chamam os comandos do motor
   (`comandos.ts`) para tudo o que muda o jogo e cuidam só da tela (aba aberta, redesenho, relógio do jogo ao vivo, salvar).
   O app React Native vai chamar os mesmos comandos. A partida ao vivo (trocas, goleiro expulso, lesões) ainda usa as
-  funções de `engine/` direto. O texto de regras que o jogador lê está em `apps/web/src/ui/regras.js`.
+  funções de `engine/` direto. O texto de regras que o jogador lê está em `regras.ts`.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
   `G.P` inteiro. Quem muda o clube de um jogador (`p.c = ...`) chama `mudouElenco()` logo em seguida; jogador novo
   em `G.P` e um `G.P` novo já invalidam o índice sozinhos. A lista devolvida é só para leitura (`elenco` devolve

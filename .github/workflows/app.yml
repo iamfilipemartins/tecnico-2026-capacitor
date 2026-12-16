@@ -1,4 +1,5 @@
-# App React Native (apps/mobile, Expo): tipos, bundle, APK e o fluxo de ponta a ponta (Maestro) no emulador Android.
+# App React Native (apps/mobile, Expo): tipos, bundle, ponta a ponta no navegador (Playwright), APK e o fluxo de ponta a
+# ponta (Maestro) no emulador Android.
 # Sem conta Expo: o `expo prebuild` gera o projeto Android aqui mesmo e o Gradle monta o APK (assinado com a chave de
 # depuração; baixe em Actions > App > Artifacts). Só x86_64 (emulador) e arm64-v8a (celulares), para a build andar mais rápido.
 name: App
@@ -30,6 +31,11 @@ jobs:
         run: |
           npx expo export --platform web --output-dir dist-web
           node ../../scripts/conferir-build.mjs app src dist-web
+      - name: Ponta a ponta no navegador (Playwright, no export web)
+        working-directory: apps/mobile
+        run: |
+          npx playwright install --with-deps chromium || npx playwright install chromium
+          SEM_EXPORT=1 npm run test:e2e
       - name: Projeto Android (expo prebuild)
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install

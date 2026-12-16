@@ -11,7 +11,8 @@
     "web": "expo start --web",
     "prebuild": "expo prebuild --clean",
     "export:web": "expo export --platform web",
-    "export:android": "expo export --platform android"
+    "export:android": "expo export --platform android",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
