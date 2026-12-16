@@ -1,5 +1,5 @@
 # Ponta a ponta no emulador Android (CI: .github/workflows/app.yml): escolher um clube, jogar a primeira rodada ao vivo
-# com uma substituição (Trocas, quem entra, Continuar) e pular para o fim, sair do app e abrir de novo, e o jogo continua
+# com uma substituição (Trocas, quem entra) e pular para o fim, sair do app e abrir de novo, e o jogo continua
 # de onde parou; depois passa por todas as abas
 appId: io.github.iamfilipemartins.tecnico2026
 name: Escolher clube, jogar a rodada ao vivo com uma substituição, fechar e reabrir
@@ -43,13 +43,11 @@ name: Escolher clube, jogar a rodada ao vivo com uma substituição, fechar e re
     index: 0
 - assertVisible: "Trocas 1/5"
 - takeScreenshot: 4-troca
-- tapOn:
-    id: "vivoSeguir"
-# com o relógio andando o Maestro demora a achar o botão, e a partida pode terminar sozinha antes (1x: 250 ms por
-# minuto): Pular ao fim é opcional e a espera abaixo vale para os dois casos
+# o jogo segue parado depois da troca: Pular ao fim daqui. Com o relógio andando (Continuar), o Maestro acha o botão e
+# toca na posição dele um instante depois, quando a partida pode ter acabado e o botão ali já é outro (o Continuar e
+# o relógio ficam com o teste do Playwright, e2e/aovivo.spec.js)
 - tapOn:
     id: "vivoPular"
-    optional: true
 - extendedWaitUntil:
     visible: "Siga para a próxima rodada"
     timeout: 60000
