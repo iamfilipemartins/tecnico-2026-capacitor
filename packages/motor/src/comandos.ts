@@ -3,15 +3,16 @@
 // A tela continua cuidando do resto: aba aberta, redesenho, relógio do jogo ao vivo, salvar.
 import {disp, escalarAuto} from "./engine/nucleo.ts";
 import {MINIMO} from "./engine/partida.ts";
-import {iniciarPerna, iniciarRodada, ladoDe, minhaPartida} from "./engine/rodada.ts";
-import {envolvidoPlayoff, novoJogo} from "./engine/temporada.ts";
+import {iniciarPerna, iniciarRodada, ladoDe, minhaPartida, rodarAte} from "./engine/rodada.ts";
+import {concluirPerna, concluirRodada, envolvidoPlayoff, novoJogo} from "./engine/temporada.ts";
 import {entressafra} from "./engine/entressafra.ts";
 import {janelaAberta} from "./engine/negociacao.ts";
 import {devolver} from "./engine/emprestimos.ts";
 import {avancarDia, doC, iniciarTemporada, noC} from "./engine/pretemporada.ts";
-import {copaPendente, iniciarCopa, jogarCopa, naCopa} from "./engine/copa.ts";
+import {concluirCopa, copaPendente, empateCopa, iniciarCopa, jogarCopa, naCopa} from "./engine/copa.ts";
+import {penaltis} from "./engine/lances.ts";
 import {trocarClube} from "./engine/diretoria.ts";
-import type {Cobradores, Estrategia, Formacao, Id, JogadorBase, Jogo, Setor, Sigla} from "./tipos.ts";
+import type {Cobradores, Estrategia, Formacao, Id, JogadorBase, Jogo, Partida, Setor, Sigla} from "./tipos.ts";
 
 /** resposta de um comando que dá recado ao jogador */
 export interface Recado {
@@ -163,4 +164,26 @@ export function trazerDeVolta(G: Jogo, id: Id): Recado | null {
   const p = G.P[id];
   if (p?.ep === G.clube && janelaAberta(G)) { const de = p.c; devolver(G, p); return {msg: `${p.n} voltou ${doC(de)} e está de novo no seu elenco.`}; }
   return null;
+}
+
+// ---------- fim dos jogos do dia ----------
+// Saíram de apitoFinal (apps/web/src/ui/vivo.js). Entre os dois, a interface web registra o fim da narração do seu jogo.
+
+/** o resto dos jogos do dia de uma vez, sem o jogo ao vivo (as trocas obrigatórias do seu time são automáticas) */
+export function simularAteOFim(G: Jogo) { if (G.partida) rodarAte(G, 90, false); }
+
+/** apito final: o seu jogo da Copa empatado no agregado (ou na final) vai para os pênaltis, se ainda não foi; devolve a sua
+ * partida (null se o seu time não jogou) */
+export function decidirPenaltis(G: Jogo): Partida | null {
+  const P = minhaPartida(G) ?? null;
+  if (G.partida!.tipo === "copa" && P && empateCopa(P) && !P.pen) P.pen = penaltis(G, P);
+  return P;
+}
+
+/** fecha os jogos do dia (rodada, fase da Copa ou perna do playoff) e acerta a sua escalação para o próximo jogo */
+export function fecharJogos(G: Jogo) {
+  const tipo = G.partida!.tipo;
+  if (tipo === "liga") concluirRodada(G); else if (tipo === "copa") concluirCopa(G, true); else concluirPerna(G, !envolvidoPlayoff(G));
+  if (G.completou) G.aviso = `Faltavam jogadores disponíveis na sua escalação; completei com ${G.completou}.`;
+  completarEscalacao(G);
 }

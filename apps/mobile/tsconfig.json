@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {"@dados": ["../../packages/dados/src/ficticio.ts"]}
+  },
+  "include": ["app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "app.config.ts"]
+}

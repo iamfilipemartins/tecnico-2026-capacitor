@@ -23,7 +23,7 @@ Node 24 ou mais novo (o Capacitor 9 exige). É um monorepo (npm workspaces): os 
 npm ci
 npm run dev              # navegador, com recarga automática
 npm test                 # motor igual ao registrado, base fictícia, salvamento, temporada inteira, comandos
-npm run typecheck        # tipos do motor e da base (TypeScript estrito)
+npm run typecheck        # tipos do motor, da base e do app (TypeScript estrito)
 npm run test:e2e         # escolher clube, jogar, salvar e reabrir numa tela de iPhone (Playwright)
 npm run build            # app e versão web → apps/web/dist/
 npm run build:artefato   # artefato → apps/web/dist-artefato/index.html
@@ -90,6 +90,19 @@ publicado é sempre público, mas só leva a base fictícia.
 Mais simples: baixe `tecnico-2026-debug-apk` em *Actions › Android › Artifacts*, passe o `.apk` para o celular e
 abra (o Android pede para permitir instalar de fontes desconhecidas). Com o Android Studio: `npm run android`.
 
+## App React Native (em construção)
+
+O app de Android e iOS está passando do Capacitor para React Native com [Expo](https://expo.dev), em `apps/mobile`
+(plano em fases; hoje: escolher o clube, jogar as rodadas simuladas de uma vez, e o jogo fica salvo no aparelho).
+Ele usa o mesmo motor e tem um identificador próprio, então dá para instalar junto do app atual.
+
+- **APK:** baixe `tecnico-2026-app-apk` em *Actions › App › Artifacts*. A mesma CI roda o fluxo de ponta a ponta
+  (Maestro) num emulador Android.
+- **No computador:** `npm run start -w @jogo/mobile` e o app Expo Go no celular, ou `npm run web -w @jogo/mobile`
+  no navegador.
+- **Fontes:** `apps/mobile/assets/fontes` sai de `python3 apps/mobile/scripts/fontes.py` (instâncias estáticas das
+  fontes variáveis da versão web).
+
 ## Estrutura
 
 ```
@@ -99,6 +112,8 @@ packages/dados/      @jogo/dados: a base fictícia
 apps/web/            @jogo/web: a interface (telas, partida ao vivo, estilos), jogos salvos, plataforma (web.js para o
                      artefato, nativo.js para o Capacitor e a versão web), e2e/ (Playwright), android/ e ios/
                      (Capacitor), scripts/ de ícones e marca do app
+apps/mobile/         @jogo/mobile: o app React Native (Expo + expo-router), com a Plataforma do app, tema, fontes
+                     e o fluxo Maestro em .maestro/
 scripts/             conferência de nomes reais (a lista fica só como hashes)
 ```
 

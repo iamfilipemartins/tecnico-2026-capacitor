@@ -1,15 +1,15 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {telaLigada} from "@plataforma";
 import {G, S} from "../estado.js";
-import {disp, escalarAuto, fe, rendeFolego} from "@jogo/motor/engine/nucleo";
+import {fe, rendeFolego} from "@jogo/motor/engine/nucleo";
 import {MINIMO, SUB, banco, contar, intervalo, papel, podeTrocar, trocaPermitida} from "@jogo/motor/engine/partida";
 import {candidatosGol, goleirosNoBanco, idxLado, improvisadoAuto, linhaLivre, saiParaGoleiro} from "@jogo/motor/engine/goleiro";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida, pendente, rodarAte} from "@jogo/motor/engine/rodada";
-import {concluirPerna, concluirRodada, envolvidoPlayoff} from "@jogo/motor/engine/temporada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {penaltis} from "@jogo/motor/engine/lances";
-import {concluirCopa, empateCopa} from "@jogo/motor/engine/copa";
+import {empateCopa} from "@jogo/motor/engine/copa";
+import {decidirPenaltis, fecharJogos} from "@jogo/motor/comandos";
 import {$, NOMES_POS, qtd, sw} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
@@ -29,13 +29,9 @@ export function pausar(motivo) { vv.pausa = motivo; }
 export function continuar() { if (pendente(G)) return; vv.pausa = null; vv.painel = false; vv.sel = null; if (!vv.timer) { vv.timer = setInterval(tick, MIN_MS / (G.vel || 1)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 export function apitoFinal() {
   pararRelogio(); vv.gol = null; vv.intPend = false; clearTimeout(vv.golT);
-  const P0 = minhaPartida(G);
-  if (G.partida.tipo === "copa" && P0 && empateCopa(P0) && !P0.pen) P0.pen = penaltis(G, P0);  // empate no agregado (ou na final): pênaltis
+  const P0 = decidirPenaltis(G);  // empate no agregado (ou na final): pênaltis
   registrarNarracao(P0, true);
-  if (G.partida.tipo === "liga") concluirRodada(G); else if (G.partida.tipo === "copa") concluirCopa(G, true); else concluirPerna(G, !envolvidoPlayoff(G));
-  if (G.completou) G.aviso = `Faltavam jogadores disponíveis na sua escalação; completei com ${G.completou}.`;
-  G.esc = G.esc.filter(id => disp(G.P[id]));
-  if (G.esc.length < 11) G.esc = escalarAuto(G, G.clube, G.form, G.esc);
+  fecharJogos(G);
   render(); salvar(); scrollTo(0, 0);
 }
 // seu jogo da Copa empatado no fim: a disputa de pênaltis é mostrada ao vivo, uma cobrança a cada 4 minutos do relógio (1 s em 1x)

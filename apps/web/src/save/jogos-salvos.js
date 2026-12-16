@@ -3,7 +3,7 @@ import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {armazem, salvarArquivoNativo} from "@plataforma";
 import {EM, G, S, setBASE, setG} from "../estado.js";
-import {POS_STD, habDe} from "@jogo/motor/data/base";
+import {lerBaseSalva} from "@jogo/motor/save/local";
 import {compactar, descompactar} from "@jogo/motor/save/compactar";
 import {ErroCodigo, codigoDe, lerTextoJogo} from "@jogo/motor/save/codigo";
 import {$, sw} from "../ui/base.js";
@@ -12,6 +12,8 @@ import {abaPadrao, render} from "../ui/render.js";
 import {pararRelogio, vv} from "../ui/vivo.js";
 import {botaoAbrir} from "../ui/painel.js";
 import {BASE0, abrirPacote, baseTxt, carregarLocal, esperar, gravarDB, gravarDoc, gravarPedacos, lerDB, lerPedacos, mostrarSalvo, pacoteDB, salvar} from "./persistencia.js";
+
+export {lerBaseSalva};  // a base guardada com o jogo (CSV importado): está no motor, com baseTxt
 
 // ---------- carreiras e jogos salvos ----------
 // "Salvar jogo" guarda a carreira na lista de jogos salvos (neste aparelho e na sua conta) e salva um arquivo nos arquivos do
@@ -177,7 +179,6 @@ export async function carregarCodigo(txt) {
     await trocarJogo(g, base, `Jogo carregado: carreira ${g.cid}, ${nomeC(g.clube)}, ${momentoJogo(g).toLowerCase()}.${antes ? " O jogo que estava aberto ficou na lista de jogos salvos." : ""}`);
   } catch (e) { if (msg) msg.textContent = e.message || "Não consegui ler esse código."; }
 }
-export function lerBaseSalva(b) { return b.split("\n").map(l => { const [c, n, num, pos, s, i, f, pot, c1, c2] = l.split(";"); return {c, n, num, pos: POS_STD[s] || pos, s, i: i === "" ? null : +i, f: +f, pot: +pot, hab: habDe(c1, c2)}; }); }
 // conecta à conta: só grava nela depois de ler o que já está salvo (uma leitura que demora ou falha não quer dizer que não há
 // nada salvo; gravar antes poderia apagar um jogo mais novo, de outro aparelho)
 export async function conectarDB() {

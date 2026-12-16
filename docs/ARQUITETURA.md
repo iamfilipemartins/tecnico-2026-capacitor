@@ -10,8 +10,10 @@ sem mudar a lógica: só entraram anotações de tipo (veja *Tipos*, abaixo).
 ```
 packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só depende de @dados e do fflate
 ├─ engine/               regras: partida, rodada, tabela, temporada, Copa, mercado, finanças…
-├─ comandos.ts           o que cada toque do jogador muda no jogo (botão principal, escalação, convites…)
+├─ comandos.ts           o que cada toque do jogador muda no jogo (botão principal, fim dos jogos, escalação, convites…)
+├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
 ├─ save/compactar.ts     o jogo compactado (o que vai para o jogo salvo)
+├─ save/local.ts         o jogo aberto no armazém do aparelho (as chaves "<id>-meta/-jog/-base"); base em texto
 ├─ save/codigo.ts        código do jogo (T26Z/T26J) e arquivo .json; pacote compactado do banco do artefato
 ├─ data/base.ts          leitura da base (@dados)
 ├─ estado.ts             G, BASE e o estado do motor fora de G (EM)
@@ -26,7 +28,19 @@ apps/web/src/            @jogo/web (JavaScript)
 ├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
 ├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
 └─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
+apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app React Native, que vai substituir o Capacitor
+├─ app/                  telas (rotas): _layout (fontes, jogo salvo), index (escolha do clube), jogo
+├─ src/motor.ts          importa o motor na ordem da versão web
+├─ src/jogo.ts           o jogo aberto para as telas: useJogo (contador de versão), agir (comando + salvar)
+├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar
+├─ src/componentes/      camisa, cabeçalho, botões, barra de ações, selo de força
+├─ src/tema.ts           cores (claro e escuro) e fontes da versão web
+├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)
+└─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
+
+O app ainda não versiona `android/` e `ios/`: o `expo prebuild` gera as duas pastas a partir de `app.config.ts`.
+O Metro resolve `@dados` como o Vite (a base fictícia, ou `DADOS=caminho`).
 
 A interface importa o motor por `@jogo/motor/<caminho>` (por exemplo, `@jogo/motor/engine/rodada`). O Vite e o Vitest
 leem o TypeScript do motor direto, sem etapa de compilação.

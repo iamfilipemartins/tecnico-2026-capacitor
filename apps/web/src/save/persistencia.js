@@ -4,6 +4,7 @@ import {armazem} from "@plataforma";
 import {BASE, G, S, setBASE} from "../estado.js";
 import {compactar, descompactar} from "@jogo/motor/save/compactar";
 import {abrirPacoteCompactado, pacoteCompactado} from "@jogo/motor/save/codigo";
+import {baseTxt as baseTxtDe} from "@jogo/motor/save/local";
 import {lerBaseSalva} from "./jogos-salvos.js";
 
 // ---------- salvar e carregar ----------
@@ -20,7 +21,7 @@ export function salvar() {
 export function mostrarSalvo(t) { S.statusSalvo = t; const e = document.getElementById("stSalvo"); if (e) e.textContent = t; }
 // fechou ou trocou de app logo depois de jogar: grava na conta na hora, sem esperar a pausa
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && S.timerSalvar && G && S.db && S.dbLido) { clearTimeout(S.timerSalvar); S.timerSalvar = 0; gravarDB(compactar(G)); } });
-export const baseTxt = () => BASE.map(p => [p.c, p.n, p.num, p.pos, p.s, p.i ?? "", p.f, p.pot, p.hab.join("/"), ""].join(";")).join("\n");
+export const baseTxt = () => baseTxtDe(BASE);
 // ---------- salvar na conta ----------
 // Cada documento da conta aceita no máximo 256 KiB, e o jogo passa disso já na primeira temporada. Então ele vai compactado
 // (gzip, em base64) e dividido em pedaços ("a0", "a1"...). Os pedaços alternam entre duas vagas (a e b), e o índice ("save")

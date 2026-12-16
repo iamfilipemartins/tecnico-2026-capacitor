@@ -4,10 +4,11 @@
 import {beforeAll, describe, expect, test} from "vitest";
 import {motorNovo, passo} from "../motor.js";
 
-let M, C, EM;
+let M, C, EM, L;
 beforeAll(async () => {
   M = await motorNovo();
   C = await import("../../src/comandos.ts");
+  L = await import("../../src/engine/lances.ts");
   ({EM} = await import("../../src/estado.ts"));
 });
 
@@ -66,6 +67,51 @@ describe("botão principal", () => {
     M.rodarAte(G, 90, false); M.concluirRodada(G);
     expect(C.proximoPasso(G)).toBe("preparacao");
     expect(G.modo).toBe("prep");
+  });
+});
+
+// o fim dos jogos do dia, como era em apitoFinal (apps/web/src/ui/vivo.js), sem a narração
+function fimAntigo(G) {
+  M.rodarAte(G, 90, false);
+  const P0 = M.minhaPartida(G);
+  if (G.partida.tipo === "copa" && P0 && M.empateCopa(P0) && !P0.pen) P0.pen = L.penaltis(G, P0);
+  if (G.partida.tipo === "liga") M.concluirRodada(G); else if (G.partida.tipo === "copa") M.concluirCopa(G, true); else M.concluirPerna(G, !M.envolvidoPlayoff(G));
+  if (G.completou) G.aviso = `Faltavam jogadores disponíveis na sua escalação; completei com ${G.completou}.`;
+  G.esc = G.esc.filter(id => M.disp(G.P[id]));
+  if (G.esc.length < 11) G.esc = M.escalarAuto(G, G.clube, G.form, G.esc);
+}
+const fimNovo = G => { C.simularAteOFim(G); C.decidirPenaltis(G); C.fecharJogos(G); };
+
+describe("fim dos jogos do dia", () => {
+  test("igual ao apito final antigo em todos os jogos de uma temporada", () => {
+    // um clube que joga a Copa e pode ir aos pênaltis; os jogos começam pelo botão principal
+    globalThis.reiniciarSorte(21);
+    const G = M.novoJogo(M.BASE, "TEM", false); M.G = G;
+    const tipos = new Set();
+    let n = 0;
+    while (n++ < 300) {
+      const antes = G.temp;
+      if (C.proximoPasso(G) === "jogo") {
+        const G0 = structuredClone(G), em0 = {...EM}, s = 5000 + n;
+        expect(rodar(G0, em0, s, fimNovo), `jogo ${n} (${G.partida.tipo})`).toBe(rodar(G0, em0, s, fimAntigo));
+        Object.assign(EM, em0); M.G = G;
+        tipos.add(G.partida.tipo);
+        globalThis.reiniciarSorte(n); fimNovo(G);
+      }
+      if (G.temp !== antes) break;
+    }
+    for (const t of ["liga", "copa", "playoff"]) expect(tipos.has(t), t).toBe(true);
+  });
+  test("decide nos pênaltis o seu jogo da Copa empatado", () => {
+    globalThis.reiniciarSorte(4);
+    const G = M.novoJogo(M.BASE, "TEM", false); M.G = G;
+    for (let n = 0; n < 300 && !(G.partida?.tipo === "copa" && M.minhaPartida(G)); n++) { C.proximoPasso(G); if (G.partida?.tipo !== "copa" || !M.minhaPartida(G)) { if (G.partida) fimNovo(G); } }
+    const P = M.minhaPartida(G);
+    expect(P).toBeTruthy();
+    C.simularAteOFim(G);
+    P.gh = P.ga = 1; delete P.pi; delete P.p0; delete P.pen;  // força o empate (jogo único)
+    expect(C.decidirPenaltis(G)).toBe(P);
+    expect(P.pen.v).toMatch(/^[ha]$/);
   });
 });
 

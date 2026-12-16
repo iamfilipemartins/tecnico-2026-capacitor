@@ -1,18 +1,13 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {JOGO} from "../marca.js";
-import {NOMES} from "@dados";
 import {G, S} from "../estado.js";
 import {CLUBES} from "@jogo/motor/data/base";
 import {MOT, escalarAuto, indices, mandoDe, probs} from "@jogo/motor/engine/nucleo";
 import {EST, GASTO_POS, estDe, estInicialIA, mediasGols, multEst} from "@jogo/motor/engine/estrategia";
 import {escUsuario} from "@jogo/motor/engine/rodada";
-import {classificacao} from "@jogo/motor/engine/tabela";
-import {divDe, envolvidoPlayoff} from "@jogo/motor/engine/temporada";
 import {numerarClube} from "@jogo/motor/engine/mercado";
-import {reais} from "@jogo/motor/engine/propostas";
 import {fGasto} from "@jogo/motor/engine/financas";
 import {equilibrarClassico} from "@jogo/motor/engine/lances";
-import {copaPendente, naCopa, pernaCopa} from "@jogo/motor/engine/copa";
 import {$, BOLA, camisa, compProx, pct100} from "./base.js";
 import {esc, nomeC, txt} from "@jogo/motor/texto";
 import {pJogo} from "./resumos.js";
@@ -20,6 +15,7 @@ import {pAoVivo, vv} from "./vivo.js";
 import {desenharFicha, fv, pMerc} from "./ficha.js";
 import {nomeCurto, pEsc, pTab} from "./painel.js";
 import {pCal} from "./calendario.js";
+import {linhasPainel, textoBotao, textoSegundoBotao} from "@jogo/motor/painel";
 import {inicio, pCar, pDem, telaRegras, topoPrevia} from "./diretoria.js";
 
 // ---------- desenho ----------
@@ -68,28 +64,13 @@ export function topo(s) {
   if (!s) { h.style.cssText = ""; $("tNome").textContent = JOGO.nome; linhasTopo([JOGO.chamada, "Escolha um clube das Séries A ou B de 2026 para começar."]); return; }
   const c = CLUBES[s]; h.style.setProperty("--c1", c.c1); h.style.setProperty("--c2", c.c2); h.style.setProperty("--tx", txt(c.c1));
   $("tNome").textContent = c.n;
-  const preTemp = G.fase === "mercado" && !G.partida;
-  // fase da Copa sem o seu time: dá para assistir antes de jogar a rodada (se não, ela é simulada com a rodada)
-  const verCopa = !G.partida && G.modo !== "jogo" && G.fase === "liga" && copaPendente(G) && !naCopa(G);
-  $("pickTudo").hidden = !preTemp && !verCopa;
-  $("pickTudo").textContent = verCopa ? "Ver a Copa" : "Começar já";
+  const segundo = textoSegundoBotao(G);
+  $("pickTudo").hidden = !segundo;
+  $("pickTudo").textContent = segundo || "Começar já";
   $("jogar").disabled = false; $("salvarRap").hidden = !!G.partida;
-  const d = divDe(G, s);
   if (G.partida) { const m = G.partida.min; linhasTopo([`Temporada ${G.temp}`, G.partida.rot, m === 0 ? "Vai começar" : m === 45 && vv.pausa === "intervalo" ? "Intervalo" : m + "'"]); $("jogar").textContent = "Pular para o fim"; return; }
-  const caixa = `caixa de ${reais(G.cx?.[s] ?? 0)}`;
-  if (preTemp) { linhasTopo([`Pré-temporada ${G.temp + 1}`, `Série ${d} · ${caixa}`, `Janela de transferências: dia ${G.merc.dia} de ${G.merc.dias}`]); $("jogar").textContent = G.merc.dia < G.merc.dias ? `Próximo dia (${G.merc.dia + 1}/${G.merc.dias})` : `Começar a temporada ${G.temp + 1}`; return; }
-  const t = classificacao(G, d), pos = t.findIndex(x => x.s === s) + 1, tb = G.tab[s], acabou = G.modo === "jogo" && G.ult && G.fase !== "fim";
-  // o playoff de acesso é só da Série B (3º × 6º e 4º × 5º): quem não está nele vê que as 38 rodadas acabaram
-  const env = G.fase === "playoff" && envolvidoPlayoff(G);
-  const fase = acabou ? `${G.ult.rot} encerrada` : G.fase === "liga" ? (copaPendente(G) && naCopa(G) ? `${NOMES.copa} · ${pernaCopa(G.copa)}` : `Rodada ${Math.min(G.rod + 1, 38)} de 38`)
-    : G.fase === "playoff" ? (env ? `Playoff de acesso · jogo de ${G.po.perna === 0 ? "ida" : "volta"}` : "38 rodadas encerradas")
-    : G.fase === "final" ? (naCopa(G) ? `Final da ${NOMES.copa}` : `Falta a final da ${NOMES.copa}`) : "Temporada encerrada";
-  linhasTopo([`Temporada ${G.temp}`, `Série ${d} · ${caixa}`, fase, G.fase === "playoff" && !env && !acabou ? "Falta o playoff da Série B" : "",
-    tb.j ? `${pos}º lugar com ${tb.p} ponto${tb.p === 1 ? "" : "s"}` : ""]);
-  const b = $("jogar");
-  if (G.modo === "jogo") { b.textContent = G.fase === "fim" ? "Siga para a próxima temporada" : G.fase === "final" ? "Siga para a final da Copa" : G.fase === "playoff" && !envolvidoPlayoff(G) && G.po.perna === 1 ? "Ver o jogo de volta" : "Siga para a próxima rodada"; return; }
-  b.textContent = G.fase === "liga" ? (copaPendente(G) && naCopa(G) ? "Jogar a Copa" : `Jogar rodada ${G.rod + 1}`) : G.fase === "playoff" ? (G.po.conf.some(x => x.includes(G.clube)) ? `Jogar playoff (${G.po.perna === 0 ? "ida" : "volta"})` : `Ver o playoff da Série B (${G.po.perna === 0 ? "ida" : "volta"})`)
-    : G.fase === "final" ? (naCopa(G) ? "Jogar a final da Copa" : "Ver a final da Copa") : `Ir para a pré-temporada ${G.temp + 1}`;
+  linhasTopo(linhasPainel(G));
+  $("jogar").textContent = textoBotao(G);
 }
 export function placar(h, a, rot, gh, ga, estado, est) {
   // est: [estratégia do mandante, do visitante], mostradas embaixo de mandante/visitante (no jogo e na prévia)

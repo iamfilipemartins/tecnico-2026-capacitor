@@ -1,0 +1,7 @@
+# gerados pelo expo prebuild e pelo Metro
+android/
+ios/
+.expo/
+dist/
+expo-env.d.ts
+dist-web/

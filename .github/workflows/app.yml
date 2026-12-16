@@ -1,0 +1,80 @@
+# App React Native (apps/mobile, Expo): tipos, bundle, APK e o fluxo de ponta a ponta (Maestro) no emulador Android.
+# Sem conta Expo: o `expo prebuild` gera o projeto Android aqui mesmo e o Gradle monta o APK (assinado com a chave de
+# depuração; baixe em Actions > App > Artifacts). Só x86_64 (emulador) e arm64-v8a (celulares), para a build andar mais rápido.
+name: App
+on:
+  # em qualquer branch, quando muda algo que entra no app
+  push:
+    paths: ["apps/mobile/**", "packages/**", "package-lock.json", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: npm ci
+      - name: Tipos
+        run: npx tsc -p apps/mobile
+      - name: Bundle web do app e conferência de nomes reais
+        working-directory: apps/mobile
+        run: |
+          npx expo export --platform web --output-dir dist-web
+          node ../../scripts/conferir-build.mjs app src dist-web
+      - name: Projeto Android (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Gradle assembleRelease
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64,arm64-v8a
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tecnico-2026-app-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+
+  maestro:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: tecnico-2026-app-apk
+      - name: KVM para o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Fluxo no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r app-release.apk
+            maestro test apps/mobile/.maestro/fluxo.yaml --test-output-dir maestro-saida
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: maestro-saida
+          path: maestro-saida

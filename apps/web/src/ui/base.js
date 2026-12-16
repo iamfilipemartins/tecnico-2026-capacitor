@@ -47,4 +47,4 @@ export {NOMES_POS, qtd};
 export const faltaTxt = ids => faltaTxtDe(G, ids);
 export const faltamQtd = ids => faltamQtdDe(G, ids);
 export function formacaoDe(ids) { const c = {G: 0, D: 0, M: 0, A: 0}; ids.forEach(id => c[G.P[id].s]++); return `${c.D}-${c.M}-${c.A}` + (c.G !== 1 ? ` (${c.G} goleiro${c.G === 1 ? "" : "s"})` : ""); }
-export function forcaXI(base, s) { const el = base.filter(p => p.c === s).sort((a, b) => b.f - a.f), q = {G: 1, D: 4, M: 4, A: 2}, xi = []; for (const p of el) if (q[p.s] > 0) { xi.push(p.f); q[p.s]--; } return xi.length ? Math.round(xi.reduce((a, b) => a + b, 0) / xi.length) : 0; }
+export {forcaXI} from "@jogo/motor/painel";  // força do clube na escolha de clube

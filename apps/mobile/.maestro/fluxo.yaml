@@ -1,0 +1,43 @@
+# Ponta a ponta no emulador Android (CI: .github/workflows/app.yml): escolher um clube, jogar a primeira rodada,
+# sair do app e abrir de novo, e o jogo continua de onde parou
+appId: io.github.iamfilipemartins.tecnico2026.novo
+name: Escolher clube, jogar a rodada, fechar e reabrir
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Escolha seu clube"
+    timeout: 90000
+- takeScreenshot: 1-escolha
+- tapOn:
+    id: "clube-.*"
+    index: 0
+- tapOn:
+    id: "comecar"
+- extendedWaitUntil:
+    visible: "Jogar rodada 1"
+    timeout: 30000
+- takeScreenshot: 2-jogo
+- tapOn:
+    id: "jogar"
+- extendedWaitUntil:
+    visible: "Rodada 1 encerrada"
+    timeout: 60000
+- assertVisible:
+    id: "resultados"
+- takeScreenshot: 3-rodada
+# vai para segundo plano (o app grava o que falta) e é fechado
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Rodada 1 encerrada"
+    timeout: 90000
+- tapOn:
+    id: "jogar"
+- extendedWaitUntil:
+    visible: "Jogar rodada 2"
+    timeout: 30000
+- takeScreenshot: 4-reaberto
