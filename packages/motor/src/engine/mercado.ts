@@ -20,8 +20,8 @@ export const porte = (s: Sigla): number => TORCIDA[s] || 2;
 export const capOriginal = (s: Sigla): number => ESTADIOS[s]?.[1] ?? 20000;
 export const capEstadio = (s: Sigla, G: Jogo): number => G?.inv?.[s]?.cap || capOriginal(s);  // com as ampliações feitas (investimentos)
 export const ECO = {
-  // TV por temporada, pelo porte (na B, os clubes de torcida grande recebem mais; na C, fora das competições, bem pouco)
-  cota: {A: [0, 37, 39, 42, 46, 57], B: [0, 7, 8, 12, 18, 26], C: [0, 2, 2, 3, 5, 7]},
+  // TV por temporada, pelo porte (na B, os clubes de torcida grande recebem mais; na C, fora das competições, metade da B)
+  cota: {A: [0, 37, 39, 42, 46, 57], B: [0, 7, 8, 12, 18, 26], C: [0, 4, 4, 6, 9, 13]},
   caixa0: {A: [0, 15, 20, 30, 45, 60], B: [0, 6, 8, 10, 12, 15], C: [0, 4, 5, 6, 8, 10]},
   // premiação do campeonato pela posição (mais equilibrada) e bônus de acesso
   premioA: [36, 32, 29, 27, 25, 23, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10, 9, 8, 7],
@@ -65,7 +65,8 @@ export const ultimoAno = (G: Jogo, p: Jogador): boolean => p.c !== LIVRE && p.ct
 export function iniciarContratos(G: Jogo): void {
   const ks: PorClube<number> = {};
   for (const p of G.P) {
-    if (p.c === LIVRE || (p.ct != null && p.sal != null)) continue;
+    // sem clube ou na categoria de base do seu time (renasceu nele): sem contrato
+    if (p.c === LIVRE || p.c === BASE_C || (p.ct != null && p.sal != null)) continue;
     const i = idadeEm(p, G.temp) ?? 27, u = rng(), a = i <= 23 ? 1 + Math.floor(u * 4) : i <= 29 ? (u < 0.1 ? 0 : u < 0.4 ? 1 : u < 0.7 ? 2 : 3) : i <= 32 ? (u < 0.2 ? 0 : u < 0.6 ? 1 : 2) : (u < 0.35 ? 0 : 1);
     p.ct = (["fim", "draft", "mercado"].includes(G.fase) ? G.temp + 1 : G.temp) + a; p.sal = r5((CLUBES[p.c] ? salClube(G, p.c, p, null, ks[p.c] ??= fatorSal(G, p.c)) : salMercado(G, p)) * (0.9 + 0.3 * rng()));
   }

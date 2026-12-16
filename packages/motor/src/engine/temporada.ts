@@ -6,7 +6,7 @@ import {encerrarPartidas, iniciarPerna, iniciarRodada, rodarAte} from "./rodada.
 import {calendario, classificacao, niveis, rolarJoia, zerarTabela} from "./tabela.ts";
 import {decidirAposentadorias, novoCid} from "./entressafra.ts";
 import {ECO, consagrar, iniciarContratos} from "./mercado.ts";
-import {livresIA, pesoIA, propostasIA, turnoIA, vendasForcadas} from "./ia-mercado.ts";
+import {debandada, livresIA, pesoIA, propostasIA, turnoIA, vendasForcadas} from "./ia-mercado.ts";
 import {processarNegociacoes} from "./propostas.ts";
 import {cobrarManutencao, fDesg} from "./financas.ts";
 import {novaBase} from "./categoria-base.ts";
@@ -43,6 +43,7 @@ export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): J
   G.nt = {}; G.seq = {}; G.hc = {}; G.manch = null; G.cob = {pen: null, fal: null};
   consagrar(G); G.nivel = niveis(G.P.map(p => ({...p, f: p.ce})));
   iniciarContratos(G);
+  if (G.div.C) debandada(G);  // quem começa na Série C acabou de cair: já perdeu os melhores
   novasOfertasPat(G, G.temp); patrociniosIA(G);
   cobrarManutencao(G, G.temp); novaBase(G);
   G.copa = novaCopa(G);

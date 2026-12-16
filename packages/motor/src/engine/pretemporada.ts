@@ -28,8 +28,8 @@ export function fimContratos(G: Jogo): Jogador[] {
   const M = mapaElencos(G), ks: PorClube<number> = {};
   for (const p of G.P) {
     if (p.c === LIVRE || !CLUBES[p.c] || p.c === G.clube || p.ct == null || p.ct > G.temp) continue;
-    if (G.div.C?.includes(p.c)) { liberar(G, p); continue; }  // na Série C, ninguém renova
     const i = idadeEm(p, G.temp + 1) ?? 27, e = M.get(p.id), bom = p.ce >= 74 || (i <= 23 && p.pot >= 80);
+    if (G.div.C?.includes(p.c) && (e?.tit || bom)) { liberar(G, p); continue; }  // na Série C, titulares e bons não renovam
     const util = e && (e.tit || e.i < 30 || (i <= 23 && p.pot >= p.ce + 4) || bom), velhoBom = (e?.tit && p.ce >= 72) || p.ce >= 76;
     if (util && (i <= 34 || velhoBom) && !(apertado(G, p.c) && !e.tit && !bom)) { p.ct = G.temp + anosContrato(G, p); p.sal = Math.max(salClube(G, p.c, p, e, ks[p.c] ??= fatorSal(G, p.c)), r5((p.sal || 0) * 0.8)); } else liberar(G, p);
   }
