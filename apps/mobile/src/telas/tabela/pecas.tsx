@@ -16,7 +16,7 @@ export const Sw = ({s, tam = 17, style}: {s: Sigla; tam?: number; style?: StyleP
 /** pedaço de frase: texto, negrito ou a camisa de um clube (que fica grudada na palavra seguinte) */
 export type Parte = string | {b: string} | {sw: Sigla};
 /** frase que quebra linha palavra por palavra, com camisas no meio do texto; o leitor de tela lê a frase inteira */
-export function Frase({partes, tam = 16, muted, style}: {partes: Parte[]; tam?: number; muted?: boolean; style?: StyleProp<ViewStyle>}) {
+export function Frase({partes, tam = 16, style}: {partes: Parte[]; tam?: number; style?: StyleProp<ViewStyle>}) {
   // cada palavra (com as camisas grudadas nela) é um bloco; o espaço entre palavras é a margem do bloco
   const blocos: ReactNode[][] = [[]], alto = Math.round(tam * 1.5);
   const novo = () => { if (blocos[blocos.length - 1].length) blocos.push([]); };
@@ -27,7 +27,7 @@ export function Frase({partes, tam = 16, muted, style}: {partes: Parte[]; tam?: 
     fala += t;
     t.split(/(\s+)/).forEach(w => {
       if (/^\s+$/.test(w)) { novo(); return; }
-      if (w) blocos[blocos.length - 1].push(<T key={k++} tam={tam} muted={muted} peso={b ? 700 : undefined} style={{lineHeight: alto}}>{w}</T>);
+      if (w) blocos[blocos.length - 1].push(<T key={k++} tam={tam} peso={b ? 700 : undefined} style={{lineHeight: alto}}>{w}</T>);
     });
   }
   const espaco = Math.round(tam * 0.27);
@@ -41,11 +41,11 @@ export function Frase({partes, tam = 16, muted, style}: {partes: Parte[]; tam?: 
 /** cartão amarelo ou vermelho (9 x 12) */
 export const CartaoCor = ({vm}: {vm?: boolean}) => <View style={[estilos.cartao, {backgroundColor: vm ? "#d32f2f" : "#f5c400"}]} />;
 /** os números de cartões: amarelos e vermelhos */
-export function Cartoes({ca, cv, tam = 13.5}: {ca: number; cv: number; tam?: number}) {
+export function Cartoes({ca, cv}: {ca: number; cv: number}) {
   return (
     <View style={estilos.linha} accessible accessibilityLabel={`${ca} amarelo${ca === 1 ? "" : "s"} e ${cv} vermelho${cv === 1 ? "" : "s"}`}>
-      <T tam={tam} peso={700} num>{ca}</T><CartaoCor />
-      <T tam={tam} peso={700} num style={{marginLeft: 4}}>{cv}</T><CartaoCor vm />
+      <T tam={13.5} peso={700} num>{ca}</T><CartaoCor />
+      <T tam={13.5} peso={700} num style={{marginLeft: 4}}>{cv}</T><CartaoCor vm />
     </View>
   );
 }

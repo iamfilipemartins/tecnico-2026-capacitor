@@ -233,7 +233,7 @@ function Opcoes({G}: {G: Jogo}) {
     const r = importarCSV(csv);
     if (typeof r === "string") { setImpMsg(r); return; }
     setImpMsg(""); if (!SV.baseAntes) SV.baseAntes = BASE;
-    setBASE(r); rol.topo(); router.push({pathname: "/", params: {trocar: "1"}});
+    setBASE(r); rol.topo(); mudarSv(s => { s.msg = ""; s.apagar = null; }); router.push({pathname: "/", params: {trocar: "1"}});
   };
   const aoAbrir = () => rol.topo();
   return (
@@ -243,7 +243,7 @@ function Opcoes({G}: {G: Jogo}) {
       <T muted style={{marginTop: 4}}>Progresso salvo neste aparelho.</T>
       <View style={estilos.tools}>
         <Botao pri testID="car-salvar" onPress={() => void salvarAqui()}>Salvar jogo</Botao>
-        <Botao testID="car-abrir" onPress={() => { rolar.current = !SV.lista; mudarSv(s => { s.lista = !s.lista; s.apagar = null; s.msg = ""; }); }}>Abrir jogo salvo</Botao>
+        <Botao testID="car-abrir" expandido={!!SV.lista} onPress={() => { rolar.current = !SV.lista; mudarSv(s => { s.lista = !s.lista; s.apagar = null; s.msg = ""; }); }}>Abrir jogo salvo</Botao>
         <Botao testID="car-trocar" onPress={() => { rol.topo(); mudarSv(s => { s.msg = ""; s.apagar = null; }); router.push({pathname: "/", params: {trocar: "1"}}); }}>Novo jogo / trocar de clube</Botao>
       </View>
       <T muted>Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “{JOGO.arquivo} {G.cid || ""}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</T>

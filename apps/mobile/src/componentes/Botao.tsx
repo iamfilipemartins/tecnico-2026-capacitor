@@ -16,18 +16,20 @@ interface Props {
   disabled?: boolean;
   /** botão de alternar ligado (aria-pressed) */
   ligado?: boolean;
+  /** botão que abre e fecha um bloco (aria-expanded) */
+  expandido?: boolean;
   testID?: string;
   /** rótulo para leitores de tela (botões só com ícone) */
   rotulo?: string;
   flex?: number;
   style?: StyleProp<ViewStyle>;
 }
-export function Botao({children, onPress, pri, peq, perigo, disabled, ligado, testID, rotulo, flex, style}: Props) {
+export function Botao({children, onPress, pri, peq, perigo, disabled, ligado, expandido, testID, rotulo, flex, style}: Props) {
   const c = useCores(), borda = pri ? FIXAS.accb : c.aresta;
   const cor = pri ? FIXAS.accTxt : perigo ? c.loss : c.ink;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={rotulo}
-      aria-disabled={!!disabled} aria-pressed={ligado} disabled={disabled} onPress={onPress}
+      aria-disabled={!!disabled} aria-pressed={ligado} aria-expanded={expandido} disabled={disabled} onPress={onPress}
       style={({pressed}) => [estilos.base, peq && estilos.peq, {backgroundColor: pri ? FIXAS.acc : ligado ? c.sel : c.bg, borderColor: ligado ? c.pitch : borda, shadowColor: borda},
         flex != null && {flex}, disabled ? estilos.desligado : pressed ? estilos.apertado : estilos.solto, style]}>
       <SuperficieCtx.Provider value="sumula">

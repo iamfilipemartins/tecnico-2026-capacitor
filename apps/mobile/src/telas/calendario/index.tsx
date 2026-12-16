@@ -44,7 +44,7 @@ export function TelaCalendario() {
         <View key={m.rot}>
           <T accessibilityRole="header" style={estilos.mes}>{m.rot}</T>
           <Cartao style={estilos.gr}>
-            {m.jogos.map((x, k) => <LinhaJogo key={k} x={x} k={k} prox={x === prox} refProx={x === prox ? proxRef : undefined} />)}
+            {m.jogos.map((x, k) => <LinhaJogo key={x.rot} x={x} k={k} prox={x === prox} refProx={x === prox ? proxRef : undefined} />)}
           </Cartao>
         </View>
       ))}

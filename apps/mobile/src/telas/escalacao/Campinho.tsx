@@ -41,7 +41,7 @@ function Titular({G, p, cap}: {G: Jogo; p: Jogador; cap: boolean}) {
   return (
     <View style={[estilos.tk, !disp(p) && {opacity: 0.45}]}>
       <View style={estilos.cm}>
-        {gk ? <CamisaGoleiro s={G.clube} tam={44} /> : <Camisa s={G.clube} tam={44} />}
+        {gk ? <CamisaGoleiro s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" /> : <Camisa s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" />}
         {p.cam ? <Text style={[estilos.num, {color: cor}]}>{p.cam}</Text> : null}
         <View style={estilos.selo}><Selo f={p.f} tam={21} /></View>
       </View>

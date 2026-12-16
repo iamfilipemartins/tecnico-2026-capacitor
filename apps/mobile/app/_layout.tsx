@@ -8,6 +8,7 @@ import {SafeAreaProvider} from "react-native-safe-area-context";
 import {FONTES, useCores} from "../src/tema";
 import {abrirSalvo} from "../src/jogo";
 import {plataforma} from "../src/plataforma";
+import {Toasts} from "../src/componentes";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 let iniciado = false;
@@ -26,7 +27,8 @@ export default function Raiz() {
     <SafeAreaProvider>
       {/* texto claro sobre o cabeçalho verde */}
       <StatusBar style="light" />
-      <Stack screenOptions={{headerShown: false, contentStyle: {backgroundColor: c.bg}}} />
+      <Stack screenOptions={{headerShown: false, contentStyle: {backgroundColor: c.campo1}}} />
+      <Toasts />
     </SafeAreaProvider>
   );
 }

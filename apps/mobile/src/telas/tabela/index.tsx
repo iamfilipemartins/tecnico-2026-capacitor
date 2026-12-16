@@ -17,7 +17,7 @@ export function TelaTabela() {
   return (
     <View>
       {G.fase === "fim" && G.resumo ? <ResumoTemporada /> : null}
-      <View style={{marginTop: G.fase === "fim" && G.resumo ? 14 : 4}}>
+      <View style={{marginTop: (G.fase === "fim" && G.resumo) || G.aviso ? 14 : 4}}>
         <Segmento rotulo="Competição" opcoes={OPCOES} valor={d} aoMudar={v => mudarUi(u => { u.divTab = v; })} />
       </View>
       {d === "C" ? <Copa /> : <Serie d={d} />}

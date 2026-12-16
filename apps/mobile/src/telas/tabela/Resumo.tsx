@@ -65,7 +65,7 @@ function Diretoria({R}: {R: Resumo}) {
         {D.metas.copa ? meta(NOMES.copa, D.metas.copa, D.copa, 1) : null}
         {meta("Finanças", D.metas.fin, D.fin, 2)}
       </View>
-      <T style={estilos.p8}>Confiança da diretoria: <T peso={700}>{D.conf}</T> de 100 ({confTxt(D.conf)}).{conv.length ? ` Você recebeu ${conv.length === 1 ? "um convite" : `${conv.length} convites`}:` : ""}</T>
+      <T style={[estilos.p8, conv.length ? {marginBottom: 16} : null]}>Confiança da diretoria: <T peso={700}>{D.conf}</T> de 100 ({confTxt(D.conf)}).{conv.length ? ` Você recebeu ${conv.length === 1 ? "um convite" : `${conv.length} convites`}:` : ""}</T>
       {conv.map(s => <Convite key={s} s={s} />)}
     </View>
   );

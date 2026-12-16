@@ -8,7 +8,8 @@ import {avisar} from "./jogo";
 
 export type Aba = "jogo" | "esc" | "cal" | "merc" | "tab" | "car";
 export const UI = {
-  aba: "esc" as Aba,
+  /** começa em "jogo": na preparação ela não aparece e abaAtual() troca pela aba principal da fase */
+  aba: "jogo" as Aba,
   /** série aberta na Tabela: A, B ou C (Copa); ao entrar na aba vai para a competição do próximo jogo */
   divTab: "A" as "A" | "B" | "C",
   /** recado da escalação (ex.: faltou goleiro) */
