@@ -31,6 +31,27 @@ export interface Nomes {
   txt: {mando: string; fama: string; hab: string; assist: string; classicos: string; auge: string; estadios: string; cred: string; sobre: string};
 }
 
+/** Desenho da camisa 1 de um clube, no viewBox 0 0 24 24 da camisa (o corpo vai de x 6,7 a 17,3 e de y 2,5 a 21,5).
+ * Sem desenho, a camisa é lisa: corpo na cor 1, mangas e gola na cor 2. */
+export interface Uniforme {
+  /** v: listras verticais; h: listras horizontais; f: faixa diagonal (do ombro direito ao quadril esquerdo de quem
+   * olha); p: faixas horizontais no peito */
+  t: "v" | "h" | "f" | "p";
+  /** v e h: [cor, largura] que se repetem de um lado ao outro do corpo (v) ou do ombro à barra (h); p: as faixas do
+   * peito, de cima para baixo */
+  s?: [string, number][];
+  /** cor de fundo (f e p) */
+  b?: string;
+  /** cor da faixa diagonal (f) */
+  k?: string;
+  /** onde começam as faixas do peito (p) */
+  y?: number;
+  /** cor das mangas; sem ela, as listras seguem pelas mangas */
+  m?: string;
+  /** cor da gola; sem ela, a cor 2 do clube */
+  g?: string;
+}
+
 /** As exportações de uma base. */
 export interface Dados {
   /** um clube por linha: sigla,nome,divisão,cor1,cor2 e, opcional, a série na temporada anterior */
@@ -57,4 +78,7 @@ export interface Dados {
   CHAVES_ANT: string[];
   F_ANT: number[];
   NOMES: Nomes;
+  /** desenho da camisa 1 por clube (opcional): listras, faixa diagonal ou faixas no peito; quem não está aqui usa a
+   * camisa lisa */
+  UNIFORMES?: Record<string, Uniforme>;
 }
