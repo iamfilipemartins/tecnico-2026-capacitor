@@ -7,9 +7,9 @@ import {Platform, Pressable, Share, StyleSheet, View, useWindowDimensions, type 
 import {router} from "expo-router";
 import Svg, {Path} from "react-native-svg";
 import {NOMES} from "@dados";
-import {ANO0} from "@jogo/motor/data/base";
+import {ANO0, REPLAY_GOL} from "@jogo/motor/data/base";
 import {BASE, setBASE} from "@jogo/motor/estado";
-import {assumirClube} from "@jogo/motor/comandos";
+import {REPLAYS, assumirClube, escolherReplay} from "@jogo/motor/comandos";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
@@ -22,7 +22,7 @@ import {UI, abaPadrao, limpar} from "../../ui";
 import {useRolagem} from "../../rolagem";
 import {JOGO} from "../../marca";
 import {SV, codigoDoJogo, mudarSv, salvarJogo} from "../../salvos";
-import {Botao, Camisa, Cartao, Detalhes, Secao, T} from "../../componentes";
+import {Botao, Camisa, Cartao, Detalhes, Secao, Seletor, T} from "../../componentes";
 import {texto, useCores, useTinta} from "../../tema";
 import {Regras} from "../regras/Regras";
 import {Campanha} from "./Campanha";
@@ -250,6 +250,13 @@ function Opcoes({G}: {G: Jogo}) {
       <T muted>Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “{JOGO.arquivo} {G.cid || ""}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</T>
       <Recado />
       {SV.lista ? <View ref={lista} collapsable={false}><ListaJogos aoAbrir={aoAbrir} /></View> : null}
+      {REPLAY_GOL ? (
+        <View style={{marginTop: 16, gap: 4}}>
+          <T v="peq" tam={14} peso={600} muted>Replay dos gols</T>
+          <Seletor<number> testID="car-replay" rotulo="Replay dos gols" valor={G.rep || 0} opcoes={REPLAYS.map((rot, v) => ({v, rot}))} aoMudar={v => agir(G => escolherReplay(G, v))} />
+          <T muted style={{marginTop: 4}}>A jogada do gol, com as camisas no campinho, durante a partida ao vivo. Um toque na cena pula; na velocidade 4x ela não aparece.</T>
+        </View>
+      ) : null}
       <View style={{marginTop: 8}}>
         <Detalhes resumo="Usar um código em vez do arquivo" testID="car-cod">
           <T muted style={{marginBottom: 8}}>O código é um texto longo: copie tudo, sem cortar, e cole na outra versão.</T>

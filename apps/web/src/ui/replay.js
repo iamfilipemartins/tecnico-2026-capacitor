@@ -2,41 +2,18 @@
 // onde cada um passa e o caminho da bola); aqui só se desenha, sem ler o jogo. A cena é um SVG com a metade do campo vista
 // de cima: o seu time ataca para cima (como na prancheta da escalação) e o adversário para baixo.
 
-// o campo da cena no desenho: a largura do motor (0 a 100) e a profundidade um pouco achatada, como na prancheta
-const ESC = 0.86, FUNDO = 77.2, YM = FUNDO * ESC, LARG = 106, ALT = 74.5, ATRAS = 6.2, SOBRA = 1.9;
+// a geometria do desenho (a escala, o tamanho, a câmera) é a do motor, a mesma do app
+import {DESENHO, cameraCena as camera, origemCena, pontoCena as ponto} from "@jogo/motor/replay";
+
+const ESC = DESENHO.esc, YM = 77.2 * ESC, LARG = DESENHO.larg, ALT = DESENHO.alt;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z", MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
 const lum = h => { const n = parseInt((h || "#000000").slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const corTxt = h => lum(h) > .45 ? "#111" : "#fff";
 const escurecer = (h, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const r2 = v => Math.round(v * 100) / 100;
-/** um ponto do campo no desenho; inv: o ataque vai para baixo */
-export const ponto = (inv, x, y) => inv ? [r2(100 - x), r2(YM - y * ESC)] : [r2(x), r2(y * ESC)];
-export const proporcaoCena = LARG / ALT;
-// onde alguém (ou a bola) está no instante t, pelos quadros do roteiro
-function em(q, t) {
-  for (let j = q.length - 1; j >= 0; j--) if (t >= q[j][0]) { const n = q[j + 1]; if (!n) return [q[j][1], q[j][2]]; const k = (t - q[j][0]) / (n[0] - q[j][0] || 1); return [q[j][1] + (n[1] - q[j][1]) * k, q[j][2] + (n[2] - q[j][2]) * k]; }
-  return [q[0][1], q[0][2]];
-}
-/** a câmera da cena: acompanha a bola e quem marca e, conforme a jogada chega perto, o gol; depois do gol, a corrida
- *  de quem marcou. Devolve os quadros [t, x, y, largura] do pedaço do campo que aparece (a altura sai da proporção) */
-export function camera(rot, inv = false) {
-  const autor = rot.atores.find(a => a.papel === "a").q, N = 16, ymin = inv ? -SOBRA : -ATRAS, ymax = YM + (inv ? ATRAS : SOBRA), entre = (v, a, b) => Math.max(a, Math.min(b, v));
-  const V = [];
-  for (let j = 0; j <= N; j++) {
-    const t = j / N, b = em(rot.bola, t), a = em(autor, t), k = entre((t / rot.tGol - 0.25) / 0.45, 0, 1), w = k * k * (3 - 2 * k);
-    let x0 = 1e3, x1 = -1e3, y0 = 1e3, y1 = -1e3;
-    for (const p of [b, a, [b[0] + (50 - b[0]) * w, b[1] + (-5 - b[1]) * w]]) { const [px, py] = ponto(inv, p[0], p[1]); x0 = Math.min(x0, px - 13); x1 = Math.max(x1, px + 13); y0 = Math.min(y0, py - 10); y1 = Math.max(y1, py + 12); }
-    x0 = Math.max(-3, x0); x1 = Math.min(103, x1); y0 = Math.max(ymin, y0); y1 = Math.min(ymax, y1);
-    const larg = Math.min(LARG, Math.max(60, x1 - x0, (y1 - y0) * proporcaoCena)), alt = larg / proporcaoCena;
-    V.push([t, entre((x0 + x1 - larg) / 2, -3, 103 - larg), entre((y0 + y1 - alt) / 2, ymin, ymax - alt), larg]);
-  }
-  // suaviza o caminho (a câmera não dá tranco quando a bola muda de direção)
-  for (let n = 0; n < 2; n++) for (let j = 1, ant = V[0].slice(); j < N; j++) { const cur = V[j].slice(); for (const c of [1, 2, 3]) V[j][c] = (ant[c] + 2 * cur[c] + V[j + 1][c]) / 4; ant = cur; }
-  return V.map(v => { const larg = v[3], alt = larg / proporcaoCena; return [v[0], r2(entre(v[1], -3, 103 - larg)), r2(entre(v[2], ymin, ymax - alt)), r2(larg)]; });
-}
 // a transformação que põe um quadro da câmera no desenho inteiro (o viewBox é a metade do campo toda)
-const vista = (inv, v) => `translate(-3px,${inv ? -SOBRA : -ATRAS}px) scale(${Math.round(LARG / v[3] * 1000) / 1000}) translate(${r2(-v[1])}px,${r2(-v[2])}px)`;
+const vista = (inv, v) => { const [ox, oy] = origemCena(inv); return `translate(${ox}px,${oy}px) scale(${Math.round(LARG / v[3] * 1000) / 1000}) translate(${r2(-v[1])}px,${r2(-v[2])}px)`; };
 // a camisa de um ator: a do time (lisa, corpo e mangas, ou com o desenho d da camisa 1: listras, faixa diagonal, faixas no
 // peito, recortado no formato da camisa) ou a do goleiro (faixa no peito e a gola na cor do time dele)
 const GOLA = "M8.6 2.5Q12 4.7 15.4 2.5", CONTORNO = `<path d="${CAM}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".9" stroke-linejoin="round"/></svg>`;
@@ -66,7 +43,7 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
       (n != null ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(n)}</text>` : "") + (nome ? `<text class="nm" y="${a.papel === "g" && !inv ? -5.1 : 6.9}">${esc(nome)}</text>` : "") + `</g>`;
   };
   const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]);
-  return `<span class="repq"><svg class="repsvg" viewBox="-3 ${inv ? -SOBRA : -ATRAS} ${LARG} ${ALT}" aria-hidden="true">` +
+  return `<span class="repq"><svg class="repsvg" viewBox="${origemCena(inv).join(" ")} ${LARG} ${ALT}" aria-hidden="true">` +
     `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern></defs>` +
     `<g class="cam" style="transform:${vista(inv, camera(rot, inv)[0])}"><g transform="${inv ? `translate(100 ${r2(YM)}) scale(-1 -${ESC})` : `scale(1 ${ESC})`}">${linhas}${gol}</g>` +
     rot.atores.map(ator).join("") +

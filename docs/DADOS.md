@@ -109,8 +109,11 @@ cima, com as camisas dos dois times refazendo a jogada que o narrador descreve e
 escreve o roteiro (`packages/motor/src/replay.ts`): cada frase de "como saiu o gol" tem a sua jogada em `JOGADAS`, na
 mesma ordem das listas do narrador, e `roteiroGol(G, P, i)` devolve, sempre igual para o mesmo lance, por onde andam
 quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bola (com a altura dela), quando ela cruza
-a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem). A
-tela só desenha: na web, `apps/web/src/ui/replay.js`.
+a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem; quem
+está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A tela só desenha: na web, `apps/web/src/ui/replay.js`
+(um SVG animado); no app, `apps/mobile/src/telas/aovivo/Replay.tsx` (o campo em SVG e as camisas, a bola e a câmera
+movidas pelo `Animated`, no driver nativo). A geometria do desenho e a câmera que acompanha a bola também são do motor
+(`DESENHO`, `pontoCena`, `cameraCena`), para as duas telas mostrarem a mesma cena.
 
 A comemoração do gol dura a cena (em 2x ela passa mais rápido; em 4x não há cena) e o relógio espera por ela; um toque
 na cena a encerra (`pularFesta`). O gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >

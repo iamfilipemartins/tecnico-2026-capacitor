@@ -2,9 +2,9 @@
 // anda, a vibração no gol do seu jogo, o salvamento quando o motor pede e o app em segundo plano (o relógio para e o jogo
 // fica pausado). As regras estão em @jogo/motor/aovivo; aqui ficam o timer e o redesenho. Versão web: iniciarRelogio,
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
-import {AppState} from "react-native";
+import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {GOL_MS, abrirAoVivo, abrirTrocas, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, passo, pausar, pularDisputa, pularParaOFim} from "@jogo/motor/aovivo";
+import {abrirAoVivo, abrirTrocas, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, passo, pausar, pularDisputa, pularFesta, pularParaOFim} from "@jogo/motor/aovivo";
 import type {Jogo} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
@@ -12,7 +12,11 @@ import {gravarPendentes} from "../../plataforma/armazem";
 import {vv} from "./estado";
 import {anunciarGol} from "./anuncio";
 
-let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined;
+let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined, golV: ReturnType<typeof setTimeout> | undefined;
+// preferência do aparelho por menos movimento: o gol é comemorado sem a cena (replay)
+let menosMovimento = false;
+void AccessibilityInfo.isReduceMotionEnabled().then(v => { menosMovimento = v; }).catch(() => {});
+AccessibilityInfo.addEventListener("reduceMotionChanged", v => { menosMovimento = v; });
 // dedo na barra de controles: segura o relógio até soltar (no máximo 1,5 s), para o botão não mudar embaixo do dedo
 let toque = false, toqueT: ReturnType<typeof setTimeout> | undefined;
 // a casca leva a tela de volta ao placar (continuar, apito final)
@@ -29,6 +33,7 @@ export function pararRelogio() { if (timer) clearInterval(timer); timer = null; 
 export function tick() {
   if (!G?.partida) { pararRelogio(); return; }
   if (toque) return;
+  vv.semReplay = menosMovimento;
   const r = passo(G, vv, performance.now());
   if (r.gol) { golNoPainel(); anunciarGol(G, r.gol); }
   if (r.o === "nada") return;
@@ -36,13 +41,18 @@ export function tick() {
   if (r.salvar) salvar();
   avisar();
 }
-// gol no seu jogo: o motor começou a comemoração (o relógio espera); vibra e redesenha o painel quando ela acaba
+// gol no seu jogo: o motor começou a comemoração (o relógio espera); vibra (com replay, na hora em que a bola entra) e
+// redesenha o painel quando ela acaba
 function golNoPainel() {
-  plataforma.vibrar();
-  clearTimeout(golT); golT = setTimeout(() => { if (G?.partida) avisar(); }, GOL_MS + 30);
+  const g = vv.gol; if (!g) return;
+  clearTimeout(golV);
+  if (g.rep) golV = setTimeout(() => plataforma.vibrar(), g.rep.rot.tGol * g.rep.dur); else plataforma.vibrar();
+  clearTimeout(golT); golT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, g.ate - performance.now()) + 30);
 }
+/** toque no replay do gol: pula o resto da comemoração */
+export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); clearTimeout(golV); avisar(); }
 /** apito final: o motor já fechou os jogos do dia; a tela para o relógio, salva e mostra o resumo da rodada */
-export function fimNaTela() { pararRelogio(); clearTimeout(golT); salvar(); topo(); avisar(); }
+export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(golV); salvar(); topo(); avisar(); }
 
 // ---------- toques da barra de controles ----------
 export function pausarVivo() { pausar(vv, "manual"); avisar(); }

@@ -23,6 +23,7 @@ import {Led} from "./Led";
 import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
 import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
+import {Replay} from "./Replay";
 
 export {BarraVivo} from "./Controles";
 
@@ -59,6 +60,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
             <Relogio m={m} />
             {P.ev.length ? <Eventos G={G} j={P} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
             {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
+            <Replay G={G} P={P} />
           </View>
         </SuperficieCtx.Provider>
         <View ref={troca} collapsable={false}>{vv.painel ? <PainelTrocas /> : null}</View>

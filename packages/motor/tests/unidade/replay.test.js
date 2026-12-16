@@ -109,6 +109,28 @@ describe("tabela de jogadas", () => {
   });
 });
 
+describe("a cena no desenho", () => {
+  test("a câmera acompanha a jogada sem sair do desenho, e a cena do adversário é a mesma, de cabeça para baixo", () => {
+    const D = R.DESENHO, prop = D.larg / D.alt;
+    for (const g of Object.keys(R.JOGADAS)) R.JOGADAS[g].forEach((j, k) => { for (const inv of [false, true]) {
+      const cena = R.montarCena(j, 31 * k + 5, temB(g)), V = R.cameraCena(cena, inv), [ox, oy] = R.origemCena(inv), onde = `${g} ${j} ${inv}`;
+      expect(V).toHaveLength(17); expect(V[0][0]).toBe(0); expect(V[16][0]).toBe(1);
+      for (const [, x, y, larg] of V) {
+        expect(larg, onde).toBeGreaterThanOrEqual(60); expect(larg, onde).toBeLessThanOrEqual(D.larg);
+        expect(x, onde).toBeGreaterThanOrEqual(ox); expect(x + larg, onde).toBeLessThanOrEqual(ox + D.larg + 0.02);
+        expect(y, onde).toBeGreaterThanOrEqual(oy); expect(y + larg / prop, onde).toBeLessThanOrEqual(oy + D.alt + 0.02);
+      }
+      // na hora do gol, a bola e o gol estão na vista
+      const q = V.findLast(v => v[0] <= cena.tGol), [bx, by] = R.pontoCena(inv, cena.gx, 0);
+      expect(bx, onde).toBeGreaterThan(q[1]); expect(bx, onde).toBeLessThan(q[1] + q[3]);
+      expect(by, onde).toBeGreaterThan(q[2] - 0.01); expect(by, onde).toBeLessThan(q[2] + q[3] / prop + 0.01);
+    } });
+    expect(R.pontoCena(false, 30, 10)).toEqual([30, 8.6]);
+    expect(R.pontoCena(true, 30, 10)).toEqual([70, Math.round((R.CAMPO.fundo - 10) * D.esc * 100) / 100]);
+    expect(R.origemCena(false)).toEqual([-3, -6.2]); expect(R.origemCena(true)).toEqual([-3, -1.9]);
+  });
+});
+
 describe("as camisas da cena", () => {
   test("em qualquer jogo entre dois clubes, os dois times e o goleiro não se confundem", () => {
     const CL = B.CLUBES, ss = Object.keys(CL);

@@ -738,5 +738,38 @@ export function quadroEm(rot: Pick<Roteiro, "atores" | "bola">, t: number): {ato
   };
   return {atores: rot.atores.map(a => em(a.q, 2) as [number, number]), bola: em(rot.bola, 3) as [number, number, number]};
 }
+
+// ---------- a cena no desenho: as mesmas contas na versão web e no app ----------
+/** o desenho da cena: a largura do motor (0 a 100) e a profundidade um pouco achatada (esc), como na prancheta. larg e
+ *  alt: o tamanho do desenho inteiro (a metade do campo e as sobras); atras: quanto aparece atrás do gol; sobra: depois
+ *  do meio-campo; lado: a sobra de cada lado */
+export const DESENHO = {esc: 0.86, larg: 106, alt: 74.5, atras: 6.2, sobra: 1.9, lado: 3} as const;
+const FUNDO_D = CAMPO.fundo * DESENHO.esc, cent = (v: number) => Math.round(v * 100) / 100;
+/** um ponto do campo no desenho; inv: o ataque vai para baixo (o gol do adversário) */
+export const pontoCena = (inv: boolean, x: number, y: number): [number, number] => inv ? [cent(100 - x), cent(FUNDO_D - y * DESENHO.esc)] : [cent(x), cent(y * DESENHO.esc)];
+/** o canto de cima, à esquerda, do desenho inteiro */
+export const origemCena = (inv: boolean): [number, number] => [-DESENHO.lado, inv ? -DESENHO.sobra : -DESENHO.atras];
+/** a câmera da cena: acompanha a bola e quem marca e, conforme a jogada chega perto, o gol; depois do gol, a corrida de
+ *  quem marcou. Devolve os quadros [t, x, y, largura] do pedaço do desenho que aparece (a altura sai da proporção) */
+export function cameraCena(rot: Pick<Roteiro, "atores" | "bola" | "tGol">, inv = false): [number, number, number, number][] {
+  const {larg: LARG, alt: ALT, lado} = DESENHO, prop = LARG / ALT, N = 16, x9 = 100 + lado, [, ymin] = origemCena(inv), ymax = FUNDO_D + (inv ? DESENHO.atras : DESENHO.sobra);
+  const autor = rot.atores.find(a => a.papel === "a")!.q, entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+  const em = (q: readonly (readonly number[])[], t: number): [number, number] => {
+    for (let j = q.length - 1; j >= 0; j--) if (t >= q[j][0]) { const n = q[j + 1]; if (!n) return [q[j][1], q[j][2]]; const k = (t - q[j][0]) / (n[0] - q[j][0] || 1); return [q[j][1] + (n[1] - q[j][1]) * k, q[j][2] + (n[2] - q[j][2]) * k]; }
+    return [q[0][1], q[0][2]];
+  };
+  const V: [number, number, number, number][] = [];
+  for (let j = 0; j <= N; j++) {
+    const t = j / N, b = em(rot.bola, t), a = em(autor, t), k = entre((t / rot.tGol - 0.25) / 0.45, 0, 1), w = k * k * (3 - 2 * k);
+    let x0 = 1e3, x1 = -1e3, y0 = 1e3, y1 = -1e3;
+    for (const p of [b, a, [b[0] + (50 - b[0]) * w, b[1] + (-5 - b[1]) * w]]) { const [px, py] = pontoCena(inv, p[0], p[1]); x0 = Math.min(x0, px - 13); x1 = Math.max(x1, px + 13); y0 = Math.min(y0, py - 10); y1 = Math.max(y1, py + 12); }
+    x0 = Math.max(-lado, x0); x1 = Math.min(x9, x1); y0 = Math.max(ymin, y0); y1 = Math.min(ymax, y1);
+    const larg = Math.min(LARG, Math.max(60, x1 - x0, (y1 - y0) * prop)), alt = larg / prop;
+    V.push([t, entre((x0 + x1 - larg) / 2, -lado, x9 - larg), entre((y0 + y1 - alt) / 2, ymin, ymax - alt), larg]);
+  }
+  // suaviza o caminho (a câmera não dá tranco quando a bola muda de direção)
+  for (let n = 0; n < 2; n++) for (let j = 1, ant = V[0].slice(); j < N; j++) { const cur = V[j].slice(); for (const c of [1, 2, 3]) V[j][c] = (ant[c] + 2 * cur[c] + V[j + 1][c]) / 4; ant = cur; }
+  return V.map(v => { const larg = v[3], alt = larg / prop; return [v[0], cent(entre(v[1], -lado, x9 - larg)), cent(entre(v[2], ymin, ymax - alt)), cent(larg)]; });
+}
 /** todas as frases de gol com a jogada de cada uma (para conferir a tabela) */
 export const frasesComJogada = () => (Object.keys(JOGADAS) as GrupoGol[]).flatMap(g => { const [j, m] = g.split("."), lista: readonly string[] = m ? (NARRA.gol as any)[j][m] : (NARRA.gol as any)[j]; return lista.map((frase, k) => ({grupo: g, k, frase, jogada: JOGADAS[g][k]})); });

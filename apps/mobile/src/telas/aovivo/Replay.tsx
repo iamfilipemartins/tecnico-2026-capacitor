@@ -1,0 +1,166 @@
+// Replay do gol no app: a cena que o motor escreve (@jogo/motor/replay: quem está em cena, por onde cada um passa e o
+// caminho da bola), por cima do placar enquanto dura a comemoração. É a metade do campo vista de cima: o seu time ataca
+// para cima (como na prancheta da escalação); o gol do adversário, para baixo. O campo é um SVG parado; as camisas, a
+// bola e a câmera são vistas movidas por um valor só (o tempo da cena, de 0 a 1), no driver nativo. Um toque pula.
+// Versão web: replay.js e replayNaTela em painel.js, .rep em 07-jogo.css
+import {memo, useEffect, useMemo, useRef, useState} from "react";
+import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
+import Svg, {Circle, G as Grupo, Path, Rect} from "react-native-svg";
+import {festa, type Festa} from "@jogo/motor/aovivo";
+import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
+import {doC} from "@jogo/motor/engine/pretemporada";
+import {ladoDe} from "@jogo/motor/engine/rodada";
+import {comoDoGol} from "@jogo/motor/narrador";
+import {CAMPO, DESENHO, cameraCena, origemCena, pontoCena, type AtorCena} from "@jogo/motor/replay";
+import {txt} from "@jogo/motor/texto";
+import type {Jogo, Partida} from "@jogo/motor/tipos";
+import {Camisa} from "../../componentes";
+import {texto, titulo, useCores} from "../../tema";
+import {vv} from "./estado";
+import {pularReplay} from "./relogio";
+
+type Rep = NonNullable<Festa["rep"]>;
+const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z";
+const MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z", TRACO = "rgba(0,0,0,.45)";
+const {esc: ESC, larg: LARG, alt: ALT} = DESENHO, FUNDO = CAMPO.fundo, nativo = Platform.OS !== "web";
+// as linhas da metade do campo (nas medidas do motor: 0 a 100 de largura, a linha do gol em 0) e a rede atrás do gol
+const LINHAS = `M0 0H100V${FUNDO}H0ZM20.35 0V24.26H79.65V0M36.53 0V8.09H63.47V0M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26M36.54 ${FUNDO}A13.46 13.46 0 0 1 63.46 ${FUNDO}M0 1.5A1.5 1.5 0 0 0 1.5 0M98.5 0A1.5 1.5 0 0 0 100 1.5`;
+const REDE = Array.from({length: 8}, (_, i) => `M${(45.82 + i * 1.2).toFixed(2)} -3.4V0`).join("") + "M44.62 -1.13H55.38M44.62 -2.27H55.38";
+
+/** camisa lisa nas cores dadas (o visitante de camisa trocada) ou a de goleiro (faixa no peito) */
+const CamisaCores = memo(function CamisaCores({tam, corpo, mangas, gola, faixa}: {tam: number; corpo: string; mangas: string; gola: string; faixa?: boolean}) {
+  return (
+    <Svg width={tam} height={tam} viewBox="0 0 24 24" accessible={false}>
+      <Path d={CAM} fill={corpo} />
+      <Path d={MANGAS} fill={mangas} />
+      {faixa ? <Path d="M6.7 12h10.6v2.2H6.7Z" fill={mangas} /> : null}
+      <Path d="M8.6 2.5Q12 4.7 15.4 2.5" fill="none" stroke={gola} strokeWidth={1.6} />
+      <Path d={CAM} fill="none" stroke={TRACO} strokeWidth={0.9} />
+    </Svg>
+  );
+});
+
+/** os quadros [t, valor] como o Animated quer: tempos sempre crescentes, de 0 a 1 */
+function faixaDe(t: Animated.Value, q: (readonly [number, number])[]) {
+  const ts: number[] = [], vs: number[] = [];
+  for (const [a, v] of q) { if (ts.length && a <= ts[ts.length - 1] + 1e-5) continue; ts.push(a); vs.push(v); }
+  if (ts[0] > 0) { ts.unshift(0); vs.unshift(vs[0]); }
+  if (ts[ts.length - 1] < 1) { ts.push(1); vs.push(vs[vs.length - 1]); }
+  return t.interpolate({inputRange: ts, outputRange: vs, extrapolate: "clamp"});
+}
+
+/** a cena do gol por cima do placar, enquanto dura a comemoração com replay (senão, nada) */
+export function Replay({G, P}: {G: Jogo; P: Partida}) {
+  const rep = festa(vv, performance.now())?.rep;
+  return rep && P.ev[rep.rot.i] ? <Cena key={`${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} /> : null;
+}
+
+const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
+  const c = useCores(), rot = rep.rot, e = P.ev[rot.i], inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], autor = G.P[e[2]];
+  const [larg, setLarg] = useState(0), t = useRef(new Animated.Value(Math.max(0, Math.min(1, (performance.now() - rep.t0) / rep.dur)))).current;
+  // o tempo da cena anda sozinho até o fim (a tela pode ser refeita no meio: continua de onde estava)
+  useEffect(() => {
+    if (!larg) return;
+    const agora = performance.now();
+    t.setValue(Math.max(0, Math.min(1, (agora - rep.t0) / rep.dur)));
+    const anda = Animated.timing(t, {toValue: 1, duration: Math.max(0, rep.t0 + rep.dur - agora), easing: Easing.linear, useNativeDriver: nativo});
+    anda.start();
+    return () => anda.stop();
+  }, [larg, rep, t]);
+  // u: quantos pontos da tela vale uma unidade do desenho; H: a altura da cena
+  const u = larg / LARG, H = larg * ALT / LARG, [ox, oy] = origemCena(inv);
+  const m = useMemo(() => {
+    if (!larg) return null;
+    const px = (x: number, y: number) => { const [X, Y] = pontoCena(inv, x, y); return [u * (X - ox), u * (Y - oy)] as const; };
+    const atores = rot.atores.map(a => ({a, x: faixaDe(t, a.q.map(p => [p[0], px(p[1], p[2])[0] - 3.7 * u] as const)), y: faixaDe(t, a.q.map(p => [p[0], px(p[1], p[2])[1] - 4 * u] as const))}));
+    // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca
+    const B = rot.bola, bola = {
+      x: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] - 1.35 * u] as const)), y: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] - (p[3] * 1.6 + 1.35) * u] as const)),
+      s: faixaDe(t, B.map(p => [p[0], 1 + p[3] * 0.55] as const)),
+      sx: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] + (p[3] * 1.2 - 1.25) * u] as const)), sy: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] + (0.1 + p[3] * 1.4) * u] as const)),
+      so: faixaDe(t, B.map(p => [p[0], 1 - p[3] * 0.45] as const))
+    };
+    // a câmera: o pedaço [x, y, largura] do desenho que enche a cena (a escala é em torno do centro da vista)
+    const V = cameraCena(rot, inv), z = (v: readonly number[]) => LARG / v[3];
+    const cam = {
+      x: faixaDe(t, V.map(v => [v[0], u * z(v) * (ox - v[1]) + larg / 2 * (z(v) - 1)] as const)), y: faixaDe(t, V.map(v => [v[0], u * z(v) * (oy - v[2]) + H / 2 * (z(v) - 1)] as const)),
+      s: faixaDe(t, V.map(v => [v[0], z(v)] as const))
+    };
+    const g = rot.tGol, gol = t.interpolate({inputRange: [0, g, Math.min(1, g + 60 / rep.dur) + 1e-4, 1 + 2e-4], outputRange: [0, 0, 1, 1], extrapolate: "clamp"});
+    return {atores, bola, cam, gol};
+  }, [larg, rot, rep.dur, inv, t, u, H, ox, oy]);
+  // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita. Quem está com a camisa 1 aparece com o
+  // desenho dela (listras, faixas), e o número vai na cor que se lê no peito
+  const citaGoleiro = useMemo(() => comoDoGol(G, P, rot.i).modelo.includes("{g}"), [G, P, rot.i]);
+  const ator = ({a, x, y}: {a: AtorCena; x: Animated.AnimatedInterpolation<number>; y: Animated.AnimatedInterpolation<number>}) => {
+    const gk = a.papel === "g", lado = a.papel === "d" || gk ? "def" : "at", um = gk ? null : rot.cores.um[lado], p = a.id != null ? G.P[a.id] : null;
+    const tinta = txt(gk ? rot.cores.gol : um ? corPeito(um) : rot.cores[lado][0]), borda = !!um && !!desenhoCamisa(um), tam = 7.4 * u;
+    const nome = p && (a.papel === "a" || a.papel === "b" || (gk && citaGoleiro)) ? nomeCurto(p.n) : "";
+    return (
+      <Animated.View key={a.k} style={[estilos.ator, {width: tam, height: tam, transform: [{translateX: x}, {translateY: y}]}]}>
+        <View style={{position: "absolute", left: 0.8 * u, top: 6.55 * u, width: 5.8 * u, height: 1.9 * u, borderRadius: u, backgroundColor: "rgba(0,0,0,.2)"}} />
+        {gk ? <CamisaCores tam={tam} corpo={rot.cores.gol} mangas={escurecer(rot.cores.gol, 0.72)} gola={rot.cores.def[0]} faixa />
+          : um ? <Camisa s={um} tam={tam} contorno={TRACO} />
+          : <CamisaCores tam={tam} corpo={rot.cores[lado][0]} mangas={rot.cores[lado][1]} gola={rot.cores[lado][1]} />}
+        {p?.cam ? <Text maxFontSizeMultiplier={1} style={[estilos.num, {top: 2.85 * u, fontSize: 3.4 * u, lineHeight: 3.9 * u, color: tinta}, borda && {textShadowColor: tinta === "#fff" ? "#111" : "#fff", textShadowRadius: 0.45 * u}]}>{p.cam}</Text> : null}
+        {nome ? (
+          <View style={{position: "absolute", left: -11.3 * u, width: 30 * u, top: (gk && !inv ? -4.1 : 7.9) * u, alignItems: "center"}}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1} style={[estilos.nome, {fontSize: 3.1 * u, lineHeight: 3.7 * u}]}>{nome}</Text>
+          </View>
+        ) : null}
+      </Animated.View>
+    );
+  };
+  // as faixas do gramado andam com a câmera
+  const faixas = Array.from({length: 6}, (_, i) => <Rect key={i} x={-DESENHO.lado} y={oy + i * 13 + 6.5} width={LARG} height={6.5} fill={c.campo2} />);
+  return (
+    <Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={`Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`}
+      onPress={pularReplay} onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w !== larg) setLarg(w); }} style={estilos.rep}>
+      <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: c.campo1}]} pointerEvents="none">
+        {m ? (
+          <Animated.View style={{position: "absolute", left: 0, top: 0, width: larg, height: H, transform: [{translateX: m.cam.x}, {translateY: m.cam.y}, {scale: m.cam.s}]}}>
+            <Svg width={larg} height={H} viewBox={`${ox} ${oy} ${LARG} ${ALT}`} accessible={false}>
+              {faixas}
+              <Grupo transform={inv ? `translate(100 ${FUNDO * ESC}) scale(-1 ${-ESC})` : `scale(1 ${ESC})`}>
+                <Path d={LINHAS} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth={0.42} />
+                <Circle cx={50} cy={16.18} r={0.55} fill="rgba(255,255,255,.6)" />
+                <Rect x={44.62} y={-3.4} width={10.76} height={3.4} fill="rgba(255,255,255,.14)" />
+                <Path d={REDE} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth={0.14} />
+                <Path d="M44.62 0V-3.4H55.38V0" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={0.35} />
+                <Path d="M44.62 0H55.38" stroke="#fff" strokeWidth={0.7} strokeLinecap="round" />
+              </Grupo>
+            </Svg>
+            {m.atores.map(ator)}
+            <Animated.View style={[estilos.ator, {width: 2.5 * u, height: 1.6 * u, borderRadius: u, backgroundColor: "rgba(0,0,0,.3)", opacity: m.bola.so, transform: [{translateX: m.bola.sx}, {translateY: m.bola.sy}]}]} />
+            <Animated.View style={[estilos.ator, estilos.bola, {width: 2.7 * u, height: 2.7 * u, borderRadius: 1.35 * u, borderWidth: Math.max(1, 0.35 * u), transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
+              <View style={{width: 0.95 * u, height: 0.95 * u, borderRadius: 0.5 * u, backgroundColor: "#16301f"}} />
+            </Animated.View>
+          </Animated.View>
+        ) : null}
+        {m ? (
+          <Animated.View style={[estilos.gol, inv ? {justifyContent: "flex-start", paddingTop: H * 0.09} : {justifyContent: "flex-end", paddingBottom: H * 0.09}, {opacity: m.gol}]}>
+            <Text maxFontSizeMultiplier={1} style={[estilos.golTxt, {fontSize: Math.max(44, Math.min(84, larg * 0.17))}]}>GOOOL!</Text>
+          </Animated.View>
+        ) : null}
+      </View>
+      <View style={estilos.rodape} pointerEvents="none">
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={estilos.rodTxt}>Replay · {e[0]}' · gol {doC(s)}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={estilos.rodPular}>toque para pular</Text>
+      </View>
+    </Pressable>
+  );
+});
+
+const estilos = StyleSheet.create({
+  rep: {position: "absolute", top: 0, left: 0, right: 0, zIndex: 3, backgroundColor: "#0f3b25", borderRadius: 18, overflow: "hidden"},
+  quadro: {width: "100%", overflow: "hidden"},
+  ator: {position: "absolute", left: 0, top: 0},
+  num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
+  nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2.5},
+  bola: {backgroundColor: "#fff", borderColor: "#16301f", alignItems: "center", justifyContent: "center"},
+  gol: {position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center"},
+  golTxt: {fontFamily: titulo(800), letterSpacing: 6, color: "#ffd400", textShadowColor: "rgba(0,0,0,.55)", textShadowOffset: {width: 0, height: 3}, textShadowRadius: 6},
+  rodape: {flexDirection: "row", justifyContent: "space-between", gap: 10, paddingTop: 5, paddingHorizontal: 12, paddingBottom: 6},
+  rodTxt: {flexShrink: 1, fontFamily: texto(600), fontSize: 12.5, lineHeight: 16, color: "#fff"},
+  rodPular: {fontFamily: texto(400), fontSize: 12.5, lineHeight: 16, color: "#cfe7d7"}
+});
