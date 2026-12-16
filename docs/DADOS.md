@@ -78,6 +78,7 @@ O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais
 | `arquivo` | começo do nome do arquivo exportado e campo `app` dentro dele | `Tecnico 2026` |
 | `chamada` | primeira linha embaixo do nome, na escolha de clube | vazio |
 | `intro` | parágrafo na escolha de clube e no começo das regras | vazio |
+| `simbolo` | o desenho no cabeçalho antes da escolha do clube: `{vb, svg}`, o viewBox e o miolo de um SVG só com formas (sem texto, estilos nem transformações), na versão web e no app | a bola |
 
 `NOMES.titulo` muda só o título do artefato. No app de Android e iOS (`apps/mobile`), o nome, o identificador, os
 ícones e a abertura vêm de uma pasta de marca, lida pelo `app.config.ts` quando o `expo prebuild` gera os projetos:

@@ -19,7 +19,10 @@ export interface Nomes {
   /** título do artefato (opcional) */
   titulo?: string;
   /** nome e proposta do jogo (opcional; apps/web/src/marca.js) */
-  jogo?: {nome?: string; arquivo?: string; chamada?: string; intro?: string};
+  jogo?: {nome?: string; arquivo?: string; chamada?: string; intro?: string;
+    /** símbolo da marca no cabeçalho, no lugar da bola (antes da escolha do clube): o viewBox e o miolo de um SVG só
+     * com formas (path, circle, ellipse, rect, line), sem texto, estilos nem transformações */
+    simbolo?: {vb: string; svg: string}};
   txt: {mando: string; fama: string; hab: string; assist: string; classicos: string; auge: string; estadios: string; cred: string; sobre: string};
 }
 

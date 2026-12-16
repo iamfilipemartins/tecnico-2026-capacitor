@@ -2,16 +2,20 @@
 // (versão web: apps/web/src/ui/estilos/02-cabecalho.css). A faixa da barra de status fica com a Tela.
 import {memo} from "react";
 import {StyleSheet, Text, useWindowDimensions, View} from "react-native";
-import Svg, {Circle, Path, Polygon} from "react-native-svg";
+import Svg, {Circle, Path, Polygon, SvgXml} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
 import type {Sigla} from "@jogo/motor/tipos";
 import {Camisa} from "./Camisa";
+import {JOGO} from "../marca";
 import {FIXAS, texto, titulo, useCores} from "../tema";
 import {useLado} from "./largura";
 
 const FAIXAS = 24, LARG = 56;
 
+// antes da escolha do clube: o símbolo da marca (NOMES.jogo.simbolo) ou a bola
+const SIMBOLO = JOGO.simbolo ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${JOGO.simbolo.vb}">${JOGO.simbolo.svg}</svg>` : null;
 function Bola({tam}: {tam: number}) {
+  if (SIMBOLO) return <SvgXml xml={SIMBOLO} width={tam} height={tam} accessible={false} />;
   return (
     <Svg width={tam} height={tam} viewBox="0 0 24 24" accessible={false}>
       <Circle cx={12} cy={12} r={10} fill="#fff" stroke="#16301f" strokeWidth={1.2} />
