@@ -11,6 +11,9 @@ sem mudar a lógica: só entraram anotações de tipo (veja *Tipos*, abaixo).
 packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só depende de @dados e do fflate
 ├─ engine/               regras: partida, rodada, tabela, temporada, Copa, mercado, finanças…
 ├─ comandos.ts           o que cada toque do jogador muda no jogo (botão principal, fim dos jogos, escalação, convites…)
+├─ aovivo.ts             a partida ao vivo sem timers nem tela: o minuto (passo), pausas, festa do gol, intervalo,
+│                        disputa de pênaltis, apito final, pular para o fim, velocidade e o painel de trocas
+├─ narrador.ts           o narrador do seu jogo: textos, comentários de cada lance e o registro (P.narr), sem HTML de tela
 ├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
 ├─ consultas.ts          o que as telas (web e app) leem do jogo: agenda do clube, formatos, notas, potencial, capitão
 ├─ regras.ts             o texto das regras que o jogador lê (antes do primeiro jogo e na aba Carreira)
@@ -28,7 +31,7 @@ packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o qu
 apps/web/src/            @jogo/web (JavaScript)
 ├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
 ├─ save/                 jogos salvos, arquivo .json, código do jogo, banco do artefato
-├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
+├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel: desenho e timers), ações (acoes.js: todos os cliques)
 ├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
 └─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
 apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app React Native, que vai substituir o Capacitor
@@ -58,8 +61,19 @@ leem o TypeScript do motor direto, sem etapa de compilação.
 - **Regras do jogo.** Estão no motor (`engine/`). Os números de calibragem (gols por jogo, vantagem do mandante,
   lesões, cartões…) ficam em `engine/nucleo.ts`. Os cliques da interface (`acoes.js`) chamam os comandos do motor
   (`comandos.ts`) para tudo o que muda o jogo e cuidam só da tela (aba aberta, redesenho, relógio do jogo ao vivo, salvar).
-  O app React Native vai chamar os mesmos comandos. A partida ao vivo (trocas, goleiro expulso, lesões) ainda usa as
-  funções de `engine/` direto. O texto de regras que o jogador lê está em `regras.ts`.
+  O app React Native chama os mesmos comandos. O texto de regras que o jogador lê está em `regras.ts`.
+- **Partida ao vivo.** As regras dela estão em `aovivo.ts`; a tela só tem o relógio e o desenho. O estado da tela
+  (`AoVivo`: pausa, painel de trocas aberto, jogador selecionado, festa do gol, intervalo esperando a festa) não vai
+  para o jogo salvo. A tela cria esse estado com `novoAoVivo()`, liga o relógio dela (`setInterval` de
+  `msPorMinuto(G)` ms) e a cada disparo chama `passo(G, vv, agora)`, que devolve o que aconteceu (`nada`, `minuto`,
+  `intervalo`, `lesao`, `disputa`, `cobranca` ou `fim`), se houve gol no seu jogo e se é hora de salvar. O motor não lê
+  relógio: `agora` vem de quem chama (na web, `performance.now()`), para a comemoração do gol (`GOL_MS`). Os toques
+  (pausar, continuar, velocidade, pular para o fim, pular a disputa, trocas, goleiro expulso, lesão sem troca, voltar)
+  são funções de `aovivo.ts`; `painelTrocas(G, vv)` devolve o que o painel de trocas mostra (quem pode sair, quem pode
+  entrar, quem pode ir para o gol e por que não dá para trocar). O narrador (`narrador.ts`) escreve os comentários: o
+  card no alto do jogo (`cartaoNarrador`) e o registro do seu jogo (`P.narr`, até onde já foi em `P.nst`), que aparece
+  nos eventos depois do jogo. Na web, `ui/vivo.js` desenha e guarda os timers, `ui/narrador.js` transforma o
+  comentário em HTML, `ui/painel.js` desenha o painel de LED e `acoes.js` liga os botões às funções do motor.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
   `G.P` inteiro. Quem muda o clube de um jogador (`p.c = ...`) chama `mudouElenco()` logo em seguida; jogador novo
   em `G.P` e um `G.P` novo já invalidam o índice sozinhos. A lista devolvida é só para leitura (`elenco` devolve
@@ -109,7 +123,18 @@ usadas no topo de outros módulos (`$`) são declarações `function`, que já e
   (38 rodadas, acesso e rebaixamento, Copa, média de gols, salvar e abrir de novo), o código do jogo (inclusive os
   gerados pela versão anterior, com `CompressionStream`) e os comandos (o botão principal é comparado, passo a passo ao
   longo de uma temporada e da virada, com uma cópia do código que estava em `acoes.js`).
-- `apps/web/e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
+- `packages/motor/tests/unidade/aovivo.test.js`: a partida ao vivo como uma tela usa (`passo` de minuto em minuto): o
+  apito aos 90', o salvamento de 10 em 10 minutos, o gol aos 45' que faz o intervalo esperar a festa, a lesão que para
+  o jogo e exige a troca, o goleiro expulso (goleiro do banco, depois o improviso) e a disputa de pênaltis cobrança a
+  cobrança.
+- `packages/motor/tests/unidade/aovivo-equivalencia*.test.js`: a partida ao vivo do motor é igual à da interface web
+  antiga (a cópia dela está em `tests/referencia/`). Um técnico automático (`tests/aovivo-tecnico.js`) joga temporadas
+  inteiras ao vivo nos dois lados, com as mesmas decisões: pausa, trocas, estratégia, velocidade, lesões, goleiro
+  expulso, Copa e playoff assistidos, pular para o fim e disputas de pênaltis (forçadas com as constantes do motor). A
+  cada minuto são comparados o estado da tela, o placar, os eventos, a narração e o painel de trocas; a cada salvamento,
+  o jogo compactado.
+- `apps/web/e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua;
+  joga uma partida ao vivo inteira com o relógio da página controlado (pausa, troca, velocidade, intervalo, apito e pular).
   `E2E_URL=http://… npm run test:e2e` roda os mesmos testes em outra build (por exemplo, a do artefato).
 - `apps/mobile/e2e/`: Playwright no export web do app, numa tela de Android. Uma carreira do começo (escolher o clube,
   jogar a rodada, passar pelas abas, recarregar) e a **paridade**: `estado-ref.mjs` gera um jogo salvo no meio da
