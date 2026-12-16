@@ -680,7 +680,7 @@ export function montarCena(jogada: string, sd: number, temB: boolean): Omit<Rote
   // espelha (a jogada foi escrita vindo da esquerda), põe o tempo de 0 a 1 e arredonda
   const esp = preso ?? r("lado") < 0.5, T = C.tGol + CAUDA, X = (x: number) => Math.round((esp ? 100 - x : x) * 10) / 10, N = (v: number) => Math.round(v * 10) / 10, Tn = (t: number) => Math.round(Math.min(1, t / T) * 1e4) / 1e4;
   const ordem: Record<Papel, number> = {d: 0, c: 1, g: 2, b: 3, a: 4};
-  return {jogada, dur: Math.round(T * 1000),
+  return {jogada, dur: Math.round(T * 1000 * RITMO),
     atores: [...C.atores.values()].sort((p, q) => ordem[p.papel] - ordem[q.papel]).map(at => ({...at, q: at.q.map(([t, x, y]): Quadro => [Tn(t), X(x), N(y)])})),
     bola: C.bola.map(([t, x, y, h]): QuadroBola => [Tn(t), X(x), N(y), Math.round(h * 100) / 100]),
     tGol: Tn(C.tGol), gx: X(C.gx), alto: C.alto, toques: C.toques.map(Tn).sort((a, b) => a - b)};
@@ -717,6 +717,9 @@ export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["core
 }
 /** o roteiro do gol do lance i (null: o lance não é gol): a jogada da frase do narrador, com quem marcou, quem deu o
  *  passe, o goleiro e, no resto da cena, quem estava em campo */
+// A cena é escrita em segundos "de jogo" e mostrada mais devagar, para dar tempo de acompanhar a jogada.
+export const RITMO = 1.35;
+
 export function roteiroGol(G: Jogo, P: Partida, i: number): Roteiro | null {
   const e = P.ev[i]; if (!e || e[1] !== "gol") return null;
   const cg = comoDoGol(G, P, i), jogada = JOGADAS[cg.grupo][cg.k]; if (!jogada) return null;

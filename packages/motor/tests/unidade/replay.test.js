@@ -20,7 +20,7 @@ const temB = g => g.endsWith(".com") || g === "pas" || g === "driAst";
 // o que o roteiro de uma jogada precisa cumprir, espelhado ou não
 function confere(cena, onde) {
   const {atores, bola, tGol, gx, dur, toques} = cena;
-  expect(dur, onde).toBeGreaterThan(1500); expect(dur, onde).toBeLessThan(4600);
+  expect(dur, onde).toBeGreaterThan(2000); expect(dur, onde).toBeLessThan(6200);
   expect(tGol, onde).toBeGreaterThan(0.2); expect(tGol, onde).toBeLessThan(0.82);
   expect(gx, onde).toBeGreaterThan(R.CAMPO.gol[0] + 0.3); expect(gx, onde).toBeLessThan(R.CAMPO.gol[1] - 0.3);
   for (const t of toques) { expect(t, onde).toBeGreaterThanOrEqual(0); expect(t, onde).toBeLessThanOrEqual(tGol + 1e-6); }
