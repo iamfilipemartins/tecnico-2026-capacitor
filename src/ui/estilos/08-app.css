@@ -1,0 +1,9 @@
+/* app (Android e iOS): o conteúdo vai até as bordas da tela; o cabeçalho e as abas descem para não ficar sob a barra de
+   status ou o entalhe. No navegador e no artefato os valores de safe-area são 0 e nada muda. */
+.top .wrap{padding-top:calc(18px + env(safe-area-inset-top,0px))}
+.tabs{top:env(safe-area-inset-top,0px)}
+.tabs::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--campoEsc)}
+.ficha .fbar{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+/* toque: sem o realce cinza do WebView e sem selecionar texto ao segurar botões */
+button,.botao,summary{-webkit-tap-highlight-color:transparent}

@@ -1,0 +1,42 @@
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+select{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.st{font-weight:700}
+.st.bad{color:var(--loss)}
+.gr{margin-top:20px}
+.gr h3{font-size:18px;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gr[class*=g-] > h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--sc)}
+.g-G,.s-G{--sc:var(--gG)}.g-D,.s-D{--sc:var(--gD)}.g-M,.s-M{--sc:var(--gM)}.g-A,.s-A{--sc:var(--gA)}
+/* posição: etiqueta na cor do setor (goleiro, defesa, meio, ataque) */
+.ps{display:inline-grid;place-items:center;min-width:2.7em;height:22px;padding:0 5px;border-radius:6px;font:700 12px/1 Archivo,sans-serif;color:var(--sc,var(--muted));background:color-mix(in srgb,var(--sc,var(--muted)) 15%,transparent);white-space:nowrap}
+.ps.imp{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;height:auto;padding:2px 3px;line-height:1}
+.time li .ps.imp{height:auto}
+.ps.imp small{font-size:8.5px;font-weight:600;color:var(--muted)}
+/* força: selo com a cor da faixa (até 54, 55–64, 65–74, 75–84, 85 ou mais) */
+.nv{display:inline-grid;place-items:center;min-width:2.15em;height:26px;padding:0 5px;border-radius:7px;font:800 17px/1 "Big Shoulders Display",sans-serif;font-variant-numeric:tabular-nums}
+.n1{background:light-dark(#e7ece9,#25302a);color:var(--ink)}
+.n2{background:light-dark(#d3e8da,#22412d);color:light-dark(#173322,#d6eedf)}
+.n3{background:light-dark(#9ed6b2,#2d6a44);color:light-dark(#0f2a19,#fff)}
+.n4{background:#1f8a4c;color:#fff}
+.n5{background:#f2b705;color:#1d1600}
+/* linha de jogador, como numa súmula: marca, posição, nome com detalhes e força */
+.pr{display:grid;grid-template-columns:28px 3em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;margin:0;height:58px;font-weight:500}
+.pr:hover{background:var(--panel)}
+.pr.on{background:var(--sel)}
+.pr.off{opacity:.5}
+.pr .ck{width:24px;height:24px;border-radius:50%;border:2px solid light-dark(#c9d4ce,#3a4b42);display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
+.pr.on .ck{background:var(--pitch);border-color:var(--pitch)}
+.pr .nm{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.pr .nm b,.pr .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .nm b{font-weight:600}
+.pr .nm small{font-size:12.5px;color:var(--muted)}
+.pr .f{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
+.pr .f > span{display:flex;align-items:center;gap:3px}
+.pr .f small{font:500 11px Archivo,sans-serif;color:var(--muted)}
+.pr .f .up{color:var(--win);font-size:11px}.pr .f .dn{color:var(--loss);font-size:11px}
+@media(max-width:480px){.pr{grid-template-columns:24px 2.7em minmax(0,1fr) auto;gap:8px;padding:0 4px}.pr .ck{width:22px;height:22px}}
+.star{color:#c99a00}
+.fichas{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fichas span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:700;font-size:14px}
+.fichas span.ok{background:var(--pitch);color:#fff;border-color:var(--pitch)}
+.picks{list-style:none;padding:0;margin:6px 0;font-size:14px}
+.picks li{padding:5px 0;border-bottom:1px solid var(--line)}

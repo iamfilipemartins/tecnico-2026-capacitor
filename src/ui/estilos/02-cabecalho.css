@@ -1,0 +1,26 @@
+/* cabeçalho: gramado cortado em faixas, meia-lua e linha do meio-campo em giz, camisa do clube e uma faixa listrada nas cores dele, como um cachecol */
+.top[hidden]{display:none}
+.top{color:#fff;background:radial-gradient(circle at 100% 50%,transparent 0 90px,rgba(255,255,255,.3) 91px 93px,transparent 94px),linear-gradient(90deg,transparent calc(100% - 2px),rgba(255,255,255,.3) 0),repeating-linear-gradient(90deg,var(--g1) 0 56px,var(--g2) 56px 112px)}
+.top::after{content:"";display:block;height:8px;background:repeating-linear-gradient(135deg,var(--c1,var(--acc)) 0 12px,var(--c2,#0f3b25) 12px 24px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+.top .wrap{padding-block:18px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:center}
+.top .camisa{display:block;width:60px;height:60px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.22))}
+.top h1{font-size:clamp(30px,7vw,46px);text-shadow:0 2px 0 rgba(0,0,0,.15);overflow-wrap:anywhere}
+.top .sub{font-size:14.5px;line-height:1.38;color:#e3f2e8;margin-top:6px}
+.top .sub span{display:block}
+@media(max-width:560px){.top .camisa{width:52px;height:52px}}
+/* ação principal (jogar rodada, seguir, draft...): barra fixa no pé da tela, igual à do jogo ao vivo */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+body > main{flex:1 0 auto;width:100%}
+.tat-sel.cob select{font-size:15px}
+.acoes[hidden]{display:none}
+.acoes{position:sticky;bottom:0;z-index:4;margin-top:24px;background:var(--bg);border-top:1px solid var(--line)}
+.acoes .wrap{display:flex;gap:10px;padding-block:12px calc(12px + env(safe-area-inset-bottom))}
+.acoes .pri{flex:1;min-height:52px;font-size:17px;touch-action:manipulation}
+.acoes button:not(.pri){min-height:52px;padding:0 14px;touch-action:manipulation}
+.acoes button[hidden]{display:none}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding-inline:max(0px,calc((100% - 960px) / 2))}
+.tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:50px;font-size:16px;font-weight:600;border-bottom:3px solid transparent}
+.tabs button:hover{background:var(--panel)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pitch)}
+.tabs button[hidden],.tabs[hidden]{display:none}
+.aviso{background:light-dark(#fff6c7,#2f2b0e);border-radius:10px;padding:10px 14px;margin-top:16px;font-size:15px}

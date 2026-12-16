@@ -1,0 +1,33 @@
+.camp{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.camp span{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.camp .V{background:var(--win)}.camp .E{background:var(--draw)}.camp .D{background:var(--loss)}
+h3.serie{font-size:20px;margin:24px 0 8px}
+.carregar{margin-top:16px;background:var(--panel);border-radius:12px;padding:0 14px}
+.carregar[open]{padding-bottom:12px}
+.carregar textarea{min-height:110px}
+/* botão que abre o seletor de arquivos (o campo de arquivo em si fica invisível) */
+.botao{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.botao:hover{background:var(--panel)}
+.arq{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.arq:focus-visible + .botao,.botao:has(+ .arq:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+details.cod{margin-top:10px}
+details.cod summary{min-height:40px;font-size:15px;color:var(--muted)}
+.clubes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,156px),1fr));gap:6px}
+.cb{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;height:54px;padding:0 8px 0 10px;border-radius:10px;border:0;background:var(--panel);font-weight:600;line-height:1.15}
+.cb span{overflow-wrap:normal}
+.cb span.lg{font-size:13.5px}
+.cb .sw{width:28px;height:28px;margin:0}
+.cb .nv{min-width:1.9em;height:24px;font-size:15px}
+.cb[aria-pressed=true]{background:var(--sel);box-shadow:inset 0 0 0 2px var(--pitch)}
+textarea{width:100%;min-height:140px;font:13px/1.45 ui-monospace,Menlo,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.cred{font-size:13px;color:var(--muted);margin-top:26px}
+/* regras em tópicos: um grupo por assunto, um ponto por regra */
+.regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 32px;margin-top:4px}
+.regra h3{font-size:20px;margin:22px 0 6px;display:flex;align-items:center;gap:10px}
+.regra h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--pitch);box-shadow:0 0 0 3px light-dark(#d6ecdd,#1c3a27)}
+.regra ul{list-style:none;margin:0;padding:0}
+.regra li{position:relative;padding:8px 0 8px 18px;border-top:1px solid var(--line);line-height:1.45}
+.regra li::before{content:"";position:absolute;left:3px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+/* barra de ação presa embaixo da tela (escolha do clube e regras) */
+.barra{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;gap:10px;margin:24px calc(-1 * max(16px,3vw)) 0;padding:12px max(16px,3vw) calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.barra .pri{flex:1 1 220px;min-height:52px;font-size:17px}

@@ -1,0 +1,63 @@
+# Versão web no GitHub Pages: a mesma build do app (dist/), que no navegador usa o armazenamento local, abre sem
+# internet depois da primeira visita e pode ser adicionada à Tela de Início do iPhone.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Conferir que a build não leva nomes reais
+        run: node scripts/conferir-build.mjs dist
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  # os mesmos testes de ponta a ponta, agora no site publicado (escolher clube, jogar, recarregar, abrir sem internet)
+  verificar:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Testes no site publicado
+        run: npm run test:e2e
+        env:
+          E2E_URL: ${{ needs.deploy.outputs.page_url }}

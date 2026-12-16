@@ -1,0 +1,60 @@
+# Arquitetura
+
+O jogo era um único `index.html` (artefato do Claude) com ~7.800 linhas de JavaScript num bloco só. Aqui ele foi
+dividido em módulos ES **sem reescrever a lógica**: cada função foi para um arquivo, com os `import` que ela usa.
+Depois da divisão, os arquivos são mantidos à mão.
+
+## Camadas
+
+```
+main.js ── importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
+│
+├─ engine/      motor (sem DOM). Só depende de estado.js, data/ e texto.js
+├─ save/        compactar/descompactar, jogos salvos, arquivo .json, código T26Z/T26J, banco do artefato
+├─ ui/          telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
+├─ platform/    @plataforma: web.js ou nativo.js, escolhido na build
+└─ data/        @dados: ficticio.js (a base fictícia)
+```
+
+- **Estado.** `estado.js` exporta `G` (o jogo aberto) e `BASE` (a base de jogadores) como *live bindings*:
+  quem importa sempre vê o valor atual. Só `setG`/`setBASE` os trocam. As variáveis da página que mais de um
+  módulo altera (aba aberta, banco, timers de salvamento…) ficam no objeto `S`.
+- **Regras do jogo.** Estão no motor (`engine/`). Os números de calibragem (gols por jogo, vantagem do mandante,
+  lesões, cartões…) ficam em `engine/nucleo.js`. O texto de regras que o jogador lê está em `ui/regras.js`.
+- **Nomes.** Liga, Copa, estádio da final e os textos que citam dados (`NOMES`, `FINAL_COPA`) vêm do conjunto
+  de dados. Trocar a base troca também esses textos.
+
+## Plataforma (`@plataforma`)
+
+| | web.js (navegador, artefato) | nativo.js (Android, iOS) |
+|---|---|---|
+| Onde o jogo fica | `localStorage` (+ banco do artefato, se houver) | arquivos em `Directory.Data/jogos/` |
+| Salvar arquivo | download / `downloads` do Claude | arquivo no cache + menu de compartilhar |
+| Tela ligada no jogo ao vivo | — | `@capacitor-community/keep-awake` |
+| Gol do seu time | — | vibração (`@capacitor/haptics`) |
+| Voltar (Android) | — | fecha ficha → painel de trocas → pausa o jogo → volta à aba principal → minimiza |
+
+A build `dist/` é a mesma no app e no GitHub Pages: fora do app, `nativo.js` usa a plataforma web e registra o
+service worker (`sw.js`, gerado de `src/platform/sw-modelo.js` com a lista de arquivos da build), que guarda tudo
+para abrir sem internet. O artefato não tem service worker (o Claude não permite).
+
+No app, o armazenamento é um `Map` em memória, lido dos arquivos ao abrir. As gravações vão para o disco em
+segundo plano (400 ms depois da última mudança, e na hora em que o app vai para segundo plano). Cada arquivo é
+gravado primeiro como `.tmp` e só depois substitui o anterior.
+
+## Ordem dos módulos
+
+Módulos ES são avaliados em profundidade, pelos imports. Código que roda no topo de um módulo (por exemplo,
+`addEventListener` em `jogos-salvos.js`) pode rodar antes de um módulo que ele importa terminar. Por isso, funções
+usadas no topo de outros módulos (`$`) são declarações `function`, que já existem antes da avaliação.
+
+## Testes
+
+- `tests/unidade/motor-fixo.test.js`: joga temporadas inteiras (liga, Copa, playoff, mercado, entressafra) com sorte e
+  relógio fixos e compara o jogo depois de cada passo com o registro em `__snapshots__/`. O registro foi feito com o
+  motor já conferido contra o artefato, passo a passo. Mudar uma constante do motor faz o teste falhar; para uma mudança
+  de propósito, `npx vitest run -u` atualiza o registro.
+- `tests/unidade/`: base fictícia (formato, elencos mínimos, nada de nomes reais) e uma temporada completa
+  (38 rodadas, acesso e rebaixamento, Copa, média de gols, salvar e abrir de novo).
+- `e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
+  `E2E_URL=http://… npm run test:e2e` roda os mesmos testes em outra build (por exemplo, a do artefato).

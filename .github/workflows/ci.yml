@@ -1,0 +1,34 @@
+# Testes (motor, base fictícia, salvamento, temporada), builds, conferência de nomes e teste de ponta a ponta no navegador.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Testes do motor e dos dados
+        run: npm test
+      - name: Build do app (dist/) e do artefato (dist-artefato/index.html)
+        run: |
+          npm run build
+          npm run build:artefato
+      - name: Conferir que o código e as builds não levam nomes reais
+        run: npm run conferir
+      - name: Teste de ponta a ponta (tela de celular)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v5
+        with:
+          name: artefato-html
+          path: dist-artefato/index.html

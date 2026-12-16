@@ -1,0 +1,21 @@
+{
+  "appId": "io.github.iamfilipemartins.tecnico2026",
+  "appName": "Técnico 2026",
+  "webDir": "dist",
+  "backgroundColor": "#165630",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#165630"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#165630",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
