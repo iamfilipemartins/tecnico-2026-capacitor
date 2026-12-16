@@ -3,10 +3,8 @@ import {MANDO} from "@dados";
 import {EM, G} from "../estado.ts";
 import {fRecup} from "./financas.ts";
 import {copaPendente, diaCopa, diaLiga, diaN, diaPlayoff, naCopa, slotCopa} from "./copa.ts";
-import type {Formacao, Id, JogadorBase, Jogador, Jogo, PorId, PorSetor, Setor, Sigla} from "../tipos.ts";
+import type {Formacao, Id, Indices, JogadorBase, Jogador, Jogo, PorId, PorSetor, Setor, Sigla} from "../tipos.ts";
 
-// ataque e defesa de um time (indices)
-export interface Indices {att: number; def: number}
 // tabela de características: característica → multiplicador por setor
 export type TabHab = Record<string, Partial<PorSetor>>;
 
@@ -38,7 +36,7 @@ export const MOT = {golJogo: 0.886, pen: 0.15, conv: [0.66, 0.78], chance: 1.1, 
   // aposentadoria: a partir dos 35 anos, no começo de cada temporada, o jogador pode anunciar que ela é a última (a chance
   // por idade abaixo; aos 41, sempre): a média fica perto dos 38. No fim dela, aposenta e renasce como jovem de 16 a 18
   // anos, com potencial perto do maior overall que teve no jogo
-  aposenta: {35: 0.08, 36: 0.15, 37: 0.25, 38: 0.38, 39: 0.52, 40: 0.7, 41: 1}, apoMin: 35, apoMax: 41,
+  aposenta: {35: 0.08, 36: 0.15, 37: 0.25, 38: 0.38, 39: 0.52, 40: 0.7, 41: 1} as Record<number, number>, apoMin: 35, apoMax: 41,
   // desgaste: quem joga dois jogos na mesma semana (Copa no meio da semana e campeonato no fim de semana) começa o
   // segundo com menos fôlego, proporcional aos minutos jogados no primeiro (90 minutos: começa com 80)
   desgaste: 20,
@@ -46,7 +44,7 @@ export const MOT = {golJogo: 0.886, pen: 0.15, conv: [0.66, 0.78], chance: 1.1, 
   insat: 0.12,
   // a cada temporada, cada divisão volta à média e à dispersão dos times de 2026 (sem inflação
   // de força e sem campeonato embolado); o esticamento por temporada fica entre 0,8 e 1,25
-  esticar: [0.8, 1.25]};
+  esticar: [0.8, 1.25] as [number, number]};
 // idade na temporada (a base traz a idade em 2026)
 export const idadeEm = (p: {i?: number | null}, temp: number) => p.i == null ? null : p.i + (temp - 2026);
 export const faixaDe = (p: {i?: number | null}, temp: number) => { const i = idadeEm(p, temp); if (i != null) for (const [ate, x] of MOT.faixaJovem) if (i <= ate) return MOT.faixa + x; return MOT.faixa; };
@@ -63,7 +61,7 @@ export const hoje = () => { if (EM.diaJogo != null) return EM.diaJogo; const g =
 export const lesionado = (p: Jogador) => !!p.lv && p.lv > hoje();
 export const semanasFora = (p: Jogador) => Math.max(1, Math.ceil((p.lv! - hoje()) / 7));
 // lesão: de 1 a 4 semanas; às vezes (1 em 10) mais séria, de 5 a 8
-export const semanasLesao = (G: Jogo, s?: Sigla | null) => { const w = rng() < 0.1 ? 5 + Math.floor(rng() * 4) : 1 + Math.floor(rng() * 4); return s ? Math.max(1, Math.round(w * fRecup(G, s))) : w; };
+export const semanasLesao = (G?: Jogo, s?: Sigla | null) => { const w = rng() < 0.1 ? 5 + Math.floor(rng() * 4) : 1 + Math.floor(rng() * 4); return s ? Math.max(1, Math.round(w * fRecup(G!, s))) : w; };
 export const disp = (p: Jogador) => !lesionado(p) && !suspenso(p);
 export const elenco = (G: Jogo, s: Sigla) => G.P.filter(p => p.c === s);
 export function poisson(l: number) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return Math.min(9, k - 1); }
