@@ -1,0 +1,296 @@
+// Partida ao vivo: o relógio minuto a minuto, as pausas, a comemoração do gol, a disputa de pênaltis, o apito final e as
+// trocas do técnico, sem timers nem tela. Saiu de apps/web/src/ui/vivo.js e dos toques do jogo ao vivo (acoes.js, voltar.js)
+// com o mesmo comportamento. A tela guarda o estado dela (AoVivo, que não vai para o jogo salvo), chama passo() a cada disparo
+// do relógio dela (de msPorMinuto em msPorMinuto) e redesenha conforme o que ele devolve. O motor não lê relógio: quem chama
+// passa agora (ms, de um relógio que só anda para a frente), para a comemoração do gol.
+import {fe, rendeFolego} from "./engine/nucleo.ts";
+import {SUB, banco, contar, ficarSem, papel, podeTrocar, trocaPermitida, trocar} from "./engine/partida.ts";
+import {candidatosGol, goleirosNoBanco, idxLado, improvisadoAuto, improvisarGoleiro, linhaLivre, saiParaGoleiro, semGoleiro, trocarPorGoleiro} from "./engine/goleiro.ts";
+import {iniciarPerna, ladoDe, minhaPartida, pendente, rodarAte} from "./engine/rodada.ts";
+import {concluirPerna} from "./engine/temporada.ts";
+import {penaltis} from "./engine/lances.ts";
+import {empateCopa} from "./engine/copa.ts";
+import {decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
+import {narracao, registrarNarracao, rodarNarrando, type Narrado} from "./narrador.ts";
+import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
+
+// ---------- relógio e estado da tela ----------
+/** um minuto de jogo, em ms, na velocidade 1x (2x e 4x dividem): todos os jogos da A e da B andam juntos */
+export const MIN_MS = 250;
+/** jogos sem o seu time (fase da Copa ou playoff da Série B): um minuto a cada 0,15 s */
+export const MIN_MS_ASSISTIR = Math.min(MIN_MS, 150);
+/** comemoração do gol do seu jogo no painel: o relógio espera */
+export const GOL_MS = 2000;
+/** disputa de pênaltis ao vivo: uma cobrança a cada tantos minutos do relógio (1 s em 1x); a última fica na tela por mais 2 */
+export const MIN_COBRANCA = 4;
+
+/** pausa: null (bola rolando), "manual", "intervalo", "lesao" (troca obrigatória) ou "retomar" (jogo reaberto) */
+export type Pausa = null | "manual" | "intervalo" | "lesao" | "retomar";
+/** gol em comemoração: até quando (no relógio de quem chama) e o lado que marcou */
+export interface Festa {
+  ate: number;
+  l: Lado;
+}
+/** estado da tela do jogo ao vivo (não vai para o jogo salvo) */
+export interface AoVivo {
+  pausa: Pausa;
+  /** painel de trocas aberto */
+  painel: boolean;
+  /** no painel de trocas: quem sai (ou o jogador de linha que dá lugar ao goleiro do banco) */
+  sel: Id | null;
+  /** gol do seu jogo em comemoração */
+  gol: Festa | null;
+  /** gol aos 45': o intervalo espera a comemoração */
+  intPend: boolean;
+  /** o seu jogo e quantos gols ele tinha no minuto anterior (um gol a mais é comemoração) */
+  golP: Partida | null;
+  golN: number;
+}
+/** estado da tela ao abrir o jogo: parado até o relógio começar */
+export const novoAoVivo = (): AoVivo => ({pausa: "retomar", painel: false, sel: null, gol: null, intPend: false, golP: null, golN: 0});
+
+/** intervalo do relógio da tela: um minuto de jogo na velocidade escolhida (assistindo, sempre MIN_MS_ASSISTIR) */
+export const msPorMinuto = (G: Jogo) => G.partida && !minhaPartida(G) ? MIN_MS_ASSISTIR : MIN_MS / (G.vel || 1);
+/** a comemoração em curso (null: nenhuma) */
+export const festa = (vv: AoVivo, agora: number): Festa | null => vv.gol && agora < vv.gol.ate ? vv.gol : null;
+// o intervalo (e o comentário dele) espera a festa de um gol aos 45'
+const esperaFesta = (vv: AoVivo, agora: number) => vv.intPend || !!festa(vv, agora);
+
+/** começa o relógio dos jogos (a tela liga o dela): bola rolando, painel fechado */
+export function iniciarAoVivo(vv: AoVivo) { vv.pausa = null; vv.painel = false; vv.sel = null; }
+/** o jogo ao vivo aparece na tela: com uma lesão do seu time esperando troca (jogo reaberto), para no painel de trocas */
+export function abrirAoVivo(G: Jogo, vv: AoVivo) { if (pendente(G)) { vv.pausa = "lesao"; vv.painel = true; } }
+export function pausar(vv: AoVivo, motivo: Exclude<Pausa, null>) { vv.pausa = motivo; }
+/** a bola volta a rolar e o painel fecha; com troca obrigatória pendente não volta (false) */
+export function continuar(G: Jogo, vv: AoVivo): boolean { if (pendente(G)) return false; vv.pausa = null; vv.painel = false; vv.sel = null; return true; }
+/** velocidade do jogo ao vivo: 1x, 2x e 4x (vale para os próximos jogos também); devolve o novo intervalo do relógio */
+export function mudarVelocidade(G: Jogo): number { proximaVelocidade(G); return msPorMinuto(G); }
+/** botão voltar (Android) no jogo ao vivo: fecha o painel de trocas (não na troca obrigatória) ou pausa o jogo; false quando
+ *  não há o que fazer */
+export function voltarAoVivo(vv: AoVivo): boolean {
+  if (vv.painel && vv.pausa !== "lesao") { vv.painel = false; return true; }
+  if (!vv.pausa) { vv.pausa = "manual"; return true; }
+  return false;
+}
+
+// ---------- o minuto ----------
+/** o que um disparo do relógio fez, para a tela reagir: nada (parado, comemorando um gol ou entre duas cobranças), minuto (os
+ *  jogos andaram um minuto), intervalo (parou no intervalo), lesao (parou para a troca obrigatória, com o painel de trocas
+ *  aberto), disputa (começou a disputa de pênaltis do seu jogo), cobranca (mais uma cobrança da disputa) ou fim (apito final:
+ *  os jogos do dia foram fechados e G.partida é null) */
+export type Aconteceu = "nada" | "minuto" | "intervalo" | "lesao" | "disputa" | "cobranca" | "fim";
+export interface Passo {
+  o: Aconteceu;
+  /** gol no seu jogo neste minuto: o lado que marcou (a comemoração vai até vv.gol.ate) */
+  gol: Lado | null;
+  /** hora de salvar o jogo */
+  salvar: boolean;
+}
+const NADA: Passo = {o: "nada", gol: null, salvar: false};
+
+/** um disparo do relógio da tela: um minuto de todos os jogos do dia (ou um passo da disputa de pênaltis do seu jogo). agora:
+ *  o relógio de quem chama (ms); a comemoração de um gol dura festaMs, e o relógio não anda nela */
+export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Passo {
+  if (!G.partida || vv.pausa || festa(vv, agora)) return NADA;
+  const Pm = minhaPartida(G);
+  if (Pm && Pm.penK != null) return passoDisputa(G, vv, Pm);
+  // gol aos 45': o intervalo espera a comemoração e o comentário do gol
+  if (vv.intPend) {
+    vv.intPend = false;
+    if (G.partida.min === 45 && Pm) { registrarNarracao(G, Pm); vv.pausa = "intervalo"; return {o: "intervalo", gol: null, salvar: true}; }
+  }
+  if (G.partida.min >= 90 && !pendente(G)) return fimDoTempo(G, vv, null);  // troca obrigatória feita aos 90': apito (ou pênaltis), sem minuto 91
+  if (Pm && vv.golP !== Pm) { vv.golP = Pm; vv.golN = Pm.gh + Pm.ga; vv.intPend = false; }  // placar antes do minuto: o gol do 1º minuto também comemora
+  rodarAte(G, G.partida.min + 1, true);
+  const P = minhaPartida(G), gol = golNoPainel(vv, P, agora, festaMs), comemora = !!festa(vv, agora);
+  registrarNarracao(G, P, false, esperaFesta(vv, agora));
+  const m = G.partida.min, Pp = pendente(G), r: Passo = {o: "minuto", gol, salvar: false};
+  if (Pp) { vv.pausa = "lesao"; vv.painel = true; vv.sel = Pp.golPend != null ? null : Pp.pend[0]; return {...r, o: "lesao", salvar: true}; }
+  if (m >= 90) { if (!comemora) return fimDoTempo(G, vv, gol); }  // gol aos 90': primeiro a comemoração
+  else if (m === 45 && P) { if (comemora) vv.intPend = true; else { vv.pausa = "intervalo"; return {...r, o: "intervalo", salvar: true}; } }  // assistindo ao playoff, não para no intervalo
+  else if (m % 10 === 0) r.salvar = true;
+  return r;
+}
+// gol no seu jogo: o painel comemora (o relógio espera); devolve o lado que marcou
+function golNoPainel(vv: AoVivo, P: Partida | null | undefined, agora: number, festaMs: number): Lado | null {
+  if (!P) return null;
+  const n = P.gh + P.ga;
+  let l: Lado | null = null;
+  if (vv.golP === P && n > vv.golN) { const e = P.ev.filter(x => x[1] === "gol").pop(); l = e ? e[3] : "h"; vv.gol = {ate: agora + festaMs, l}; }
+  vv.golP = P; vv.golN = n;
+  return l;
+}
+// fim do tempo: o seu jogo da Copa empatado vai para a disputa de pênaltis ao vivo; senão, apito final
+function fimDoTempo(G: Jogo, vv: AoVivo, gol: Lado | null): Passo {
+  if (iniciarDisputa(G)) return {o: "disputa", gol, salvar: true};
+  apitoFinal(G, vv);
+  return {o: "fim", gol, salvar: true};
+}
+/** apito final: o seu jogo da Copa empatado no agregado (ou na final) vai para os pênaltis, se ainda não foi; a narração do
+ *  seu jogo se completa e os jogos do dia são fechados (G.partida vira null) */
+export function apitoFinal(G: Jogo, vv: AoVivo) {
+  vv.gol = null; vv.intPend = false;
+  const P0 = decidirPenaltis(G);
+  registrarNarracao(G, P0, true);
+  fecharJogos(G);
+}
+/** pular para o fim: o resto dos jogos é simulado na hora (trocas obrigatórias feitas automaticamente), com a narração do seu
+ *  jogo minuto a minuto; assistindo à ida do playoff, a volta também. Termina com o apito final */
+export function pularParaOFim(G: Jogo, vv: AoVivo) {
+  const P = minhaPartida(G);
+  G.aviso = ""; rodarNarrando(G, 90);
+  if (!P && G.partida!.tipo === "playoff" && G.po!.perna === 0) { concluirPerna(G, true); iniciarPerna(G); rodarAte(G, 90, false); }  // fim do playoff: ida e volta
+  apitoFinal(G, vv);
+}
+
+// ---------- disputa de pênaltis ----------
+/** seu jogo da Copa empatado no fim: a disputa de pênaltis passa a ser mostrada ao vivo, uma cobrança a cada MIN_COBRANCA
+ *  minutos do relógio; false se não é o caso */
+export function iniciarDisputa(G: Jogo): boolean {
+  const P = minhaPartida(G);
+  if (!P || G.partida!.tipo !== "copa" || !empateCopa(P)) return false;
+  if (!P.pen) P.pen = penaltis(G, P);
+  if (P.penK == null) { P.penK = 0; P.penT = 0; }
+  return true;
+}
+/** um disparo do relógio na disputa: a cada MIN_COBRANCA, mais uma cobrança (salva a cada 4); depois da última, que fica na
+ *  tela por mais 2 vezes MIN_COBRANCA, o apito final */
+export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida): Passo {
+  const n = P.pen!.seq!.length;
+  P.penT = (P.penT || 0) + 1;
+  if (P.penT % MIN_COBRANCA) return NADA;
+  if (P.penK! < n) { P.penK = P.penK! + 1; return {o: "cobranca", gol: null, salvar: P.penK % 4 === 0}; }
+  if (P.penT >= (n + 2) * MIN_COBRANCA) { apitoFinal(G, vv); return {o: "fim", gol: null, salvar: true}; }
+  return NADA;
+}
+/** pular a disputa: vai direto ao resultado (apito final); false se não há disputa */
+export function pularDisputa(G: Jogo, vv: AoVivo): boolean {
+  const P = minhaPartida(G); if (!P || !P.pen) return false;
+  P.penK = P.pen.seq!.length; apitoFinal(G, vv);
+  return true;
+}
+
+/** o comentário do narrador no alto do jogo ao vivo (null: nenhum). Com o apito final, os lances já estão todos na súmula; na
+ *  disputa de pênaltis, o narrador segue comentando cada cobrança */
+export function cartaoNarrador(G: Jogo, vv: AoVivo, agora: number): Narrado | null {
+  const P = minhaPartida(G); if (!P) return null;
+  const m = G.partida!.min;
+  return m >= 90 && !pendente(G) && P.penK == null ? null : narracao(G, P, m, esperaFesta(vv, agora), vv.pausa === "intervalo");
+}
+
+// ---------- trocas do técnico ----------
+// Até 5 trocas, em até 3 paradas (as do intervalo não contam como parada). Entra jogador de qualquer posição, desde que o time
+// mantenha o mínimo em campo (1 goleiro, 3 defensores e 2 meio-campistas); goleiro só troca com goleiro, a não ser na troca
+// obrigatória do goleiro que saiu sem reposição.
+
+/** o que o painel de trocas mostra. tipo: goleiro (o goleiro saiu sem reposição e há goleiro no banco: escolher em sai o
+ *  jogador de linha que dá lugar a ele e em entram o goleiro), improvisar (escolher em gol quem vai para o gol), semGoleiro
+ *  (ninguém pode ir para o gol: o time segue sem goleiro), semTroca (lesão sem troca possível: o time fica com um a menos),
+ *  acabou (sem trocas nesta partida) ou trocar (escolher em sai quem sai e em entram quem entra no lugar do selecionado; na
+ *  lesão, só os lesionados saem) */
+export interface PainelTrocas {
+  tipo: "goleiro" | "improvisar" | "semGoleiro" | "semTroca" | "acabou" | "trocar";
+  P: Partida;
+  l: Lado;
+  /** ainda dá para trocar (trocas e paradas) */
+  pode: boolean;
+  /** seus lesionados em campo, esperando troca */
+  lesionados: Id[];
+  /** o goleiro que saiu sem reposição (null: nenhum) e se foi expulso (senão, saiu machucado) */
+  golPend: Id | null;
+  expulso: boolean;
+  /** em campo por posição e a força do time agora */
+  contagem: PorSetor;
+  forca: Indices;
+  /** quem pode sair, por posição (o selecionado é vv.sel) */
+  sai: Id[];
+  /** quem pode entrar no lugar do selecionado (a mesma posição primeiro), ou os goleiros do banco */
+  entram: Jogador[];
+  /** quem pode ir para o gol, com o sugerido (o que a IA escolheria) primeiro */
+  gol: Id[];
+  sugerido: Id | null;
+  /** por que não dá para trocar: acabaram as trocas, acabaram as paradas, não há goleiro no banco, não há jogador de linha
+   *  para sair, ninguém no banco pode entrar no lugar do lesionado */
+  motivo: "trocas" | "paradas" | "goleiro" | "linha" | "banco" | null;
+}
+/** o painel de trocas do seu time (null: o seu time não joga); acerta o selecionado (vv.sel) quando ele não está na lista */
+export function painelTrocas(G: Jogo, vv: AoVivo): PainelTrocas | null {
+  const P = minhaPartida(G); if (!P) return null;
+  const l = ladoDe(P, G.clube), L = P.L[l], pode = podeTrocar(P, l, G.partida!.min), banc = banco(G, P, l);
+  const lesionados = P.pend.filter(id => L.on.includes(id)), forcado = lesionados.length > 0, semGol = P.golPend != null;
+  const porPos = (x: Id, y: Id) => "GDMA".indexOf(papel(G, L, x)) - "GDMA".indexOf(papel(G, L, y)) || fe(G.P[y]) - fe(G.P[x]);
+  const acabou = L.sub >= SUB.max ? "trocas" : "paradas";
+  const o: PainelTrocas = {tipo: "trocar", P, l, pode, lesionados, golPend: semGol ? P.golPend! : null, expulso: semGol && L.fora.some(x => x[0] === P.golPend && x[1] === "vm"),
+    contagem: contar(G, L), forca: idxLado(G, L), sai: [], entram: [], gol: [], sugerido: null, motivo: null};
+  if (semGol) {
+    // goleiro fora: troca obrigatória (sai um jogador de linha, entra o goleiro do banco) ou, sem troca, alguém vai para o gol
+    const gks = goleirosNoBanco(G, P, l);
+    const ls = [...new Set(linhaLivre(G, L).concat(lesionados))].filter(id => L.on.includes(id) && G.P[id].s !== "G").sort(porPos);
+    if (pode && gks.length && ls.length) {
+      if (!ls.includes(vv.sel!)) vv.sel = saiParaGoleiro(G, P, l) ?? null;
+      return {...o, tipo: "goleiro", sai: ls, entram: gks};
+    }
+    const motivo = !pode ? acabou : !gks.length ? "goleiro" : "linha";
+    const sug = improvisadoAuto(G, P, l) ?? null, gol = candidatosGol(G, P, l).sort((x, y) => Number(y === sug) - Number(x === sug) || porPos(x, y));
+    return gol.length ? {...o, tipo: "improvisar", motivo, gol, sugerido: sug} : {...o, tipo: "semGoleiro", motivo};
+  }
+  if (forcado) {
+    // lesão: troca obrigatória; sem ninguém que possa entrar (ou sem trocas), o time fica com um a menos
+    const id = lesionados[0];
+    if (!(pode && banc.some(x => trocaPermitida(G, L, id, x.id)))) return {...o, tipo: "semTroca", motivo: !pode ? acabou : papel(G, L, id) === "G" ? "goleiro" : "banco"};
+  } else if (!pode) return {...o, tipo: "acabou", motivo: acabou};
+  // o improvisado no gol fica até o fim (só sai se se machucar)
+  const sai = forcado ? lesionados : L.on.filter(id => id !== L.gol).sort(porPos);
+  if (!sai.includes(vv.sel!)) vv.sel = sai[0];
+  const sel = vv.sel!, ps = papel(G, L, sel);
+  const entram = banc.filter(x => trocaPermitida(G, L, sel, x.id)).sort((x, y) => Number(x.s !== ps) - Number(y.s !== ps) || "GDMA".indexOf(x.s) - "GDMA".indexOf(y.s) || fe(y) * rendeFolego(L.en, y.id) - fe(x) * rendeFolego(L.en, x.id));
+  return {...o, sai, entram};
+}
+/** como o time fica se entra entrar no lugar de sai: quantos por posição e a força (ataque e defesa) */
+export function efeitoTroca(G: Jogo, L: Escalacao, sai: Id, entra: Id): {contagem: PorSetor; forca: Indices} {
+  const L2 = {...L, on: L.on.map(i => i === sai ? entra : i)};
+  return {contagem: contar(G, L2), forca: idxLado(G, L2)};
+}
+
+/** abre o painel de trocas (o jogo para, se estava rolando) */
+export function abrirTrocas(vv: AoVivo) { if (!vv.pausa) vv.pausa = "manual"; vv.painel = true; vv.sel = null; }
+export function fecharTrocas(vv: AoVivo) { vv.painel = false; }
+/** escolhe no painel quem sai (ou o jogador de linha que dá lugar ao goleiro do banco) */
+export function selecionar(vv: AoVivo, id: Id) { vv.sel = id; }
+/** substituição: sai o selecionado, entra quem veio do banco. Feita a troca obrigatória da lesão, o jogo fica parado para o
+ *  técnico continuar. true: troca feita (hora de salvar) */
+export function substituir(G: Jogo, vv: AoVivo, entra: Id): boolean {
+  const P = minhaPartida(G), sai = vv.sel;
+  if (!P || sai == null || !trocar(G, P, ladoDe(P, G.clube), sai, entra, G.partida!.min)) return false;
+  P.pend = P.pend.filter(id => id !== sai); vv.sel = null;
+  if (vv.pausa === "lesao" && !pendente(G)) { vv.pausa = "manual"; vv.painel = false; }
+  return true;
+}
+/** lesão sem troca possível: o lesionado sai e o time fica com um a menos; se era o goleiro, alguém tem de ir para o gol (o
+ *  painel passa a pedir isso). true: feito (hora de salvar) */
+export function ficarSemTroca(G: Jogo, vv: AoVivo): boolean {
+  const P = minhaPartida(G), id = P?.pend[0]; if (!P || id == null) return false;
+  const l = ladoDe(P, G.clube), gol = papel(G, P.L[l], id) === "G";
+  ficarSem(P, l, id, "les"); P.pend = P.pend.slice(1);
+  if (gol) semGoleiro(G, P, l, id, G.partida!.min, true);
+  obrigFeita(G, vv, P);
+  return true;
+}
+/** goleiro fora (expulso, ou machucado sem reposição): sai o jogador de linha selecionado e entra o goleiro do banco */
+export function goleiroDoBanco(G: Jogo, vv: AoVivo, entra: Id): boolean {
+  const P = minhaPartida(G); if (!P || vv.sel == null) return false;
+  return trocarPorGoleiro(G, P, ladoDe(P, G.clube), P.golPend!, vv.sel, entra, G.partida!.min) && goleiroResolvido(G, vv, P);
+}
+/** goleiro fora sem troca possível: o jogador de linha id vai para o gol até o fim da partida */
+export function improvisarNoGol(G: Jogo, vv: AoVivo, id: Id): boolean {
+  const P = minhaPartida(G); if (!P) return false;
+  return improvisarGoleiro(G, P, ladoDe(P, G.clube), P.golPend!, id, G.partida!.min) && goleiroResolvido(G, vv, P);
+}
+/** goleiro fora e ninguém pode ir para o gol: o time segue sem goleiro */
+export function seguirSemGoleiro(G: Jogo, vv: AoVivo): boolean {
+  const P = minhaPartida(G);
+  return !!P && goleiroResolvido(G, vv, P);
+}
+const goleiroResolvido = (G: Jogo, vv: AoVivo, P: Partida) => { P.golPend = null; obrigFeita(G, vv, P); return true; };
+// fim de uma troca obrigatória: segue para a próxima pendência ou deixa o jogo parado para o técnico continuar
+function obrigFeita(G: Jogo, vv: AoVivo, P: Partida) { vv.sel = P.pend[0] ?? null; if (!pendente(G)) { vv.pausa = "manual"; vv.painel = false; } }

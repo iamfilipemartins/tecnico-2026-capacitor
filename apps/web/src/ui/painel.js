@@ -16,7 +16,8 @@ import {artC} from "@jogo/motor/engine/pretemporada";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {previa, psHTML} from "./render.js";
-import {placarDisputa} from "./narrador.js";
+import {GOL_MS, festa} from "@jogo/motor/aovivo";
+import {placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
@@ -27,8 +28,8 @@ import {conta, nomeCurto} from "@jogo/motor/consultas";
 export const MOT_PUB = {briga: "time brigando na tabela", nada: "time sem nada em jogo na tabela", copa: "jogo de Copa", playoff: "playoff de acesso"};
 // durante o jogo: estádio e público presente (o público é definido quando o jogo começa)
 // placar eletrônico do jogo ao vivo: rodada e estádio em cima; no painel de LED, o tempo, os dois times com os gols
-// (a barrinha tem as cores do clube) e, a cada gol do jogo, o "GOOOL!" piscando com o time que marcou; as estratégias embaixo
-export const GOL_MS = 2000;
+// (a barrinha tem as cores do clube) e, a cada gol do jogo, o "GOOOL!" piscando com o time que marcou (por GOL_MS, do
+// motor); as estratégias embaixo
 // as estratégias embaixo do painel: o nome de cada time em cima; no seu lado, a seleção; no do adversário, a estratégia dele
 // (fica fora do painel, que é redesenhado a cada minuto: assim a seleção não fecha no meio da escolha)
 export function estVivoHTML(P) {
@@ -56,7 +57,7 @@ export function ajustarLed() {
   for (const el of sc.querySelectorAll(".lnm")) el.style.fontSize = vv.ledF + "px";
 }
 export function painelLed(P, rot, disp, m) {
-  const g = vv.gol && performance.now() < vv.gol.ate ? vv.gol : null;
+  const g = festa(vv, performance.now());
   const linha = l => `<div class="lrow"><span class="ltx lnm">${esc(nomeC(P[l]).toUpperCase())}</span><span class="ltx lgl">${l === "h" ? P.gh : P.ga}</span></div>`;
   let st, rl;
   if (disp) { const n = placarDisputa(P); st = "PÊNALTIS"; rl = `${n.h}-${n.a}`; }
@@ -71,16 +72,10 @@ export function painelLed(P, rot, disp, m) {
   return `<div class="lbl"><span>${esc(rot)}</span></div>${estadioVivo(P)}<div class="ledbx"><div class="led${g ? " comemora" : ""}"${cor} role="img" aria-label="${esc(nomeC(P.h))} ${P.gh}, ${esc(nomeC(P.a))} ${P.ga} · ${esc(st.toLowerCase())}${disp ? " " + rl : ", " + m + " minutos"}">` +
     `<div class="ltop ltx"><span>${esc(st)}</span><span>${rl}</span></div>${corpo}</div></div>`;
 }
-// gol no seu jogo: o painel comemora e o relógio espera a comemoração acabar
-export function golNoPainel(P) {
-  if (!P) return;
-  const n = P.gh + P.ga;
-  if (vv.golP === P && n > vv.golN) {
-    const e = P.ev.filter(x => x[1] === "gol").pop();
-    vv.gol = {ate: performance.now() + GOL_MS, l: e ? e[3] : "h"}; vibrar();
-    clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, GOL_MS + 30);
-  }
-  vv.golP = P; vv.golN = n;
+// gol no seu jogo: o motor começou a comemoração (o relógio espera); a tela vibra e redesenha o painel quando ela acaba
+export function golNoPainel() {
+  vibrar();
+  clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, GOL_MS + 30);
 }
 export const estadioVivo = P => P.pub ? `<p class="estd"><span>${esc(P.neutro ? FINAL_COPA[0] : ESTADIOS[P.h]?.[0] || "")}</span><span><b>${P.pub.toLocaleString("pt-BR")}</b> torcedores</span></p>` : "";
 export function pubHTML(j) {

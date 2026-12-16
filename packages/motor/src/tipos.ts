@@ -299,10 +299,24 @@ export interface Partida {
   nt?: PorId<[nota: number, ind: number]>;
   /** registro do narrador (só a tela, no seu jogo) */
   narr?: Narracao[];
+  /** até onde o registro do narrador já foi (narrador.ts) */
+  nst?: EstadoNarracao;
+  /** disputa de pênaltis ao vivo (seu jogo): cobranças já mostradas e minutos do relógio desde o começo dela */
+  penK?: number;
+  penT?: number;
 }
 
 /** uma linha do registro do narrador: [minuto ("45'"), classe, ícone, cor, clube, título, texto] */
 export type Narracao = [min: string, cls: string, ic: string, c1: string, kick: string, tit: string, txt: string];
+/** até onde o registro do narrador foi: eventos, mudanças de estratégia e grandes chances já narrados, e as fases ("i"
+ *  começo, "t" intervalo, "s" 2º tempo, "f" fim, "p" pênaltis) */
+export interface EstadoNarracao {
+  ev: number;
+  me: number;
+  /** falta nos jogos salvos antes das grandes chances (vale 0) */
+  ch: number;
+  f: string;
+}
 
 /** a rodada em andamento (G.partida) */
 export interface Rodada {

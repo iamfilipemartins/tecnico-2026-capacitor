@@ -1,21 +1,18 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {BASE, G, S, setBASE, setG} from "../estado.js";
 import {CLUBES, POS_STD, habDe} from "@jogo/motor/data/base";
-import {ficarSem, papel, trocar} from "@jogo/motor/engine/partida";
-import {improvisarGoleiro, semGoleiro, trocarPorGoleiro} from "@jogo/motor/engine/goleiro";
-import {iniciarPerna, ladoDe, minhaPartida, pendente, rodarAte} from "@jogo/motor/engine/rodada";
-import {concluirPerna} from "@jogo/motor/engine/temporada";
 import {elencoDe, insatisfeito, salMercado} from "@jogo/motor/engine/mercado";
 import {aceitarContra, alternarLista, confirmarNegocio, dispensar, enviarProposta, quandoResposta, responderOferta} from "@jogo/motor/engine/propostas";
 import {investir} from "@jogo/motor/engine/financas";
 import {liberarBase, promoverBase} from "@jogo/motor/engine/categoria-base";
 import {assinarPat} from "@jogo/motor/engine/patrocinio";
-import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximaVelocidade, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
+import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
 import {$} from "./base.js";
 import {nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render, topo} from "./render.js";
-import {rodarNarrando} from "./narrador.js";
-import {MIN_MS, apitoFinal, atualizarVivo, continuar, iniciarRelogio, obrigFeita, pausar, tick, vv} from "./vivo.js";
+import {abrirTrocas, fecharTrocas, ficarSemTroca, goleiroDoBanco, improvisarNoGol, mudarVelocidade, pausar, pularDisputa, pularParaOFim, seguirSemGoleiro, selecionar, substituir} from "@jogo/motor/aovivo";
+import {rodarNarrando} from "@jogo/motor/narrador";
+import {apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, vv} from "./vivo.js";
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
@@ -56,40 +53,24 @@ for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { if
 $("painel").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (G && G.partida) {
-    const P = minhaPartida(G), l = P ? ladoDe(P, G.clube) : null;  // assistindo ao playoff: não há jogo seu
-    if (t.id === "vivoPausa") { pausar("manual"); atualizarVivo(); topo(G.clube); return; }
-    if (t.id === "vivoDisp" && P && P.pen) { P.penK = P.pen.seq.length; apitoFinal(); return; }  // pular a disputa: vai direto ao resultado
+    // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho
+    if (t.id === "vivoPausa") { pausar(vv, "manual"); atualizarVivo(); topo(G.clube); return; }
+    if (t.id === "vivoDisp") { if (pularDisputa(G, vv)) fimNaTela(); return; }  // pular a disputa: vai direto ao resultado
     // velocidade: 1x, 2x e 4x (vale para os próximos jogos também)
-    if (t.id === "vivoVel") { const vel = proximaVelocidade(G); if (vv.timer) { clearInterval(vv.timer); vv.timer = setInterval(tick, MIN_MS / vel); } atualizarVivo(); salvar(); return; }
+    if (t.id === "vivoVel") { const ms = mudarVelocidade(G); if (vv.timer) { clearInterval(vv.timer); vv.timer = setInterval(tick, ms); } atualizarVivo(); salvar(); return; }
     // pular para o fim: o resto da partida é simulado na hora (trocas obrigatórias feitas automaticamente)
-    if (t.id === "vivoPular") {
-      G.aviso = ""; rodarNarrando(G, 90);
-      if (!P && G.partida.tipo === "playoff" && G.po.perna === 0) { concluirPerna(G, true); iniciarPerna(G); rodarAte(G, 90, false); }  // fim do playoff: ida e volta
-      apitoFinal(); return;
-    }
+    if (t.id === "vivoPular") { pularParaOFim(G, vv); fimNaTela(); return; }
     if (t.id === "vivoSeguir") { continuar(); return; }
-    if (t.id === "vivoTrocas") { if (!vv.pausa) pausar("manual"); vv.painel = true; vv.sel = null; atualizarVivo(); topo(G.clube); $("vivoTroca").scrollIntoView({block: "start"}); return; }
-    if (t.id === "vivoFechar") { vv.painel = false; atualizarVivo(); return; }
-    if (t.dataset.sai) { vv.sel = +t.dataset.sai; atualizarVivo(); return; }
-    if (t.dataset.entra && vv.sel != null) {
-      if (trocar(G, P, l, vv.sel, +t.dataset.entra, G.partida.min)) {
-        P.pend = P.pend.filter(id => id !== vv.sel); vv.sel = null;
-        if (vv.pausa === "lesao" && !pendente(G)) { pausar("manual"); vv.painel = false; }
-        salvar();
-      }
-      atualizarVivo(); topo(G.clube); return;
-    }
-    if (t.id === "vivoSem") {
-      const id = P.pend[0], gol = papel(G, P.L[l], id) === "G";
-      ficarSem(P, l, id, "les"); P.pend = P.pend.slice(1);
-      if (gol) semGoleiro(G, P, l, id, G.partida.min, true);  // saiu o goleiro: alguém tem de ir para o gol
-      obrigFeita(P); salvar(); atualizarVivo(); return;
-    }
+    if (t.id === "vivoTrocas") { abrirTrocas(vv); atualizarVivo(); topo(G.clube); $("vivoTroca").scrollIntoView({block: "start"}); return; }
+    if (t.id === "vivoFechar") { fecharTrocas(vv); atualizarVivo(); return; }
+    if (t.dataset.sai) { selecionar(vv, +t.dataset.sai); atualizarVivo(); return; }
+    if (t.dataset.entra && vv.sel != null) { if (substituir(G, vv, +t.dataset.entra)) salvar(); atualizarVivo(); topo(G.clube); return; }
+    if (t.id === "vivoSem") { if (ficarSemTroca(G, vv)) salvar(); atualizarVivo(); return; }  // lesão sem troca: um a menos
     // goleiro expulso: quem sai para o goleiro entrar, o goleiro que entra, ou quem vai para o gol
-    if (t.dataset.saig) { vv.sel = +t.dataset.saig; atualizarVivo(); return; }
+    if (t.dataset.saig) { selecionar(vv, +t.dataset.saig); atualizarVivo(); return; }
     if (t.dataset.entrag || t.dataset.gol || t.id === "vivoSemGol") {
-      const m = G.partida.min, feito = t.id === "vivoSemGol" || (t.dataset.gol ? improvisarGoleiro(G, P, l, P.golPend, +t.dataset.gol, m) : vv.sel != null && trocarPorGoleiro(G, P, l, P.golPend, vv.sel, +t.dataset.entrag, m));
-      if (feito) { P.golPend = null; obrigFeita(P); salvar(); }
+      const feito = t.id === "vivoSemGol" ? seguirSemGoleiro(G, vv) : t.dataset.gol ? improvisarNoGol(G, vv, +t.dataset.gol) : goleiroDoBanco(G, vv, +t.dataset.entrag);
+      if (feito) salvar();
       atualizarVivo(); topo(G.clube); return;
     }
     return;
