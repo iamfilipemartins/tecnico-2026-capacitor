@@ -1,5 +1,6 @@
 // Armazém do app (Android e iOS): cada chave é um arquivo de texto na pasta "jogos" dos documentos do app, como no app
-// Capacitor (o mesmo caminho e o mesmo nome de arquivo, para o app novo achar os jogos do antigo quando substituí-lo).
+// Capacitor que este substituiu (o mesmo caminho e o mesmo nome de arquivo: instalado por cima dele, com o mesmo
+// identificador, o app novo acha os jogos salvos do antigo).
 // O jogo lê tudo para a memória ao abrir e grava em segundo plano, uma gravação por vez. Cada gravação vai primeiro para
 // um arquivo .tmp, que só depois substitui o anterior: um app fechado no meio nunca estraga o jogo salvo.
 import {Directory, File, Paths} from "expo-file-system";

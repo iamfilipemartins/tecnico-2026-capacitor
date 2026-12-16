@@ -1,5 +1,6 @@
-// Plataforma: o que o jogo pede do lugar onde roda. Hoje são o navegador e o artefato do Claude
-// (apps/web/src/platform/web.js) e o app Capacitor (apps/web/src/platform/nativo.js); o app React Native vai ter a sua.
+// Plataforma: o que o jogo pede do lugar onde roda. Na interface web são o navegador e o artefato do Claude
+// (apps/web/src/platform/web.js) e a versão web do GitHub Pages (apps/web/src/platform/site.js); o app React Native
+// (apps/mobile/src/plataforma) segue o mesmo contrato.
 // O motor não usa nada disto: é o contrato das interfaces.
 
 /** armazenamento de texto, síncrono (localStorage, ou um espelho em memória gravado em arquivos em segundo plano) */

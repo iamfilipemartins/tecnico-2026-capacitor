@@ -1,5 +1,6 @@
-/* app (Android e iOS): o conteúdo vai até as bordas da tela; o cabeçalho e as abas descem para não ficar sob a barra de
-   status ou o entalhe. No navegador e no artefato os valores de safe-area são 0 e nada muda. */
+/* versão web aberta da Tela de Início (barra de status translúcida): o conteúdo vai até as bordas da tela; o cabeçalho e
+   as abas descem para não ficar sob a barra de status ou o entalhe. No navegador e no artefato os valores de safe-area
+   são 0 e nada muda. */
 .top .wrap{padding-top:calc(18px + env(safe-area-inset-top,0px))}
 .tabs{top:env(safe-area-inset-top,0px)}
 .tabs::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--campoEsc)}

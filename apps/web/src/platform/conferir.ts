@@ -2,7 +2,7 @@
 // Não entra na build: nada importa este arquivo.
 import type {Plataforma} from "@jogo/motor/plataforma";
 import * as web from "./web.js";
-import * as nativo from "./nativo.js";
+import * as site from "./site.js";
 
 web satisfies Plataforma;
-nativo satisfies Plataforma;
+site satisfies Plataforma;

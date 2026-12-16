@@ -6,7 +6,7 @@ import {pathToFileURL} from "node:url";
 import crypto from "node:crypto";
 
 // Dois alvos a partir do mesmo código:
-//  - app (padrão): pasta dist/, usada pelo Capacitor; plataforma nativa e fontes empacotadas;
+//  - versão web (padrão): pasta dist/, publicada no GitHub Pages; abre sem internet (sw.js) e leva as fontes;
 //  - artefato (--mode artefato): um único index.html em dist-artefato/, para publicar como artefato do Claude;
 //    plataforma web (window.claude) e fontes do Google Fonts, como no artefato.
 // Conjunto de dados (alias @dados): a base fictícia (packages/dados). Com DADOS=caminho, usa outra base com as
@@ -33,7 +33,7 @@ export default defineConfig(async ({mode}) => {
     resolve: {
       alias: {
         "@dados": dados,
-        "@plataforma": r(artefato ? "src/platform/web.js" : "src/platform/nativo.js"),
+        "@plataforma": r(artefato ? "src/platform/web.js" : "src/platform/site.js"),
         "@fontes": r(artefato ? "src/ui/estilos/fontes-vazio.css" : "src/ui/estilos/fontes.css")
       }
     },
@@ -60,7 +60,7 @@ export default defineConfig(async ({mode}) => {
           `<meta name="apple-mobile-web-app-title" content="${nomeJogo}">`
         ].join("\n"))
       },
-      // versão web (app e GitHub Pages): sw.js com a lista de arquivos desta build, para abrir sem internet
+      // versão web (GitHub Pages): sw.js com a lista de arquivos desta build, para abrir sem internet
       !artefato && {
         name: "service-worker",
         apply: "build",

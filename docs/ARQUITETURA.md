@@ -32,9 +32,9 @@ apps/web/src/            @jogo/web (JavaScript)
 ├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
 ├─ save/                 jogos salvos, arquivo .json, código do jogo, banco do artefato
 ├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel: desenho e timers), ações (acoes.js: todos os cliques)
-├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
+├─ platform/             @plataforma: web.js (artefato) ou site.js (versão web, com modo offline), escolhido na build
 └─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
-apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app React Native, que vai substituir o Capacitor
+apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app de Android e iOS
 ├─ app/                  rotas: _layout (fontes, jogo salvo), index (escolha do clube), regras, jogo (cabeçalho, abas, barra)
 ├─ src/motor.ts          importa o motor na ordem da versão web
 ├─ src/jogo.ts           o jogo aberto para as telas: useJogo (contador de versão), agir (comando + salvar)
@@ -54,7 +54,8 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app Re
 └─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
 
-O app ainda não versiona `android/` e `ios/`: o `expo prebuild` gera as duas pastas a partir de `app.config.ts`.
+O app não versiona `android/` e `ios/`: o `expo prebuild` gera as duas pastas a partir de `app.config.ts` (nome,
+identificador, ícones e abertura; outra marca com `MARCA=pasta`, veja `docs/DADOS.md`).
 O Metro resolve `@dados` como o Vite (a base fictícia, ou `DADOS=caminho`).
 
 A interface importa o motor por `@jogo/motor/<caminho>` (por exemplo, `@jogo/motor/engine/rodada`). O Vite e o Vitest
@@ -90,28 +91,30 @@ leem o TypeScript do motor direto, sem etapa de compilação.
 ## Tipos
 
 `npm run typecheck` confere a base (`packages/dados`), o motor (`packages/motor`) e as plataformas da interface web
-(`apps/web/src/platform/conferir.ts` compara `web.js` e `nativo.js` com `motor/src/plataforma.ts`). O CI roda isso
+(`apps/web/src/platform/conferir.ts` compara `web.js` e `site.js` com `motor/src/plataforma.ts`) e o app
+(`apps/mobile`, que implementa o mesmo contrato em `src/plataforma`). O CI roda isso
 antes dos testes. As regras: `strict`, sem `any` implícito, só sintaxe que some ao tirar os tipos (`erasableSyntaxOnly`),
 imports com a extensão `.ts`. Os nomes dos campos de `G` são curtos porque vêm do formato do jogo salvo: `tipos.ts`
 comenta cada um.
 
 ## Plataforma (`@plataforma`)
 
-| | web.js (navegador, artefato) | nativo.js (Android, iOS) |
+| | web.js / site.js (artefato / versão web) | app (`apps/mobile/src/plataforma`) |
 |---|---|---|
-| Onde o jogo fica | `localStorage` (+ banco do artefato, se houver) | arquivos em `Directory.Data/jogos/` |
-| Salvar arquivo | download / `downloads` do Claude | arquivo no cache + menu de compartilhar |
-| Tela ligada no jogo ao vivo | — | `@capacitor-community/keep-awake` |
-| Gol do seu time | — | vibração (`@capacitor/haptics`) |
-| Voltar (Android) | — | fecha ficha → painel de trocas → pausa o jogo → volta à aba principal → minimiza |
+| Onde o jogo fica | `localStorage` (+ banco do artefato, se houver) | arquivos em `<documentos do app>/jogos/` (`expo-file-system`) |
+| Salvar arquivo | download / `downloads` do Claude | arquivo no cache + menu de compartilhar (`expo-sharing`) |
+| Tela ligada no jogo ao vivo | — | `expo-keep-awake` |
+| Gol do seu time | — | vibração (`expo-haptics`) |
+| Voltar (Android) | — | fecha o que está por cima → pausa o jogo → volta à aba principal → minimiza |
 
-A build `apps/web/dist/` é a mesma no app e no GitHub Pages: fora do app, `nativo.js` usa a plataforma web e registra o
-service worker (`sw.js`, gerado de `apps/web/src/platform/sw-modelo.js` com a lista de arquivos da build), que guarda tudo
-para abrir sem internet. O artefato não tem service worker (o Claude não permite).
+A versão web (`apps/web/dist/`, GitHub Pages) usa `site.js`: a plataforma do navegador mais o service worker (`sw.js`,
+gerado de `apps/web/src/platform/sw-modelo.js` com a lista de arquivos da build), que guarda tudo para abrir sem
+internet. O artefato usa `web.js` e não tem service worker (o Claude não permite).
 
 No app, o armazenamento é um `Map` em memória, lido dos arquivos ao abrir. As gravações vão para o disco em
-segundo plano (400 ms depois da última mudança, e na hora em que o app vai para segundo plano). Cada arquivo é
-gravado primeiro como `.tmp` e só depois substitui o anterior.
+segundo plano, uma por vez. Cada arquivo é gravado primeiro como `.tmp` e só depois substitui o anterior. A pasta e
+os nomes dos arquivos são os do app Capacitor que o app Expo substituiu (com o mesmo identificador): instalado por
+cima dele, o app novo acha os jogos salvos.
 
 ## Ordem dos módulos
 

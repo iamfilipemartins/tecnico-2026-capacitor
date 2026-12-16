@@ -1,7 +1,7 @@
 # Ponta a ponta no emulador Android (CI: .github/workflows/app.yml): escolher um clube, jogar a primeira rodada ao vivo
 # com uma substituição (Trocas, quem entra, Continuar) e pular para o fim, sair do app e abrir de novo, e o jogo continua
 # de onde parou; depois passa por todas as abas
-appId: io.github.iamfilipemartins.tecnico2026.novo
+appId: io.github.iamfilipemartins.tecnico2026
 name: Escolher clube, jogar a rodada ao vivo com uma substituição, fechar e reabrir
 ---
 - launchApp:

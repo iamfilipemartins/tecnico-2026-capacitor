@@ -1,5 +1,5 @@
-# Versão web no GitHub Pages: a mesma build do app (apps/web/dist/), que no navegador usa o armazenamento local, abre sem
-# internet depois da primeira visita e pode ser adicionada à Tela de Início do iPhone.
+# Versão web no GitHub Pages (apps/web/dist/): usa o armazenamento local do navegador, abre sem internet depois da
+# primeira visita e pode ser adicionada à Tela de Início do iPhone.
 name: Pages
 on:
   push:

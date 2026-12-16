@@ -58,16 +58,16 @@ O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais
 | `chamada` | primeira linha embaixo do nome, na escolha de clube | vazio |
 | `intro` | parágrafo na escolha de clube e no começo das regras | vazio |
 
-`NOMES.titulo` muda só o título do artefato. Para o app nativo, o nome e o identificador ficam nos projetos Android e
-iOS; aplique outra marca depois de `npm ci` e antes de `npx cap sync`, dentro de `apps/web`:
+`NOMES.titulo` muda só o título do artefato. No app de Android e iOS (`apps/mobile`), o nome, o identificador, os
+ícones e a abertura vêm de uma pasta de marca, lida pelo `app.config.ts` quando o `expo prebuild` gera os projetos:
 
 ```sh
-TITULO="Outro nome" PASTA=/tmp/marca/arte node scripts/gerar-icones.mjs   # ícone e tela de abertura com o nome
-node scripts/aplicar-marca.mjs /caminho/da/marca                          # marca.json e, se houver, nativo/
+TITULO="Outro nome" PASTA=/caminho/da/marca/expo node apps/mobile/scripts/gerar-icones.mjs   # ícones e abertura com o nome
+DADOS=/caminho/da/base.js MARCA=/caminho/da/marca npx expo prebuild --clean                  # dentro de apps/mobile
 ```
 
-`marca.json` tem `nome` e `appId`. A pasta `nativo/`, se existir, é copiada por cima do projeto nos mesmos caminhos
-(por exemplo, os ícones gerados pelo `@capacitor/assets`).
+`marca.json` tem `nome` e `appId`. A pasta `expo/`, se existir, tem `icone.png`, `icone-frente.png` e `splash.png`
+(o que faltar vem do padrão).
 
 ## Trocar a base
 
