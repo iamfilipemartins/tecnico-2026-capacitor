@@ -25,7 +25,7 @@ export function Patrocinio({G}: {G: Jogo}) {
       : o.luvas ? " As luvas já entraram no caixa." : o.ate ? (o.ano2 ? ` Segunda temporada do contrato, com o valor de ${o.ate - 1} travado.` : ` Vale também para ${o.ate}, com o mesmo valor.`) : "";
     return (
       <Cartao style={{marginTop: 26}} testID="merc-pat">
-        <T v="h3" tam={18} style={{marginBottom: 6}}>Patrocínio {P.temp}</T>
+        <T v="h3" tam={18} aria-level={2} style={{marginBottom: 6}}>Patrocínio {P.temp}</T>
         <T v="peq"><B>{o.n}</B>{o.auto ? " (ficou a oferta fixa, sem escolha até a rodada 1)" : ""}: {descPat(o, mi)}. A parte fixa é paga a cada rodada.{st}</T>
       </Cartao>
     );
@@ -35,7 +35,7 @@ export function Patrocinio({G}: {G: Jogo}) {
     : P.clima <= 0.92 ? `Mercado de patrocínio em baixa em ${P.temp}: propostas uns ${Math.round((1 - P.clima) * 100)}% abaixo do normal. ` : `Mercado de patrocínio estável em ${P.temp}. `;
   return (
     <Cartao style={{marginTop: 26}} testID="merc-pat">
-      <T v="h3" tam={18} style={{marginBottom: 6}}>Patrocínio {P.temp}</T>
+      <T v="h3" tam={18} aria-level={2} style={{marginBottom: 6}}>Patrocínio {P.temp}</T>
       <T v="peq" muted>{clima}Escolha antes da rodada 1. As ofertas acompanham a força do time titular (hoje {virg1(forcaTime(G, G.clube))}): reforços aumentam o valor. Sem escolha, fica a oferta de valor fixo.</T>
       {P.of.map((o, k) => (
         <View key={k} style={[estilos.pof, {borderTopColor: c.line}, k === 0 && {marginTop: 10}]}>
@@ -57,7 +57,7 @@ export function Contratos({G}: {G: Jogo}) {
   const env = new Set((G.neg || []).filter(x => x.t === "renova" && (x.st === "env" || x.st === "contra")).map(x => x.id));
   return (
     <Cartao style={{marginTop: 26}} testID="merc-vence">
-      <T v="h3" tam={20}>{k === 1 ? "1 contrato termina" : `${k} contratos terminam`} no fim da temporada</T>
+      <T v="h3" tam={20} aria-level={2}>{k === 1 ? "1 contrato termina" : `${k} contratos terminam`} no fim da temporada</T>
       <T muted style={{marginTop: 6, marginBottom: 10}}>Renove ou {k === 1 ? "ele vira agente livre" : "eles viram agentes livres"} quando a temporada acabar. Toque no nome para abrir a renovação.</T>
       <View style={estilos.venceL}>
         {v.map(p => (

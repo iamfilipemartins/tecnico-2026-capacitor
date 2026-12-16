@@ -21,7 +21,7 @@ export function Transferencias({G}: {G: Jogo}) {
           const n = noticiaMov(G, x), meu = x[3] === eu || x[4] === eu;
           return (
             <View key={i} style={[estilos.li, i > 0 && {borderTopWidth: 1, borderTopColor: c.line}]} accessible accessibilityLabel={n.t}>
-              <T v="peq" tam={15} accessibilityElementsHidden importantForAccessibility="no">{n.ic}</T>
+              <T v="peq" tam={15} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{n.ic}</T>
               <T v="peq" tam={15} peso={meu ? 700 : 400} style={{flex: 1}}>{n.t}</T>
             </View>
           );

@@ -9,11 +9,11 @@ import {nomeC} from "@jogo/motor/texto";
 import {comecar} from "../src/jogo";
 import {UI, limpar} from "../src/ui";
 import {SV, guardarNaLista} from "../src/salvos";
-import {Barra, Botao, Cabecalho, Grama, Secao, T, Tela} from "../src/componentes";
+import {Barra, Botao, Cabecalho, Grama, Secao, T, Tela, useLado} from "../src/componentes";
 import {Regras} from "../src/telas/regras/Regras";
 
 export default function TelaRegras() {
-  const {c: s} = useLocalSearchParams<{c: string}>();
+  const {c: s} = useLocalSearchParams<{c: string}>(), lado = useLado();
   if (!s || !CLUBES[s]) return <Redirect href="/" />;
   const cl = CLUBES[s];
   const comecarJa = () => {
@@ -28,7 +28,7 @@ export default function TelaRegras() {
       <ScrollView contentContainerStyle={{flexGrow: 1}}>
         <Cabecalho clube={s} nome={cl.n} linhas={[`Série ${cl.d} de 2026`, `Força ${forcaXI(BASE, s)}`, "Antes do primeiro apito"]} />
         <Grama>
-          <View style={{padding: 16, paddingTop: 0, paddingBottom: 32}}>
+          <View role="main" style={{paddingHorizontal: lado, paddingBottom: 32, maxWidth: 960, width: "100%", alignSelf: "center"}}>
             <Secao titulo="Como funciona">
               <T muted>Antes do primeiro apito, veja as regras do jogo. Elas também ficam na aba Carreira.</T>
               <Regras />

@@ -20,7 +20,7 @@ export function Copa() {
   let atual = null;
   if (C.campeao) atual = (
     <Cartao style={estilos.campeao}>
-      <T tam={34} accessible={false}>🏆</T>
+      <T tam={34} accessible={false} aria-hidden>🏆</T>
       <View style={{flex: 1, gap: 2}}>
         <T tam={13}>Campeão da {NOMES.copa} {G.temp}</T>
         <View style={estilos.linha}><Sw s={C.campeao} style={{marginLeft: 0}} /><T tam={20} peso={700}>{nomeC(C.campeao)}</T></View>
@@ -36,8 +36,8 @@ export function Copa() {
           {vivo ? (ve ? <>Seu próximo jogo na Copa{fin ? "" : volta ? " (volta)" : " (ida)"}: <T tam={15} peso={700}>{nomeC(ve[0])} × {nomeC(ve[1])}</T>.</> : `O ${clube} entra na segunda fase.`)
             : `O ${clube} está fora da Copa (${copaCampanha(G).toLowerCase()}).`}
         </T>
-        <Titulo>
-          {COPA.nomes[C.fase]} <T v="h3" tam={20} muted>· {d ? `domingo, ${d.getDate()} de ${MESES_L[d.getMonth()].toLowerCase()}, no ${FINAL_COPA[0]} (${FINAL_COPA[2]}) · jogo único, sem outros jogos na semana` : `ida depois da rodada ${sl[0]}, volta depois da ${sl[1]}`}</T>
+        <Titulo nivel={2}>
+          {COPA.nomes[C.fase]} <T v="h3" tam={20} muted accessibilityRole="text">· {d ? `domingo, ${d.getDate()} de ${MESES_L[d.getMonth()].toLowerCase()}, no ${FINAL_COPA[0]} (${FINAL_COPA[2]}) · jogo único, sem outros jogos na semana` : `ida depois da rodada ${sl[0]}, volta depois da ${sl[1]}`}</T>
         </Titulo>
         {volta ? (
           <>
@@ -59,13 +59,13 @@ export function Copa() {
       {atual}
       {C.res.slice().reverse().map(r => (
         <View key={r.fase}>
-          <Titulo>{COPA.nomes[r.fase]}</Titulo>
+          <Titulo nivel={2}>{COPA.nomes[r.fase]}</Titulo>
           <Resultados js={r.jogos} />
         </View>
       ))}
       {art.length ? (
         <>
-          <Titulo>Artilharia da Copa</Titulo>
+          <Titulo nivel={2}>Artilharia da Copa</Titulo>
           <TabelaNomes jogos={false} linhas={art.map(([p, g]) => ({p, valor: <Conta n={g} rot={g === 1 ? "gol" : "gols"} eu={p.c === G.clube} />, fala: `${g} gol${g === 1 ? "" : "s"}`}))} />
         </>
       ) : null}

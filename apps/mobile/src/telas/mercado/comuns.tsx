@@ -35,7 +35,7 @@ const TAM = {linha: {h: 30, f: 19, r: 8, w: 43}, comum: {h: 26, f: 17, r: 7, w: 
 export function Nv({f, tam = "linha", pot}: {f: number; tam?: keyof typeof TAM; pot?: "fixo" | "cresce"}) {
   const escuro = useColorScheme() === "dark", c = useCores(), x = FAIXAS.find(([m]) => f >= m)!, t = TAM[tam];
   return (
-    <Text accessibilityLabel={`${pot ? "potencial" : "força"} ${f}`} style={[estilos.nv, {height: t.h, lineHeight: pot ? t.h - 3 : t.h, minWidth: t.w, fontSize: t.f, borderRadius: t.r},
+    <Text accessibilityLabel={`${pot ? "potencial" : "força"} ${f}`} maxFontSizeMultiplier={1.3} style={[estilos.nv, {minHeight: t.h, lineHeight: pot ? t.h - 3 : t.h, minWidth: t.w, fontSize: t.f, borderRadius: t.r},
       pot ? {borderWidth: 1.5, borderColor: pot === "cresce" ? c.win : c.line, color: pot === "cresce" ? c.win : c.muted}
         : {backgroundColor: escuro ? x[3] : x[1], color: escuro ? x[4] : x[2]}]}>{f}</Text>
   );
@@ -74,7 +74,7 @@ export function LinhaMerc({G, p, cols, sel, aoTocar}: {G: Jogo; p: Jogador; cols
   const rotulo = `${p.pos} ${p.n}${info ? ", " + info : ""}. Overall ${o.ov} (${o.lo} a ${o.hi}), potencial ${o.pt}. ${cols.map(k => `${k.r}: ${k.v}`).join(", ")}`;
   return (
     <View ref={ref} collapsable={false}>
-      <Pressable testID={`merc-jog-${p.id}`} accessibilityRole="button" accessibilityState={{expanded: sel}} accessibilityLabel={rotulo} onPress={aoTocar}
+      <Pressable testID={`merc-jog-${p.id}`} accessibilityRole="button" aria-expanded={sel} accessibilityLabel={rotulo} onPress={aoTocar}
         style={({pressed}) => [estilos.pr, {borderBottomColor: sel ? "transparent" : c.line}, (sel || pressed) && {backgroundColor: sel ? c.sel : c.panel}]}>
         <View style={estilos.topo}>
           <View style={estilos.ps}><Pos p={p} /></View>

@@ -13,11 +13,12 @@ import type {Sigla} from "@jogo/motor/tipos";
 import {useJogo} from "../src/jogo";
 import {JOGO} from "../src/marca";
 import {SV, listaJogos} from "../src/salvos";
-import {Aviso, Barra, Botao, Cabecalho, Camisa, Cartao, Detalhes, Grama, Secao, Selo, T, Tela} from "../src/componentes";
+import {Aviso, Barra, Botao, Cabecalho, Camisa, Cartao, Detalhes, Grama, Secao, Selo, T, Tela, useLado} from "../src/componentes";
 import {ColarCodigo, ListaJogos, Recado} from "../src/telas/carreira/Salvos";
 import {FIXAS, SOMBRA, texto, useCores} from "../src/tema";
 
 export default function Inicio() {
+  const lado = useLado();
   const G = useJogo(), c = useCores(), [escolha, setEscolha] = useState<Sigla | null>(null), {trocar} = useLocalSearchParams<{trocar?: string}>();
   const [aberto, setAberto] = useState(() => listaJogos().length > 0), trocando = !!G && trocar === "1";
   if (G && !trocando) return <Redirect href="/jogo" />;
@@ -33,7 +34,7 @@ export default function Inicio() {
       <ScrollView contentContainerStyle={{flexGrow: 1}} keyboardShouldPersistTaps="handled">
         <Cabecalho clube={null} nome={JOGO.nome} linhas={[JOGO.chamada, "Escolha um clube das Séries A ou B de 2026 para começar."]} />
         <Grama>
-          <View style={estilos.conteudo}>
+          <View role="main" style={[estilos.conteudo, {paddingHorizontal: lado}]}>
             <Secao titulo="Escolha seu clube">
               {JOGO.intro ? <T style={{marginTop: -4}}>{JOGO.intro}</T> : null}
               {EM.salvoIncompat && !trocando ? <Aviso style={{marginTop: 6}}>Os elencos foram atualizados e o jogo salvo anterior, de uma versão mais antiga, não pode continuar: escolha um clube para começar de novo.</Aviso> : null}
@@ -52,14 +53,14 @@ export default function Inicio() {
             {(["A", "B"] as const).map(d => (
               <View key={d}>
                 <T v="h3" style={estilos.serie}>Série {d}</T>
-                <View style={estilos.clubes}>
+                <View style={estilos.clubes} role="radiogroup" aria-label={`Clubes da Série ${d}`}>
                   {lista(d).map(x => {
                     const sel = escolha === x.s;
                     return (
-                      <Pressable key={x.s} testID={`clube-${x.s}`} accessibilityRole="button" accessibilityState={{selected: sel}} accessibilityLabel={`${x.n}, força ${x.f}`}
+                      <Pressable key={x.s} testID={`clube-${x.s}`} accessibilityRole="radio" aria-checked={sel} accessibilityLabel={`${x.n}, ${x.f} de força`}
                         onPress={() => setEscolha(x.s)} style={[estilos.clube, SOMBRA, {backgroundColor: c.bg}, sel && estilos.sel]}>
                         <Camisa s={x.s} tam={28} />
-                        <Text style={[estilos.nomeClube, {color: c.ink}, !/[ -]/.test(x.n) && x.n.length > 10 && {fontSize: 13.5}]} numberOfLines={2}>{x.n}</Text>
+                        <Text style={[estilos.nomeClube, {color: c.ink}, !/[ -]/.test(x.n) && x.n.length > 10 && {fontSize: 13.5}]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{x.n}</Text>
                         <Selo f={x.f} />
                       </Pressable>
                     );
@@ -84,7 +85,7 @@ const estilos = StyleSheet.create({
   carregar: {marginTop: 16, borderRadius: 16, paddingVertical: 0, paddingHorizontal: 14},
   serie: {marginTop: 22, marginBottom: 8},
   clubes: {flexDirection: "row", flexWrap: "wrap", gap: 6},
-  clube: {flexGrow: 1, flexBasis: 156, height: 54, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 8, borderRadius: 10},
+  clube: {flexGrow: 1, flexBasis: 156, minHeight: 54, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 8, borderRadius: 10},
   sel: {borderWidth: 3, borderColor: FIXAS.acc, paddingLeft: 7, paddingRight: 5},
   nomeClube: {flex: 1, fontFamily: texto(600), fontSize: 15, lineHeight: 18}
 });

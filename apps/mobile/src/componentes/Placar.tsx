@@ -21,14 +21,16 @@ interface Props {
   children?: ReactNode;
   testID?: string;
 }
+// o placar tem as colunas fixas dos dois times e dos gols: as letras crescem até 1,3x com a fonte do sistema
+const MAX = 1.3;
 function Placa({s, lado, est}: {s: Sigla; lado: "h" | "a"; est?: Estrategia}) {
   const cl = CLUBES[s], cor = cl ? txt(cl.c1) : "#fff", dir = lado === "a", w = useWindowDimensions().width;
   const tam = Math.round(Math.min(28, Math.max(18, w * 0.046)));
   return (
     <View style={[estilos.t, {backgroundColor: cl?.c1 ?? "#555", borderBottomColor: cl?.c2 ?? "#333"}, dir && estilos.tDir]}>
-      <Text style={[estilos.nome, {color: cor, fontSize: tam, lineHeight: Math.round(tam * 1.05)}, dir && {textAlign: "right"}]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{nomeC(s)}</Text>
-      <Text style={[estilos.peq, {color: cor}]}>{lado === "h" ? "mandante" : "visitante"}</Text>
-      {est ? <Text style={[estilos.peq, estilos.est, {color: cor}]}>{EST[est].n}</Text> : null}
+      <Text style={[estilos.nome, {color: cor, fontSize: tam, lineHeight: Math.round(tam * 1.05)}, dir && {textAlign: "right"}]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={MAX}>{nomeC(s)}</Text>
+      <Text style={[estilos.peq, {color: cor}]} maxFontSizeMultiplier={MAX}>{lado === "h" ? "mandante" : "visitante"}</Text>
+      {est ? <Text style={[estilos.peq, estilos.est, {color: cor}]} maxFontSizeMultiplier={MAX}>{EST[est].n}</Text> : null}
     </View>
   );
 }
@@ -42,13 +44,13 @@ export function Placar({h, a, rot, gh, ga, estado, est, children, testID}: Props
       <View testID={testID} style={[estilos.placar, SOMBRA, {backgroundColor: c.bg}]}>
         <View accessible accessibilityLabel={leitura}>
           <View style={estilos.lbl}>
-            <Text style={estilos.lblTxt} numberOfLines={2}>{rot}</Text>
-            <Text style={estilos.lblTxt}>{estado ?? (feito ? "final" : "próximo jogo")}</Text>
+            <Text style={estilos.lblTxt} numberOfLines={2} maxFontSizeMultiplier={MAX}>{rot}</Text>
+            <Text style={estilos.lblTxt} maxFontSizeMultiplier={MAX}>{estado ?? (feito ? "final" : "próximo jogo")}</Text>
           </View>
           <View style={estilos.pl}>
             <Placa s={h} lado="h" est={est?.[0]} />
             <View style={estilos.s}>
-              {feito ? <><Text style={[estilos.gols, gols]}>{gh}</Text><Text style={[estilos.x, {fontSize: g / 2}]}>×</Text><Text style={[estilos.gols, gols]}>{ga}</Text></> : <Text style={[estilos.x, {fontSize: g / 2}]}>×</Text>}
+              {feito ? <><Text style={[estilos.gols, gols]} maxFontSizeMultiplier={MAX}>{gh}</Text><Text style={[estilos.x, {fontSize: g / 2}]} maxFontSizeMultiplier={MAX}>×</Text><Text style={[estilos.gols, gols]} maxFontSizeMultiplier={MAX}>{ga}</Text></> : <Text style={[estilos.x, {fontSize: g / 2}]} maxFontSizeMultiplier={MAX}>×</Text>}
             </View>
             <Placa s={a} lado="a" est={est?.[1]} />
           </View>

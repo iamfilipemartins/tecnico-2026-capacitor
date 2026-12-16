@@ -22,7 +22,7 @@ import {DESC_EST, batedores, situacaoEsc, titulares} from "./logica";
 
 /** rótulo em cima e o seletor embaixo (o .par da versão web) */
 function Par({rot, children, style}: {rot: string; children: ReactNode; style?: StyleProp<ViewStyle>}) {
-  return <View style={[estilos.par, style]}><T tam={13.5} peso={600} muted>{rot}</T>{children}</View>;
+  return <View style={[estilos.par, style]}><T tam={13.5} peso={600} muted aria-hidden>{rot}</T>{children}</View>;
 }
 /** o valor escolhido, se ainda é uma das opções (senão, como no <select>, vale a primeira: Auto) */
 const valido = (id: Id | null | undefined, ids: Id[]): Id | null => id != null && ids.includes(id) ? id : null;

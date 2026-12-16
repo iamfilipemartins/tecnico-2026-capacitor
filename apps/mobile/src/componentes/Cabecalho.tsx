@@ -1,11 +1,12 @@
 // Cabeçalho: gramado cortado em faixas, a camisa do clube e uma faixa listrada nas cores dele, como um cachecol
 // (versão web: apps/web/src/ui/estilos/02-cabecalho.css). A faixa da barra de status fica com a Tela.
-import {StyleSheet, Text, View} from "react-native";
+import {StyleSheet, Text, useWindowDimensions, View} from "react-native";
 import Svg, {Circle, Path, Polygon} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
 import type {Sigla} from "@jogo/motor/tipos";
 import {Camisa} from "./Camisa";
 import {FIXAS, texto, titulo, useCores} from "../tema";
+import {useLado} from "./largura";
 
 const FAIXAS = 24, LARG = 56;
 
@@ -19,17 +20,20 @@ function Bola({tam}: {tam: number}) {
 }
 
 export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: string; linhas: string[]}) {
-  const c = useCores(), cl = clube ? CLUBES[clube] : null;
+  // em tela larga, como .top .wrap da versão web: a coluna de 960 no meio, margem de max(16px, 3vw), o nome até 46
+  // (clamp(30px, 7vw, 46px)) e a camisa de 60 a partir de 560 de largura
+  const c = useCores(), cl = clube ? CLUBES[clube] : null, larg = useWindowDimensions().width;
+  const lado = useLado(), camisa = larg >= 560 ? 60 : 56, letra = Math.min(46, Math.max(34, Math.round(larg * 0.07)));
   return (
-    <View accessibilityRole="header">
+    <View role="banner">
       <View style={[estilos.campo, {paddingTop: 18}]}>
         <View style={StyleSheet.absoluteFill} accessible={false}>
           <View style={estilos.faixas}>{Array.from({length: FAIXAS}, (_, i) => <View key={i} style={{width: LARG, backgroundColor: i % 2 ? c.g2 : c.g1}} />)}</View>
         </View>
-        <View style={estilos.linha}>
-          {clube ? <Camisa s={clube} tam={56} /> : <Bola tam={56} />}
+        <View style={[estilos.linha, {paddingHorizontal: lado}]}>
+          {clube ? <Camisa s={clube} tam={camisa} /> : <Bola tam={camisa} />}
           <View style={{flex: 1}}>
-            <Text style={estilos.nome} numberOfLines={2}>{nome}</Text>
+            <Text style={[estilos.nome, letra > 34 && {fontSize: letra, lineHeight: letra + 2}]} numberOfLines={2} accessibilityRole="header" aria-level={1} maxFontSizeMultiplier={1.3}>{nome}</Text>
             <View testID="topo-sub">{linhas.filter(Boolean).map((l, i) => <Text key={i} style={estilos.sub}>{l}</Text>)}</View>
           </View>
         </View>
@@ -41,9 +45,9 @@ export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: str
   );
 }
 const estilos = StyleSheet.create({
-  campo: {paddingHorizontal: 16, paddingBottom: 16, overflow: "hidden"},
+  campo: {paddingBottom: 16, overflow: "hidden"},
   faixas: {flex: 1, flexDirection: "row"},
-  linha: {flexDirection: "row", alignItems: "center", gap: 14},
+  linha: {flexDirection: "row", alignItems: "center", gap: 14, width: "100%", maxWidth: 960, alignSelf: "center"},
   nome: {fontFamily: titulo(800), fontSize: 34, lineHeight: 36, color: "#fff"},
   sub: {fontFamily: texto(400), fontSize: 14.5, lineHeight: 20, color: "#e3f2e8"}
 });

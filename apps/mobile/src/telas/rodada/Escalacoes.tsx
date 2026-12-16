@@ -25,14 +25,14 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
     const nota = nt?.[id], craque = cq === id;
     // as marcas: entrou, no gol, gols, cartões, lesão, pênalti perdido, saiu
     const mk = [
-      ent != null ? <Text key="up" style={[estilos.seta, {color: c.win}]}>↑</Text> : null,
-      imp.has(id) ? <Text key="gk" style={estilos.mkTxt}>🧤</Text> : null,
-      g ? <Text key="gol" style={[estilos.mkTxt, {color: c.muted}]}>⚽{g > 1 ? "×" + g : ""}</Text> : null,
+      ent != null ? <Text maxFontSizeMultiplier={1.3} key="up" style={[estilos.seta, {color: c.win}]}>↑</Text> : null,
+      imp.has(id) ? <Text maxFontSizeMultiplier={1.3} key="gk" style={estilos.mkTxt}>🧤</Text> : null,
+      g ? <Text maxFontSizeMultiplier={1.3} key="gol" style={[estilos.mkTxt, {color: c.muted}]}>⚽{g > 1 ? "×" + g : ""}</Text> : null,
       am ? <Cartaozinho key="am" cor="am" larg={7} alt={10} /> : null,
       vm ? <Cartaozinho key="vm" cor="vm" larg={7} alt={10} /> : null,
-      les ? <Text key="les" style={[estilos.mkTxt, {color: c.muted}]}>✚</Text> : null,
-      pp ? <Text key="pp" style={estilos.mkTxt}>❌</Text> : null,
-      sai ? <Text key="dn" style={[estilos.seta, {color: c.loss}]}>↓</Text> : null
+      les ? <Text maxFontSizeMultiplier={1.3} key="les" style={[estilos.mkTxt, {color: c.muted}]}>✚</Text> : null,
+      pp ? <Text maxFontSizeMultiplier={1.3} key="pp" style={estilos.mkTxt}>❌</Text> : null,
+      sai ? <Text maxFontSizeMultiplier={1.3} key="dn" style={[estilos.seta, {color: c.loss}]}>↓</Text> : null
     ].filter(Boolean);
     const leitura = [`${imp.has(id) ? "G" : p.pos} ${p.n}`, nota != null ? `${craque ? "craque do jogo, " : ""}nota ${notaTxt(nota)}` : `força ${p.f}`,
       ent != null ? `entrou aos ${ent}'` : "", imp.has(id) ? `no gol desde ${imp.get(id)}'` : "", g ? (g > 1 ? `${g} gols` : "gol") : "", am ? "amarelo" : "", vm ? "vermelho" : "",
@@ -40,7 +40,7 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
     const ps = <Pos p={p} noGol={imp.has(id)} peq />;
     const nm = (
       <View style={[estilos.nm, dir && {alignItems: "flex-end"}]}>
-        <Text numberOfLines={1} style={[estilos.n, {color: saiu ? c.muted : c.ink}, saiu && estilos.riscado]}>{nomeLance(p)}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[estilos.n, {color: saiu ? c.muted : c.ink}, saiu && estilos.riscado]}>{nomeLance(p)}</Text>
         {fol != null || mk.length ? (
           <View style={[estilos.l2, dir && {flexDirection: "row-reverse"}]}>
             {fol != null ? (
@@ -53,7 +53,7 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
         ) : null}
       </View>
     );
-    const f = <View style={[estilos.f, nota == null && {alignItems: dir ? "flex-start" : "flex-end"}]}>{nota != null ? <Nota n={nota} craque={craque} larg={34} alt={21} tam={12} /> : <Text style={[estilos.forca, {color: c.muted}]}>{p.f}</Text>}</View>;
+    const f = <View style={[estilos.f, nota == null && {alignItems: dir ? "flex-start" : "flex-end"}]}>{nota != null ? <Nota n={nota} craque={craque} larg={34} alt={21} tam={12} /> : <Text maxFontSizeMultiplier={1.3} style={[estilos.forca, {color: c.muted}]}>{p.f}</Text>}</View>;
     return (
       <View key={id} accessible accessibilityLabel={leitura} style={[estilos.li, {borderBottomColor: c.line}, ent != null && {backgroundColor: c.sel}]}>
         {dir ? <>{f}{nm}{ps}</> : <>{ps}{nm}{f}</>}
@@ -62,13 +62,13 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
   };
   return (
     <View style={[estilos.time, dir ? [estilos.timeA, {borderLeftColor: c.line}] : null]}>
-      <View style={[estilos.h3, dir && {flexDirection: "row-reverse"}]} accessibilityRole="header">
+      <View style={[estilos.h3, dir && {flexDirection: "row-reverse"}]} accessible accessibilityRole="header" aria-level={3} accessibilityLabel={nomeC(s)}>
         <Sw s={s} />
-        <Text numberOfLines={1} style={[estilos.h3Txt, {color: c.ink}]}>{nomeC(s)}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[estilos.h3Txt, {color: c.ink}]}>{nomeC(s)}</Text>
       </View>
       {ini.map(id => linha(id))}
       {entrou.length ? <>
-        <View style={[estilos.bx, dir && {alignItems: "flex-end"}]}><Text style={[estilos.bxTxt, {color: c.muted}]}>Entraram</Text></View>
+        <View style={[estilos.bx, dir && {alignItems: "flex-end"}]}><Text maxFontSizeMultiplier={1.3} style={[estilos.bxTxt, {color: c.muted}]}>Entraram</Text></View>
         {entrou.map(e => linha(e[2], e[0]))}
       </> : null}
     </View>
@@ -76,6 +76,7 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
 }
 
 /** nt: a nota de cada um (no fim do jogo) */
+// as duas colunas têm linhas de altura fixa, alinhadas lado a lado: as letras crescem até 1,3x com a fonte do sistema
 export function Escalacoes({G, j, nt}: {G: Jogo; j: JogoBase; nt?: PorId<number>}) {
   const c = useCores(); if (!j.L) return null;
   const cq = craqueDe(j, nt)?.[0] ?? null;

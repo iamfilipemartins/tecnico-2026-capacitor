@@ -76,13 +76,13 @@ export function TabelaNomes({linhas, jogos = true, testID}: {linhas: LinhaNome[]
         return (
           <View key={p.id} style={[estilos.lin, {borderBottomColor: c.line}, eu && {backgroundColor: c.sel}]} accessible
             accessibilityLabel={`${i + 1}º, ${p.n}, ${nomeC(p.c)}, ${fala}${jogos ? `, ${p.j} jogos` : ""}${eu ? ", seu time" : ""}`}>
-            <T tam={13.5} peso={700} num direita style={estilos.pos}>{i + 1}</T>
+            <T tam={13.5} peso={700} num direita style={estilos.pos} maxFontSizeMultiplier={1.3}>{i + 1}</T>
             <View style={estilos.nm}>
               <T tam={13.5} peso={eu ? 700 : undefined} numberOfLines={1}>{p.n}</T>
               <View style={estilos.linha}><Sw s={p.c} style={{marginLeft: 0, marginRight: 4}} /><T tam={13} muted peso={eu ? 700 : undefined} numberOfLines={1} style={{flexShrink: 1}}>{nomeC(p.c)}</T></View>
             </View>
             <View style={estilos.val}>{valor}</View>
-            {jogos ? <T tam={13.5} muted num direita peso={eu ? 700 : undefined} style={estilos.j}>{p.j} J</T> : null}
+            {jogos ? <T tam={13.5} muted num direita peso={eu ? 700 : undefined} style={estilos.j} maxFontSizeMultiplier={1.3}>{p.j} J</T> : null}
           </View>
         );
       })}
@@ -92,10 +92,10 @@ export function TabelaNomes({linhas, jogos = true, testID}: {linhas: LinhaNome[]
 /** "4 gols", com o número em negrito */
 export const Conta = ({n, rot, eu}: {n: number; rot: string; eu?: boolean}) => <T tam={13.5} num peso={eu ? 700 : undefined}><T tam={13.5} peso={700} num>{n}</T> {rot}</T>;
 
-/** título de seção (h3.sec da versão web): sobre a grama, com a sombra dos títulos */
-export function Titulo({children, style}: {children: ReactNode; style?: StyleProp<ViewStyle>}) {
+/** título de seção (h3.sec da versão web): sobre a grama, com a sombra dos títulos; nivel 2 quando não há título acima (Copa) */
+export function Titulo({children, style, nivel = 3}: {children: ReactNode; style?: StyleProp<ViewStyle>; nivel?: 2 | 3}) {
   const grama = useTinta().superficie === "grama";
-  return <View style={[{marginTop: 26}, style]}><T v="h3" tam={20} style={grama ? SOMBRA_TXT : null}>{children}</T></View>;
+  return <View style={[{marginTop: 26}, style]}><T v="h3" tam={20} aria-level={nivel} style={grama ? SOMBRA_TXT : null}>{children}</T></View>;
 }
 
 const estilos = StyleSheet.create({

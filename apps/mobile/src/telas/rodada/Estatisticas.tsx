@@ -17,16 +17,16 @@ import {MOT_PUB, craqueDe, feitosCraque, ladoDe, mil, type JogoBase} from "./log
 function Barra({p, rotulo}: {p: number; rotulo?: string}) {
   const c = useCores(), t = useTinta();
   return (
-    <View accessible={!!rotulo} accessibilityLabel={rotulo} style={[estilos.pb, {backgroundColor: t.line}]}>
+    <View accessible={!!rotulo} accessibilityRole={rotulo ? "image" : undefined} accessibilityLabel={rotulo} style={[estilos.pb, {backgroundColor: t.line}]}>
       <View style={{width: `${p}%`, height: "100%", backgroundColor: c.pitch}} />
     </View>
   );
 }
-/** uma linha: mandante | rótulo | visitante */
-function Linha({rot, a, b, rc}: {rot: string; a: ReactNode; b: ReactNode; rc?: boolean}) {
+/** uma linha: mandante | rótulo | visitante (lida como uma frase: fala) */
+function Linha({rot, a, b, rc, fala}: {rot: string; a: ReactNode; b: ReactNode; rc?: boolean; fala: string}) {
   const t = useTinta(), lado = (x: ReactNode, dir?: boolean) => <View style={[estilos.ld, dir && {alignItems: "flex-end"}]}>{typeof x === "string" || typeof x === "number" ? <Text style={[estilos.b, {color: rc ? t.muted : t.ink}, rc && estilos.bRc]}>{x}</Text> : x}</View>;
   return (
-    <View style={[estilos.sl, rc && estilos.slRc]}>
+    <View style={[estilos.sl, rc && estilos.slRc]} accessible accessibilityLabel={fala}>
       {lado(a)}<Text style={[estilos.rot, {color: t.muted}, rc && {fontSize: 12.5}]}>{rot}</Text>{lado(b, true)}
     </View>
   );
@@ -37,22 +37,24 @@ export function Estatisticas({j, vivo}: {j: JogoBase & {st?: Estat}; vivo?: bool
   const t = useTinta(), S = j.st; if (!S) return null;
   const tot = S.h.pos + S.a.pos, ph = tot ? Math.round(100 * S.h.pos / tot) : 50, pr = S.pr != null ? Math.round(100 * S.pr) : null;
   const cart = (l: "h" | "a", tipo: "am" | "vm") => j.ev.filter(e => e[3] === l && e[1] === tipo).length;
+  const nh = nomeC(j.h), na = nomeC(j.a), fala = (rot: string, a: string | number, b: string | number) => `${rot}: ${nh} ${a}, ${na} ${b}`;
+  const cartTxt = (l: "h" | "a") => `${cart(l, "am")} amarelos e ${cart(l, "vm")} vermelhos`;
   const cartoes = (l: "h" | "a") => (
-    <View style={estilos.cart} accessible accessibilityLabel={`${cart(l, "am")} amarelos, ${cart(l, "vm")} vermelhos`}>
+    <View style={estilos.cart}>
       <Text style={[estilos.b, {color: t.ink}]}>{cart(l, "am")}</Text><Cartaozinho cor="am" larg={8} alt={11} style={estilos.cartIc} />
       <Text style={[estilos.b, {color: t.ink}]}> {cart(l, "vm")}</Text><Cartaozinho cor="vm" larg={8} alt={11} style={estilos.cartIc} />
     </View>
   );
   return (
     <View style={[estilos.stt, {borderTopColor: t.line}]} accessibilityLabel="Estatísticas da partida">
-      <Linha rot="Posse de bola" a={ph + "%"} b={100 - ph + "%"} />
+      <Linha rot="Posse de bola" a={ph + "%"} b={100 - ph + "%"} fala={fala("Posse de bola", ph + "%", 100 - ph + "%")} />
       <Barra p={ph} />
-      {vivo && pr != null ? <Linha rc rot="últimos 10 minutos" a={pr + "%"} b={100 - pr + "%"} /> : null}
-      <Linha rot="Finalizações" a={S.h.fin} b={S.a.fin} />
-      <Linha rot="No alvo" a={S.h.alvo} b={S.a.alvo} />
-      <Linha rot="Chances claras" a={S.h.ch} b={S.a.ch} />
-      {S.h.pen + S.a.pen ? <Linha rot="Pênaltis" a={S.h.pen} b={S.a.pen} /> : null}
-      <Linha rot="Cartões" a={cartoes("h")} b={cartoes("a")} />
+      {vivo && pr != null ? <Linha rc rot="últimos 10 minutos" a={pr + "%"} b={100 - pr + "%"} fala={fala("Posse nos últimos 10 minutos", pr + "%", 100 - pr + "%")} /> : null}
+      <Linha rot="Finalizações" a={S.h.fin} b={S.a.fin} fala={fala("Finalizações", S.h.fin, S.a.fin)} />
+      <Linha rot="No alvo" a={S.h.alvo} b={S.a.alvo} fala={fala("No alvo", S.h.alvo, S.a.alvo)} />
+      <Linha rot="Chances claras" a={S.h.ch} b={S.a.ch} fala={fala("Chances claras", S.h.ch, S.a.ch)} />
+      {S.h.pen + S.a.pen ? <Linha rot="Pênaltis" a={S.h.pen} b={S.a.pen} fala={fala("Pênaltis", S.h.pen, S.a.pen)} /> : null}
+      <Linha rot="Cartões" a={cartoes("h")} b={cartoes("a")} fala={fala("Cartões", cartTxt("h"), cartTxt("a"))} />
     </View>
   );
 }
@@ -106,7 +108,7 @@ export function Craque({G, j}: {G: Jogo; j: JogoBase & {nt?: PorId<number>; df?:
         <View style={estilos.cqs}>
           {itens.map(([ic, tx]) => (
             <View key={tx} style={[estilos.chip, {backgroundColor: c.panel}]}>
-              {ic ? <Text style={{fontSize: 13.5}} accessibilityElementsHidden importantForAccessibility="no">{ic}</Text> : null}
+              {ic ? <Text style={{fontSize: 13.5}} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{ic}</Text> : null}
               <Text style={[estilos.chipTxt, {color: t.ink}]}>{tx}</Text>
             </View>
           ))}

@@ -10,7 +10,7 @@ import {salTxt, virg1} from "@jogo/motor/engine/propostas";
 import {conta, nomeCurto, salCurto, virg} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogador, Jogo} from "@jogo/motor/tipos";
-import {Botao, Camisa, CamisaGoleiro, Pos, Seletor, T, comAlfa} from "../../componentes";
+import {Botao, Camisa, CamisaGoleiro, Pos, Seletor, T, comAlfa, useEscalaLetra} from "../../componentes";
 import {SuperficieCtx, useCores} from "../../tema";
 import {UI, mudarUi} from "../../ui";
 import {B, Nv} from "./comuns";
@@ -20,7 +20,7 @@ const fechar = () => mudarUi(u => { u.ficha = null; u.fichaCmp = null; });
 export function Ficha({G}: {G: Jogo}) {
   const id = UI.ficha, p = id != null ? G.P[id] : null, q = p && UI.fichaCmp != null ? G.P[UI.fichaCmp] : null;
   return (
-    <Modal visible={!!p} animationType="slide" onRequestClose={fechar} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={!!p} animationType="slide" onRequestClose={fechar} statusBarTranslucent navigationBarTranslucent aria-label={p ? `Ficha de ${p.n}` : undefined}>
       {p ? <Corpo G={G} p={p} q={q} /> : null}
     </Modal>
   );
@@ -29,9 +29,9 @@ function Corpo({G, p, q}: {G: Jogo; p: Jogador; q: Jogador | null}) {
   const c = useCores(), ins = useSafeAreaInsets();
   return (
     <SuperficieCtx.Provider value="sumula">
-      <View style={{flex: 1, backgroundColor: c.bg, paddingBottom: ins.bottom}} accessibilityViewIsModal accessibilityLabel={`Ficha de ${p.n}`}>
-        <View style={[estilos.fbar, {paddingTop: 10 + ins.top, borderBottomColor: c.line}]}>
-          <Botao peq testID="ficha-fechar" onPress={fechar}>✕ Fechar</Botao>
+      <View style={{flex: 1, backgroundColor: c.bg, paddingBottom: ins.bottom}} accessibilityViewIsModal>
+        <View style={[estilos.fbar, {paddingTop: 10 + ins.top, paddingLeft: 14 + ins.left, paddingRight: 14 + ins.right, borderBottomColor: c.line}]}>
+          <Botao peq testID="ficha-fechar" rotulo="Fechar" onPress={fechar}>✕ Fechar</Botao>
           {q ? <Botao peq testID="ficha-so" onPress={() => mudarUi(u => { u.fichaCmp = null; })}>{`Ver só ${nomeCurto(p.n)}`}</Botao> : null}
         </View>
         {/* a chave volta a rolagem ao topo a cada jogador ou comparação */}
@@ -48,8 +48,8 @@ function Corpo({G, p, q}: {G: Jogo; p: Jogador; q: Jogador | null}) {
 /** a ficha de um jogador */
 function Um({G, p}: {G: Jogo; p: Jogador}) {
   const c = useCores(), d = dadosFicha(G, p), xs = temporadasDe(G, p), clube = p.c === LIVRE ? "sem clube" : nomeC(p.c);
-  const caixa = (rot: string, v: ReactNode, sub: string) => (
-    <View style={[estilos.fnI, {backgroundColor: c.panel}]} accessible accessibilityLabel={`${rot}: ${sub}`}>
+  const caixa = (rot: string, v: ReactNode, sub: string, fala: string | number) => (
+    <View style={[estilos.fnI, {backgroundColor: c.panel}]} accessible accessibilityLabel={`${rot}: ${fala}${sub ? `, ${sub.replace("–", " a ")}` : ""}`}>
       <T v="mini" muted centro>{rot}</T>
       <View style={estilos.fnV}>{v}</View>
       <T v="mini" tam={12} muted centro>{sub}</T>
@@ -65,9 +65,9 @@ function Um({G, p}: {G: Jogo; p: Jogador}) {
         </View>
       </View>
       <View style={estilos.fn}>
-        {caixa("Overall", <Nv f={d.ov} tam="ficha" />, `${d.lo}–${d.hi} na temporada`)}
-        {caixa("Potencial", <Nv f={d.pot} tam="ficha" />, d.cresce ? "teto ao crescer" : "maior da carreira")}
-        {caixa("Valor", <T v="h2" tam={26} num>{d.val != null ? virg1(d.val) : "–"}</T>, d.val != null ? "R$ milhões" : "")}
+        {caixa("Overall", <Nv f={d.ov} tam="ficha" />, `${d.lo}–${d.hi} na temporada`, d.ov)}
+        {caixa("Potencial", <Nv f={d.pot} tam="ficha" />, d.cresce ? "teto ao crescer" : "maior da carreira", d.pot)}
+        {caixa("Valor", <T v="h2" tam={26} num accessibilityRole="text">{d.val != null ? virg1(d.val) : "–"}</T>, d.val != null ? "R$ milhões" : "", d.val != null ? virg1(d.val) : "sem valor de transferência")}
       </View>
       <View style={estilos.fd}>
         <Dl rot="Características">{p.hab.length ? p.hab.map(x => `${x} (${HAB_N[x] || x})`).join(", ") : "nenhuma"}</Dl>
@@ -76,16 +76,16 @@ function Um({G, p}: {G: Jogo; p: Jogador}) {
       </View>
       <T v="h3" tam={17} style={estilos.h3}>Campeonato, temporada a temporada</T>
       {xs.length ? <>
-        <View style={[estilos.tr, {borderBottomWidth: 2, borderBottomColor: c.ink}]}>
-          {["Ano", "Clube", "J", "G", "A", "Nota"].map((h, i) => <T key={h} v="mini" tam={12} peso={600} muted direita={i > 1} style={COLS[i]}>{h}</T>)}
+        <View style={[estilos.tr, {borderBottomWidth: 2, borderBottomColor: c.ink}]} aria-hidden>
+          {["Ano", "Clube", "J", "G", "A", "Nota"].map((h, i) => <T key={h} v="mini" tam={12} peso={600} muted direita={i > 1} style={COLS[i]} maxFontSizeMultiplier={TMAX}>{h}</T>)}
         </View>
         {xs.map((x, k) => (
           <View key={k} style={[estilos.tr, estilos.td, k > 0 && {borderTopWidth: 1, borderTopColor: c.line}]} accessible
             accessibilityLabel={`${x.t}${x.atual ? " (em andamento)" : ""}, ${nomeC(x.c)}: ${conta(x.j, "jogo", "jogos")}, ${conta(x.g, "gol", "gols")}, ${conta(x.a, "assistência", "assistências")}${x.n != null ? `, nota ${virg(x.n.toFixed(1))}` : ""}`}>
-            <T v="peq" num muted={x.atual} style={COLS[0]}>{x.t}{x.atual ? "*" : ""}</T>
-            <View style={[COLS[1], estilos.clube]}><Camisa s={x.c} tam={17} /><T v="peq" muted={x.atual} numberOfLines={1} style={{flexShrink: 1}}>{nomeC(x.c)}</T></View>
-            {[x.j, x.g, x.a].map((n, i) => <T key={i} v="peq" num direita muted={x.atual} style={COLS[i + 2]}>{n}</T>)}
-            <T v="peq" num direita muted={x.atual} style={COLS[5]}>{x.n != null ? virg(x.n.toFixed(1)) : "–"}</T>
+            <T v="peq" num muted={x.atual} style={COLS[0]} maxFontSizeMultiplier={TMAX}>{x.t}{x.atual ? "*" : ""}</T>
+            <View style={[COLS[1], estilos.clube]}><Camisa s={x.c} tam={17} /><T v="peq" muted={x.atual} numberOfLines={1} style={{flexShrink: 1}} maxFontSizeMultiplier={TMAX}>{nomeC(x.c)}</T></View>
+            {[x.j, x.g, x.a].map((n, i) => <T key={i} v="peq" num direita muted={x.atual} style={COLS[i + 2]} maxFontSizeMultiplier={TMAX}>{n}</T>)}
+            <T v="peq" num direita muted={x.atual} style={COLS[5]} maxFontSizeMultiplier={TMAX}>{x.n != null ? virg(x.n.toFixed(1)) : "–"}</T>
           </View>
         ))}
         {xs.some(x => x.atual) ? <T v="peq" muted style={{marginTop: 8}}>* temporada em andamento.</T> : null}
@@ -94,11 +94,14 @@ function Um({G, p}: {G: Jogo; p: Jogador}) {
     </View>
   );
 }
-// colunas da tabela de temporadas: ano, clube, J, G, A e nota
+// colunas da tabela de temporadas: ano, clube, J, G, A e nota (de largura fixa: as letras crescem até 1,15x)
+const TMAX = 1.15;
 const COLS = [{width: 52}, {flex: 1}, {width: 30}, {width: 30}, {width: 30}, {width: 46}];
 /** linha de definição (rótulo e valor) */
 function Dl({rot, children}: {rot: string; children: ReactNode}) {
-  return <View style={estilos.dl}><T v="peq" muted style={estilos.dt}>{rot}</T><T v="peq" style={{flex: 1}}>{children}</T></View>;
+  // a coluna do rótulo acompanha a fonte do sistema (até 1,3x), para o rótulo não quebrar no meio da palavra
+  const k = useEscalaLetra();
+  return <View style={estilos.dl}><T v="peq" muted style={[estilos.dt, k > 1 && {width: Math.round(118 * k)}]} maxFontSizeMultiplier={1.3}>{rot}</T><T v="peq" style={{flex: 1}}>{children}</T></View>;
 }
 /** os dois lado a lado: o melhor valor de cada linha fica destacado */
 function Comparacao({G, p, q}: {G: Jogo; p: Jogador; q: Jogador}) {
@@ -116,7 +119,7 @@ function Comparacao({G, p, q}: {G: Jogo; p: Jogador; q: Jogador}) {
       </View>
     );
   };
-  const sep = (t: string) => <View style={[estilos.cl, estilos.sep, {borderTopColor: c.line}]}><T v="peq" tam={13} peso={700} accessibilityRole="header">{t}</T></View>;
+  const sep = (t: string) => <View style={[estilos.cl, estilos.sep, {borderTopColor: c.line}]}><T v="peq" tam={13} peso={700} accessibilityRole="header" aria-level={3}>{t}</T></View>;
   const cab = (x: Jogador) => (
     <View style={estilos.cab}>
       <Pos p={x} />

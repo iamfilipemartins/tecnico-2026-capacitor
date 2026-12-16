@@ -18,7 +18,7 @@ export function Previa({G, px}: {G: Jogo; px: ProximoJogo}) {
           accessibilityLabel={`Chances do ${nomeC(G.clube)}: vitória ${q[0]}%, empate ${q[1]}%, derrota ${q[2]}%`}>
           {parte(q[0], c.win)}{parte(q[1], c.draw)}{parte(q[2], c.loss)}
         </View>
-        <View style={estilos.lg} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={estilos.lg} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden>
           <T v="peq" tam={14} num>Vitória {q[0]}%</T>
           <T v="peq" tam={14} num>Empate {q[1]}%</T>
           <T v="peq" tam={14} num>Derrota {q[2]}%</T>

@@ -25,7 +25,7 @@ export function TelaCalendario() {
   return (
     <View>
       <Cartao style={{marginTop: 14}}>
-        <T v="h3" tam={20}>Desgaste</T>
+        <T v="h3" tam={20} aria-level={2}>Desgaste</T>
         {cans.length ? (
           <>
             <T tam={14} style={estilos.p}>Jogaram há pouco e têm outro jogo nesta semana: começam o próximo com menos fôlego.</T>
@@ -35,14 +35,14 @@ export function TelaCalendario() {
       </Cartao>
       {les.length ? (
         <Cartao style={{marginTop: 26}} testID="cal-les">
-          <T v="h3" tam={20}>Lesionados</T>
+          <T v="h3" tam={20} aria-level={2}>Lesionados</T>
           <T tam={14} style={estilos.p}>A lesão conta em semanas: numa semana com Copa e campeonato, o jogador perde os dois jogos.</T>
           <Fichas ps={les} txt={p => { const n = semanasFora(p); return `${nomeCurto(p.n)} · ${n} semana${n > 1 ? "s" : ""} · volta a partir de ${ddmm(p.lv ?? 0)}`; }} />
         </Cartao>
       ) : null}
       {porMes(xs).map(m => (
         <View key={m.rot}>
-          <T accessibilityRole="header" style={estilos.mes}>{m.rot}</T>
+          <T accessibilityRole="header" aria-level={2} style={estilos.mes}>{m.rot}</T>
           <Cartao style={estilos.gr}>
             {m.jogos.map((x, k) => <LinhaJogo key={x.rot} x={x} k={k} prox={x === prox} refProx={x === prox ? proxRef : undefined} />)}
           </Cartao>
@@ -58,6 +58,8 @@ function Fichas({ps, txt}: {ps: Jogador[]; txt: (p: Jogador) => ReactNode}) {
   return <View style={estilos.fichas}>{ps.map(p => <View key={p.id} style={[estilos.ficha, {backgroundColor: c.panel}]}><T tam={13.5} peso={600}>{txt(p)}</T></View>)}</View>;
 }
 
+// as colunas do dia e do resultado crescem até 1,3x com a fonte do sistema (o nome do adversário, sem limite)
+const MAX = 1.3;
 /** um jogo: dia, competição (e a semana com 2 jogos), adversário e resultado (ou "próximo jogo") */
 function LinhaJogo({x, k, prox, refProx}: {x: JogoAgenda; k: number; prox: boolean; refProx?: RefObject<ViewInstance | null>}) {
   const G = useJogo()!, c = useCores(), escuro = useColorScheme() === "dark", {adv, onde} = adversario(G, x), rs = x.res;
@@ -67,8 +69,8 @@ function LinhaJogo({x, k, prox, refProx}: {x: JogoAgenda; k: number; prox: boole
     <View ref={refProx} collapsable={false} testID={prox ? "cal-prox" : undefined} accessible accessibilityLabel={falaJogo(G, x, prox)}
       style={[estilos.li, {borderTopColor: c.line, borderTopWidth: k ? 1 : 0}, prox && {backgroundColor: c.sel}]}>
       <View style={estilos.dt}>
-        <T tam={11.5} peso={600} muted>{DIAS[x.dt.getDay()]}</T>
-        <T style={[estilos.dia, x.tipo === "copa" && {color: escuro ? "#f2c200" : "#8a5a00"}]}>{x.dt.getDate()}</T>
+        <T tam={11.5} peso={600} muted maxFontSizeMultiplier={MAX}>{DIAS[x.dt.getDay()]}</T>
+        <T maxFontSizeMultiplier={MAX} style={[estilos.dia, x.tipo === "copa" && {color: escuro ? "#f2c200" : "#8a5a00"}]}>{x.dt.getDate()}</T>
       </View>
       <View style={estilos.jg}>
         <T tam={12.5} muted style={{lineHeight: 18}}>{x.rot}{x.dupla ? <> · <T tam={12} peso={700} cor={c.copa}>2 jogos na semana</T></> : null}</T>
@@ -82,10 +84,10 @@ function LinhaJogo({x, k, prox, refProx}: {x: JogoAgenda; k: number; prox: boole
       </View>
       {rs ? (
         <View style={[estilos.rs, {backgroundColor: fundoRes}]}>
-          <T num cor={corRes} style={estilos.placar}>{rs.gp}×{rs.gc}</T>
-          {rs.pen ? <T num cor={corRes} style={estilos.pen}>pên. {rs.pen}</T> : null}
+          <T num cor={corRes} style={estilos.placar} maxFontSizeMultiplier={MAX}>{rs.gp}×{rs.gc}</T>
+          {rs.pen ? <T num cor={corRes} style={estilos.pen} maxFontSizeMultiplier={MAX}>pên. {rs.pen}</T> : null}
         </View>
-      ) : <T tam={12.5} peso={600} muted>{prox ? "próximo jogo" : ""}</T>}
+      ) : <T tam={12.5} peso={600} muted maxFontSizeMultiplier={MAX}>{prox ? "próximo jogo" : ""}</T>}
     </View>
   );
 }

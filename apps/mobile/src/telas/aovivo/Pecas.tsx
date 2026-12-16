@@ -13,11 +13,20 @@ import {Camisa, Seletor, comAlfa} from "../../componentes";
 import {agir} from "../../jogo";
 import {FIXAS, SOMBRA, texto, titulo, useCores, useTinta} from "../../tema";
 import {LinhaNarra} from "../rodada/Narrados";
+import {desEsc} from "../rodada/logica";
+import {anunciar} from "./anuncio";
 
 /** o último lance comentado, no alto do jogo (null: nenhum); o texto chega animado quando o lance muda */
 export function Narrador({n}: {n: Narrado | null}) {
   const entra = useRef(new Animated.Value(1)).current, k = n?.k, ult = useRef<string | undefined>(undefined);
   if (k !== ult.current) { ult.current = k; if (k) entra.setValue(0); }
+  // no iPhone, o card novo é anunciado (o primeiro, ao abrir a tela, o leitor de tela já lê sozinho); no Android, a região viva
+  const lido = useRef(k);
+  useEffect(() => {
+    if (!k || !n || k === lido.current) return;
+    lido.current = k;
+    if (Platform.OS === "ios") anunciar(`${n.min} ${n.kick ? n.kick + ": " : ""}${desEsc(n.tit)}. ${desEsc(n.txt)}`);
+  }, [k, n]);
   useEffect(() => {
     if (!k) return;
     Animated.timing(entra, {toValue: 1, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== "web"}).start();
@@ -88,7 +97,7 @@ export function Disputa({P}: {P: Partida}) {
       </View>
     </View>
   );
-  return <View testID="vivoPen" style={[estilos.disp, {borderBottomColor: c.line}]} accessibilityLabel="Disputa de pênaltis">{linha("h")}{linha("a")}</View>;
+  return <View testID="vivoPen" style={[estilos.disp, {borderBottomColor: c.line}]}>{linha("h")}{linha("a")}</View>;
 }
 
 /** barra do relógio: o minuto de 0 a 90 (na súmula, ou sobre a grama, assistindo) */

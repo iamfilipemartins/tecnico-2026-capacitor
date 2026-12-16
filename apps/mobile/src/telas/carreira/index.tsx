@@ -200,8 +200,8 @@ function ComoJogar() {
   const [aberto, setAberto] = useState(false), c = useCores();
   return (
     <Cartao style={estilos.sec}>
-      <Pressable testID="car-regras" accessibilityRole="button" accessibilityState={{expanded: aberto}} onPress={() => setAberto(!aberto)} style={estilos.regrasCab}>
-        <T v="h2">Como jogar</T>
+      <Pressable testID="car-regras" accessibilityRole="button" aria-expanded={aberto} onPress={() => setAberto(!aberto)} style={estilos.regrasCab}>
+        <T v="h2" accessibilityRole="text">Como jogar</T>
         <T muted peso={700} style={{flex: 1}}>regras do jogo</T>
         <Svg width={16} height={16} viewBox="0 0 16 16" style={{transform: [{rotate: aberto ? "180deg" : "0deg"}]}}>
           <Path d="M3 6l5 5 5-5" stroke={c.muted} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />

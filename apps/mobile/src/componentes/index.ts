@@ -17,3 +17,4 @@ export {Tela} from "./Tela";
 export {Abas} from "./Abas";
 export {Cabecalho} from "./Cabecalho";
 export {mostrarToast, Toasts} from "./Toast";
+export {useEscalaLetra, useLado} from "./largura";

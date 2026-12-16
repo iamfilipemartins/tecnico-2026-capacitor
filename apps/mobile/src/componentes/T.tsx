@@ -38,7 +38,8 @@ export function T({children, v = "corpo", peso, muted, cor, centro, direita, num
   if (direita) st.push(estilos.direita);
   if (num) st.push(estilos.num);
   if (tam) st.push({fontSize: tam, lineHeight: Math.round(tam * (tituloVar ? 1.12 : 1.38))});
-  const papel = v === "h2" || v === "h3" ? {accessibilityRole: "header" as const} : null;
+  // título de seção (h2) e subtítulo (h3): o nível vai para a web (aria-level), o celular só conhece "título"
+  const papel = (v === "h2" || v === "h3") && !resto.accessibilityRole ? {accessibilityRole: "header" as const, "aria-level": v === "h2" ? 2 : 3} : null;
   return <Text {...papel} {...resto} style={[st, style]}>{children}</Text>;
 }
 const estilos = StyleSheet.create({centro: {textAlign: "center"}, direita: {textAlign: "right"}, num: {fontVariant: ["tabular-nums"]}});

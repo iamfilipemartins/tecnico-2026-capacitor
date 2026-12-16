@@ -26,7 +26,7 @@ function Folego({p}: {p: Jogador}) {
   const nota = `fôlego ${x.f} de 100${x.f < 100 ? ": jogou há pouco e tem outro jogo nesta semana" : ""}`;
   return (
     <View style={estilos.fo} accessibilityLabel={nota}>
-      <T tam={13} peso={x.nv === "ok" ? 600 : 700} cor={num} num style={estilos.foNum}>{x.f}</T>
+      <T tam={13} peso={x.nv === "ok" ? 600 : 700} cor={num} num style={estilos.foNum} maxFontSizeMultiplier={1.3}>{x.f}</T>
       <View style={[estilos.foBar, {backgroundColor: c.line}]}><View style={{width: `${x.f}%` as const, height: "100%", borderRadius: 3, backgroundColor: barra}} /></View>
     </View>
   );
@@ -61,7 +61,7 @@ function Linha({G, p, on, aoTocar}: {G: Jogo; p: Jogador; on: boolean; aoTocar: 
       </View>
       <View style={estilos.psn}>
         <Pos p={p} peq />
-        {p.cam ? <T tam={14} peso={700} muted num style={estilos.numCam}>{p.cam}</T> : null}
+        {p.cam ? <T tam={14} peso={700} muted num style={estilos.numCam} maxFontSizeMultiplier={1.3}>{p.cam}</T> : null}
       </View>
       <View style={estilos.meio}>
         <View style={estilos.l1}>
@@ -72,7 +72,7 @@ function Linha({G, p, on, aoTocar}: {G: Jogo; p: Jogador; on: boolean; aoTocar: 
           <Folego p={p} />
           <View style={estilos.f}>
             <View style={estilos.selo}><Selo f={p.f} tam={24} /></View>
-            <T tam={10.5} peso={500} muted num style={estilos.faixa}>
+            <T tam={10.5} peso={500} muted num style={estilos.faixa} maxFontSizeMultiplier={1.3}>
               {fx.seta ? <T tam={9} cor={fx.seta === "up" ? c.win : c.loss} style={estilos.faixa}>{fx.seta === "up" ? "▲" : "▼"} </T> : null}{fx.lo}–{fx.hi}
             </T>
           </View>
@@ -90,10 +90,10 @@ function GrupoSetor({G, s, nome, ps, sel, aoTocar}: {G: Jogo; s: Setor; nome: st
     <Cartao justo style={estilos.gr} testID={`esc-setor-${s}`}>
       <View style={estilos.cab}>
         <View style={[estilos.marca, {backgroundColor: corSetor(c, s)}]} />
-        <T v="h3" tam={18} style={{flex: 1}}>{nome}</T>
-        <View style={estilos.cols} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <T tam={11.5} peso={600} muted centro style={estilos.cFo}>{s === "G" ? "" : "fôlego"}</T>
-          <T tam={11.5} peso={600} muted centro style={estilos.cF}>força</T>
+        <T v="h3" tam={18} aria-level={2} style={{flex: 1}}>{nome}</T>
+        <View style={estilos.cols} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden>
+          <T tam={11.5} peso={600} muted centro style={estilos.cFo} maxFontSizeMultiplier={1}>{s === "G" ? "" : "fôlego"}</T>
+          <T tam={11.5} peso={600} muted centro style={estilos.cF} maxFontSizeMultiplier={1}>força</T>
         </View>
       </View>
       {ps.map(p => <Linha key={p.id} G={G} p={p} on={sel.has(p.id)} aoTocar={aoTocar} />)}

@@ -13,7 +13,7 @@ export function Regras() {
           <T v="h3">{t}</T>
           {itens.map((i, k) => (
             <View key={k} style={estilos.item}>
-              <T v="peq" muted>•</T>
+              <T v="peq" muted aria-hidden>•</T>
               <T v="peq" style={{flex: 1}}>{i}</T>
             </View>
           ))}

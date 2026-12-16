@@ -33,22 +33,22 @@ export function Seletor<V extends string | number | null>({rotulo, valor, opcoes
   return (
     <>
       <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${rotulo}: ${atual?.rot ?? vazio}`} aria-disabled={!!disabled}
-        disabled={disabled} onPress={() => setAberto(true)} style={[estilos.campo, peq && estilos.campoPeq, {backgroundColor: c.bg, borderColor: c.line}, disabled && {opacity: 0.55}]}>
+        disabled={disabled} onPress={() => setAberto(true)} hitSlop={peq ? 2 : undefined} style={[estilos.campo, peq && estilos.campoPeq, {backgroundColor: c.bg, borderColor: c.line}, disabled && {opacity: 0.55}]}>
         <Text style={[estilos.txt, peq && estilos.txtPeq, {color: c.ink}]} numberOfLines={1}>{atual?.rot ?? vazio}</Text>
         <Svg width={12} height={12} viewBox="0 0 12 12"><Path d="M2 4l4 4 4-4" stroke={c.muted} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
       </Pressable>
-      <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)} statusBarTranslucent navigationBarTranslucent>
+      <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)} statusBarTranslucent navigationBarTranslucent aria-label={rotulo}>
         <Pressable style={estilos.fundo} onPress={() => setAberto(false)} accessibilityLabel="Fechar" accessibilityRole="button" />
         <SuperficieCtx.Provider value="sumula">
           <View style={[estilos.folha, SOMBRA, {backgroundColor: c.bg, paddingBottom: 10 + baixo}]} accessibilityViewIsModal>
-            <Text style={[estilos.tit, {color: c.ink}]} accessibilityRole="header">{rotulo}</Text>
-            <ScrollView style={{maxHeight: 460}} keyboardShouldPersistTaps="handled">
+            <Text style={[estilos.tit, {color: c.ink}]} accessibilityRole="header" aria-level={2}>{rotulo}</Text>
+            <ScrollView style={{maxHeight: 460}} keyboardShouldPersistTaps="handled" role="radiogroup" aria-label={rotulo}>
               {opcoes.map((o, i) => {
                 const sel = o.v === valor, grupo = o.grupo && o.grupo !== opcoes[i - 1]?.grupo ? o.grupo : null;
                 return (
                   <View key={i}>
-                    {grupo ? <Text style={[estilos.grupo, {color: c.muted}]}>{grupo}</Text> : null}
-                    <Pressable testID={testID ? `${testID}-op-${i}` : undefined} accessibilityRole="button" aria-selected={sel} aria-disabled={!!o.desligada}
+                    {grupo ? <Text style={[estilos.grupo, {color: c.muted}]} accessibilityRole="header" aria-level={3}>{grupo}</Text> : null}
+                    <Pressable testID={testID ? `${testID}-op-${i}` : undefined} accessibilityRole="radio" aria-checked={sel} aria-disabled={!!o.desligada}
                       disabled={o.desligada} onPress={() => { setAberto(false); if (!sel) aoMudar(o.v); }}
                       style={({pressed}) => [estilos.op, {borderTopColor: c.line}, sel && {backgroundColor: c.sel}, pressed && {backgroundColor: c.panel}, o.desligada && {opacity: 0.45}]}>
                       <View style={{flex: 1}}>

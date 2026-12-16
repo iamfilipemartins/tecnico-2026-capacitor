@@ -27,7 +27,7 @@ function Manchetes({G}: {G: Jogo}) {
       <View style={{marginTop: -4}}>
         {G.manch.map((x, i) => (
           <View key={i} style={[estilos.manch, i > 0 && {borderTopWidth: 1, borderTopColor: c.line}]}>
-            <Text style={estilos.ic} accessibilityElementsHidden importantForAccessibility="no">{x.ic}</Text>
+            <Text style={estilos.ic} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{x.ic}</Text>
             <T tam={15} style={{flex: 1, lineHeight: 20}}>{x.t}</T>
           </View>
         ))}

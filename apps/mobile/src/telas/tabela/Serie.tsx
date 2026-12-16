@@ -1,6 +1,6 @@
 // Uma série do campeonato na aba Tabela: título e situação, o próximo jogo, a classificação com as zonas e os últimos
 // jogos, a legenda, e a artilharia, as assistências, os cartões e as melhores notas. Versão web: pTab em painel.js
-import {StyleSheet, View} from "react-native";
+import {StyleSheet, useWindowDimensions, View} from "react-native";
 import type {Div, Jogador, Jogo, LinhaClassificacao} from "@jogo/motor/tipos";
 import {DIAS, mediaNota, virg, type JogoAgenda} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
@@ -65,17 +65,19 @@ function ProxJogo({px}: {px: JogoAgenda}) {
   );
 }
 
-// colunas da classificação (as larguras da versão web num celular)
-const COLS = [["P", 27], ["V", 27], ["E", 27], ["D", 27], ["SG", 34]] as const;
+// colunas da classificação (as larguras da versão web num celular; acima de 600 de largura, a letra de 15 e 8 de margem
+// nas células, como a tabela da versão web fora do @media(max-width:600px)). As letras crescem até 1,3x com a fonte do
+// sistema, para as colunas não se atropelarem
+const COLS = [["P", 27], ["V", 27], ["E", 27], ["D", 27], ["SG", 34]] as const, MAX = 1.3;
 function Classificacao({G, d, t, adv}: {G: Jogo; d: Div; t: LinhaClassificacao[]; adv: string | null}) {
-  const c = useCores();
+  const c = useCores(), largo = useWindowDimensions().width > 600, tam = largo ? 15 : 13.5, mais = largo ? 16 : 0;
   return (
     <Cartao testID="tabela" style={estilos.tw}>
-      <View style={[estilos.lin, estilos.th, {borderBottomColor: c.ink}]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <T tam={13} peso={600} muted direita style={estilos.pos}>#</T>
-        <T tam={13} peso={600} muted style={estilos.cl}>Clube</T>
-        {COLS.map(([r, w]) => <T key={r} tam={13} peso={600} muted direita style={{width: w, paddingRight: 3}}>{r}</T>)}
-        <T tam={13} muted direita style={estilos.forma}>Últimos</T>
+      <View style={[estilos.lin, estilos.th, {borderBottomColor: c.ink}]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden>
+        <T tam={13} peso={600} muted direita style={estilos.pos} maxFontSizeMultiplier={MAX}>#</T>
+        <T tam={13} peso={600} muted style={estilos.cl} maxFontSizeMultiplier={MAX}>Clube</T>
+        {COLS.map(([r, w]) => <T key={r} tam={13} peso={600} muted direita style={{width: w + mais, paddingRight: 3}} maxFontSizeMultiplier={MAX}>{r}</T>)}
+        <T tam={13} muted direita style={estilos.forma} maxFontSizeMultiplier={MAX}>Últimos</T>
       </View>
       {t.map((x, i) => {
         const z = zona(d, i), eu = x.s === G.clube, ehAdv = x.s === adv, u = ultimos(G, x.s), peso = eu ? 700 : undefined;
@@ -83,15 +85,15 @@ function Classificacao({G, d, t, adv}: {G: Jogo; d: Div; t: LinhaClassificacao[]
           + (z ? `, ${NOME_ZONA[z]}` : "") + (eu ? ", seu time" : "") + (ehAdv ? ", próximo adversário" : "")
           + (u.length ? `. Últimos jogos: ${u.map(r => NOME_RES[r]).join(", ")}` : ". Sem jogos ainda");
         return (
-          <View key={x.s} style={[estilos.lin, {borderBottomColor: c.line}, eu ? {backgroundColor: c.sel} : ehAdv ? {backgroundColor: comAlfa(AMARELO, 0.16)} : null]} accessible accessibilityLabel={fala}>
+          <View key={x.s} style={[estilos.lin, largo && estilos.linLarga, {borderBottomColor: c.line}, eu ? {backgroundColor: c.sel} : ehAdv ? {backgroundColor: comAlfa(AMARELO, 0.16)} : null]} accessible accessibilityLabel={fala}>
             <View style={[estilos.zona, {backgroundColor: corZona(c, z)}]} />
-            <T tam={13.5} peso={700} num direita style={estilos.pos}>{i + 1}</T>
+            <T tam={tam} peso={700} num direita style={estilos.pos} maxFontSizeMultiplier={MAX}>{i + 1}</T>
             <View style={[estilos.cl, estilos.linha]}>
               <Sw s={x.s} style={{marginLeft: 0, marginRight: 4}} />
-              <T tam={13.5} peso={peso} numberOfLines={1} style={{flexShrink: 1}}>{nomeC(x.s)}</T>
+              <T tam={tam} peso={peso} numberOfLines={1} style={{flexShrink: 1}} maxFontSizeMultiplier={MAX}>{nomeC(x.s)}</T>
             </View>
-            {[x.p, x.v, x.e, x.d].map((n, k) => <T key={k} tam={13.5} num direita peso={k === 0 ? 700 : peso} style={{width: COLS[k][1], paddingRight: 3}}>{n}</T>)}
-            <T tam={13.5} num direita peso={peso} style={{width: COLS[4][1], paddingRight: 3}}>{x.sg > 0 ? "+" : ""}{x.sg}</T>
+            {[x.p, x.v, x.e, x.d].map((n, k) => <T key={k} tam={tam} num direita peso={k === 0 ? 700 : peso} style={{width: COLS[k][1] + mais, paddingRight: 3}} maxFontSizeMultiplier={MAX}>{n}</T>)}
+            <T tam={tam} num direita peso={peso} style={{width: COLS[4][1] + mais, paddingRight: 3}} maxFontSizeMultiplier={MAX}>{x.sg > 0 ? "+" : ""}{x.sg}</T>
             <View style={[estilos.forma, estilos.bolas]}>{u.map((r, k) => <Bolinha key={k} r={r} style={{marginLeft: 3}} />)}</View>
           </View>
         );
@@ -106,7 +108,7 @@ function Legenda({d, adv}: {d: Div; adv: boolean}) {
   const item = (cor: string, rot: string) => <View key={rot} style={estilos.leg}><View style={[estilos.quad, {backgroundColor: cor}]} /><T tam={13} muted>{rot}</T></View>;
   const bola = (r: "V" | "E" | "D") => <View key={r} style={estilos.leg}><Bolinha r={r} style={{marginRight: 5}} /><T tam={13} muted>{NOME_RES[r]}</T></View>;
   return (
-    <View style={estilos.legs} accessibilityLabel="Legenda">
+    <View style={estilos.legs} aria-hidden>
       {d === "A" ? item(c.loss, "rebaixamento") : [item(c.win, "acesso direto"), item(AMARELO, "playoff"), item(c.loss, "rebaixamento para a C")]}
       {bola("V")}{bola("E")}{bola("D")}
       {adv ? item(comAlfa(AMARELO, 0.45), "próximo adversário") : null}
@@ -120,6 +122,7 @@ const estilos = StyleSheet.create({
   linha: {flexDirection: "row", alignItems: "center"},
   tw: {marginTop: 12, paddingTop: 2, paddingBottom: 6, paddingHorizontal: 10},
   lin: {flexDirection: "row", alignItems: "center", minHeight: 37, borderBottomWidth: 1},
+  linLarga: {minHeight: 42},
   th: {borderBottomWidth: 2, minHeight: 36},
   zona: {position: "absolute", left: 0, top: 0, bottom: 0, width: 5},
   pos: {width: 32, paddingRight: 3},

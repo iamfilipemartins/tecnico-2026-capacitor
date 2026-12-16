@@ -19,7 +19,7 @@ import {milhar} from "./logica";
 function Nivel({n}: {n: number}) {
   const c = useCores();
   return (
-    <View style={estilos.niv} accessible accessibilityLabel={`nível ${n} de ${INV.niveis}`}>
+    <View style={estilos.niv} accessible accessibilityRole="image" accessibilityLabel={`nível ${n} de ${INV.niveis}`}>
       {Array.from({length: INV.niveis}, (_, i) => <View key={i} style={[estilos.nivI, {backgroundColor: i < n ? c.win : comAlfa(c.muted, 0.35)}]} />)}
     </View>
   );
@@ -50,9 +50,9 @@ export function Investir({G}: {G: Jogo}) {
   const c = useCores(), s = G.clube, cx = G.cx[s] ?? 0, aberto = mv.invA, ci = custoInv(G, s);
   return (
     <Cartao style={{marginTop: 26}} testID="merc-inv">
-      <Pressable testID="merc-inv-abrir" accessibilityRole="button" accessibilityState={{expanded: aberto}} onPress={() => mudarMv(m => { m.invA = !m.invA; })} style={estilos.resumo}>
+      <Pressable testID="merc-inv-abrir" accessibilityRole="button" aria-expanded={aberto} onPress={() => mudarMv(m => { m.invA = !m.invA; })} style={estilos.resumo}>
         <View style={{flex: 1, gap: 4}}>
-          <T v="h3" tam={20}>Investir no clube</T>
+          <T v="h3" tam={20} accessibilityRole="text">Investir no clube</T>
           <T v="peq" tam={14} muted>Estádio, categoria de base e comissão técnica{ci ? ` · ${reais(ci)} por temporada nos custos` : ""}</T>
         </View>
         <Svg width={16} height={16} viewBox="0 0 16 16" style={{marginTop: 6, transform: [{rotate: aberto ? "180deg" : "0deg"}]}}>

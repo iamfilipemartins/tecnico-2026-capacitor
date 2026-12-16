@@ -8,7 +8,7 @@ import {texto} from "../../tema";
 
 /** cartão amarelo ou vermelho (9×12 na súmula; menor nas estatísticas e nas escalações) */
 export function Cartaozinho({cor, larg = 9, alt = 12, style}: {cor: "am" | "vm"; larg?: number; alt?: number; style?: StyleProp<ViewStyle>}) {
-  return <View accessibilityLabel={cor === "am" ? "amarelo" : "vermelho"} style={[{width: larg, height: alt, borderRadius: 2, backgroundColor: cor === "am" ? "#f5c400" : "#d32f2f"}, style]} />;
+  return <View accessibilityRole="image" accessibilityLabel={cor === "am" ? "amarelo" : "vermelho"} style={[{width: larg, height: alt, borderRadius: 2, backgroundColor: cor === "am" ? "#f5c400" : "#d32f2f"}, style]} />;
 }
 
 /** cores de cada faixa de nota: verde-escuro 8+, verde 7, lima 6,5, amarelo 6, laranja 5, vermelho abaixo de 5 */
@@ -21,14 +21,14 @@ export function Nota({n, craque, larg = 36, alt = 22, tam = 12.5}: {n: number; c
   const [fundo, tinta] = corNota(n), rotulo = `${craque ? "craque do jogo · " : ""}nota ${notaTxt(n)}`;
   const selo = (
     <View accessible={!craque} accessibilityLabel={rotulo} style={[estilos.nt, {minWidth: larg, height: alt, backgroundColor: fundo}]}>
-      <Text style={[estilos.ntTxt, {color: tinta, fontSize: tam}]}>{notaTxt(n)}</Text>
+      <Text style={[estilos.ntTxt, {color: tinta, fontSize: tam}]} maxFontSizeMultiplier={1.3}>{notaTxt(n)}</Text>
     </View>
   );
   if (!craque) return selo;
   return (
     <View accessible accessibilityLabel={rotulo} style={estilos.cq}>
       {selo}
-      <Text style={estilos.estrela}>★</Text>
+      <Text style={estilos.estrela} maxFontSizeMultiplier={1.3}>★</Text>
     </View>
   );
 }

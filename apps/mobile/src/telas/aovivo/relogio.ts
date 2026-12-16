@@ -10,6 +10,7 @@ import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
 import {gravarPendentes} from "../../plataforma/armazem";
 import {vv} from "./estado";
+import {anunciarGol} from "./anuncio";
 
 let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined;
 // dedo na barra de controles: segura o relógio até soltar (no máximo 1,5 s), para o botão não mudar embaixo do dedo
@@ -29,7 +30,7 @@ export function tick() {
   if (!G?.partida) { pararRelogio(); return; }
   if (toque) return;
   const r = passo(G, vv, performance.now());
-  if (r.gol) golNoPainel();
+  if (r.gol) { golNoPainel(); anunciarGol(G, r.gol); }
   if (r.o === "nada") return;
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.salvar) salvar();

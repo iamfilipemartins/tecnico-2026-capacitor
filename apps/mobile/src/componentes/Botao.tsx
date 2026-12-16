@@ -1,6 +1,6 @@
 // Botões de apertar (borda de baixo mais escura, afundam no toque): o principal (amarelo, com a fonte dos títulos) e o
 // comum (branco, ou escuro no modo escuro). Versão web: .pri e button em 07-jogo.css
-import {Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle} from "react-native";
+import {Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle} from "react-native";
 import type {ReactNode} from "react";
 import {FIXAS, SuperficieCtx, texto, titulo, useCores} from "../tema";
 
@@ -24,17 +24,19 @@ interface Props {
   flex?: number;
   style?: StyleProp<ViewStyle>;
 }
+// aria-pressed só existe na web; no celular o botão ligado é lido como "selecionado"
+const LIGADO = Platform.OS === "web" ? "aria-pressed" : "aria-selected";
 export function Botao({children, onPress, pri, peq, perigo, disabled, ligado, expandido, testID, rotulo, flex, style}: Props) {
   const c = useCores(), borda = pri ? FIXAS.accb : c.aresta;
   const cor = pri ? FIXAS.accTxt : perigo ? c.loss : c.ink;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={rotulo}
-      aria-disabled={!!disabled} aria-pressed={ligado} aria-expanded={expandido} disabled={disabled} onPress={onPress}
+      aria-disabled={!!disabled} {...{[LIGADO]: ligado}} aria-expanded={expandido} disabled={disabled} onPress={onPress}
       style={({pressed}) => [estilos.base, peq && estilos.peq, {backgroundColor: pri ? FIXAS.acc : ligado ? c.sel : c.bg, borderColor: ligado ? c.pitch : borda, shadowColor: borda},
         flex != null && {flex}, disabled ? estilos.desligado : pressed ? estilos.apertado : estilos.solto, style]}>
       <SuperficieCtx.Provider value="sumula">
         {typeof children === "string" || typeof children === "number"
-          ? <Text style={[pri ? estilos.txtPri : estilos.txt, peq && !pri && estilos.txtPeq, {color: cor}]} numberOfLines={2}>{children}</Text>
+          ? <Text style={[pri ? estilos.txtPri : estilos.txt, peq && !pri && estilos.txtPeq, {color: cor}]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{children}</Text>
           : <View style={estilos.dentro}>{children}</View>}
       </SuperficieCtx.Provider>
     </Pressable>

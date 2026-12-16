@@ -40,7 +40,8 @@ const Pontos = memo(function Pontos({w, h, cima, apagado}: {w: number; h: number
 
 /** letras do painel */
 function L({children, tam, esp = 0.05, style}: {children: string; tam: number; esp?: number; style?: StyleProp<TextStyle>}) {
-  return <Text numberOfLines={1} ellipsizeMode="clip" style={[estilos.ltx, {fontSize: tam, letterSpacing: esp * tam}, style]}>{children}</Text>;
+  // o painel tem a geometria fixa do placar eletrônico (e é lido inteiro pelo rótulo): as letras não crescem com a fonte do sistema
+  return <Text numberOfLines={1} ellipsizeMode="clip" maxFontSizeMultiplier={1} style={[estilos.ltx, {fontSize: tam, letterSpacing: esp * tam}, style]}>{children}</Text>;
 }
 /** o GOOOL! piscando (0,6 s: metade aceso, metade quase apagado), no mesmo ritmo mesmo se o painel redesenhar */
 function Pisca({children}: {children: string}) {
@@ -109,7 +110,7 @@ function Medir({aoMedir}: {aoMedir: () => void}) {
   return (
     <View style={estilos.medir} pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
       {LONGOS.map((n, i) => (
-        <Text key={n} style={[estilos.ltx, {fontSize: 20, letterSpacing: 0.6, alignSelf: "flex-start"}]}
+        <Text key={n} maxFontSizeMultiplier={1} style={[estilos.ltx, {fontSize: 20, letterSpacing: 0.6, alignSelf: "flex-start"}]}
           onLayout={e => { ws.current[i] = e.nativeEvent.layout.width; if (ws.current.filter(x => x > 0).length === LONGOS.length && !medida.w) { medida.w = Math.max(1, ...ws.current); if (medida.col) medida.f = tamanho(medida.col); aoMedir(); } }}>{n}</Text>
       ))}
     </View>

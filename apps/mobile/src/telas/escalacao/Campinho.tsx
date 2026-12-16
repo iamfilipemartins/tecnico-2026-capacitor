@@ -42,12 +42,12 @@ function Titular({G, p, cap}: {G: Jogo; p: Jogador; cap: boolean}) {
     <View style={[estilos.tk, !disp(p) && {opacity: 0.45}]}>
       <View style={estilos.cm}>
         {gk ? <CamisaGoleiro s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" /> : <Camisa s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" />}
-        {p.cam ? <Text style={[estilos.num, {color: cor}]}>{p.cam}</Text> : null}
+        {p.cam ? <Text style={[estilos.num, {color: cor}]} maxFontSizeMultiplier={1.3}>{p.cam}</Text> : null}
         <View style={estilos.selo}><Selo f={p.f} tam={21} /></View>
       </View>
       <View style={estilos.tn}>
-        {cap ? <Text style={estilos.cap}>C</Text> : null}
-        <Text style={estilos.tnTxt} numberOfLines={1}>{nomeCurto(p.n)}</Text>
+        {cap ? <Text style={estilos.cap} maxFontSizeMultiplier={1.3}>C</Text> : null}
+        <Text style={estilos.tnTxt} numberOfLines={1} maxFontSizeMultiplier={1.3}>{nomeCurto(p.n)}</Text>
       </View>
     </View>
   );

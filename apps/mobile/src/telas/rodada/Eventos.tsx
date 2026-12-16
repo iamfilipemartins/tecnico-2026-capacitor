@@ -46,12 +46,12 @@ export function Eventos({G, j}: {G: Jogo; j: JogoBase}) {
   const coluna = (l: Lado) => (
     <View style={[estilos.ul, l === "a" && {borderLeftWidth: 1, borderLeftColor: t.line}]}>
       {col[l].length ? col[l].map((x, i) => {
-        const mk = <View style={estilos.mk}>{x.t === "am" || x.t === "vm" ? <Cartaozinho cor={x.t} style={{marginTop: 3}} /> : <Text style={[estilos.mkTxt, {color: t.muted}]}>{MARCA[x.t]}</Text>}</View>;
-        const mi = <Text style={[estilos.m, {color: t.muted}, l === "a" && {textAlign: "right"}]}>{x.m}'</Text>;
+        const mk = <View style={estilos.mk}>{x.t === "am" || x.t === "vm" ? <Cartaozinho cor={x.t} style={{marginTop: 3}} /> : <Text maxFontSizeMultiplier={1.3} style={[estilos.mkTxt, {color: t.muted}]}>{MARCA[x.t]}</Text>}</View>;
+        const mi = <Text maxFontSizeMultiplier={1.3} style={[estilos.m, {color: t.muted}, l === "a" && {textAlign: "right"}]}>{x.m}'</Text>;
         const nm = (
           <View style={estilos.nm}>
-            <Text style={[estilos.nmTxt, {color: t.ink}, x.t === "gol" && {fontFamily: texto(700)}, l === "a" && {textAlign: "right"}]} numberOfLines={1}>{x.nome}</Text>
-            {x.nota ? <Text style={[estilos.nota, {color: x.t === "sub" ? t.ink : t.muted}, l === "a" && {textAlign: "right"}]}>{x.nota}</Text> : null}
+            <Text maxFontSizeMultiplier={1.3} style={[estilos.nmTxt, {color: t.ink}, x.t === "gol" && {fontFamily: texto(700)}, l === "a" && {textAlign: "right"}]} numberOfLines={1}>{x.nome}</Text>
+            {x.nota ? <Text maxFontSizeMultiplier={1.3} style={[estilos.nota, {color: x.t === "sub" ? t.ink : t.muted}, l === "a" && {textAlign: "right"}]}>{x.nota}</Text> : null}
           </View>
         );
         return (

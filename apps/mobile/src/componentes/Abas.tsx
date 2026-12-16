@@ -1,8 +1,9 @@
 // Barra de abas com ícone, num placar escuro de grama (versão web: .tabs em 07-jogo.css; ícones de index.html)
-import {Pressable, StyleSheet, Text, View} from "react-native";
+import {Pressable, StyleSheet, Text, useWindowDimensions, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
 import type {Aba} from "../ui";
 import {FIXAS, texto, useCores} from "../tema";
+import {useLadoSeguro} from "./largura";
 
 const NOMES: Record<Aba, string> = {jogo: "Jogo", esc: "Escalação", cal: "Calendário", merc: "Mercado", tab: "Tabela", car: "Carreira"};
 function Icone({aba, cor, sel}: {aba: Aba; cor: string; sel: boolean}) {
@@ -19,9 +20,11 @@ function Icone({aba, cor, sel}: {aba: Aba; cor: string; sel: boolean}) {
   );
 }
 export function Abas({abas, atual, aoMudar, ponto}: {abas: Aba[]; atual: Aba; aoMudar: (a: Aba) => void; ponto?: Partial<Record<Aba, boolean>>}) {
-  const c = useCores();
+  // em tela larga as abas ficam na coluna de 960 do conteúdo, com o fundo de ponta a ponta (padding-inline de .tabs); com o
+  // celular deitado, fora do entalhe
+  const c = useCores(), lado = Math.max(useLadoSeguro(), (useWindowDimensions().width - 960) / 2);
   return (
-    <View accessibilityRole="tablist" style={[estilos.barra, {backgroundColor: c.campoEsc}]}>
+    <View role="navigation"><View accessibilityRole="tablist" style={[estilos.barra, {backgroundColor: c.campoEsc, paddingHorizontal: lado}]}>
       {abas.map(a => {
         const sel = a === atual, cor = sel ? "#fff" : FIXAS.giz2, tem = !!ponto?.[a];
         return (
@@ -29,13 +32,13 @@ export function Abas({abas, atual, aoMudar, ponto}: {abas: Aba[]; atual: Aba; ao
             onPress={() => aoMudar(a)} style={({pressed}) => [estilos.aba, {borderBottomColor: sel ? FIXAS.acc : "transparent"}, pressed && {backgroundColor: "rgba(255,255,255,.07)"}]}>
             <Icone aba={a} cor={cor} sel={sel} />
             <View>
-              <Text style={[estilos.txt, {color: cor}]} numberOfLines={1}>{NOMES[a]}</Text>
+              <Text style={[estilos.txt, {color: cor}]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{NOMES[a]}</Text>
               {tem ? <View style={[estilos.ponto, {borderColor: c.campo1}]} /> : null}
             </View>
           </Pressable>
         );
       })}
-    </View>
+    </View></View>
   );
 }
 const estilos = StyleSheet.create({

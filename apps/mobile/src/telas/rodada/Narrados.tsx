@@ -41,7 +41,7 @@ export function Narrados({narr}: {narr: Narracao[]}) {
   return (
     <SuperficieCtx.Provider value="sumula">
       <View style={[estilos.nlog, SOMBRA, {backgroundColor: c.bg}]}>
-        <Pressable testID="eventos-jogo" accessibilityRole="button" accessibilityState={{expanded: aberto}} accessibilityLabel={`Eventos do jogo, ${narr.length}`}
+        <Pressable testID="eventos-jogo" accessibilityRole="button" aria-expanded={aberto} accessibilityLabel={`Eventos do jogo, ${narr.length}`}
           onPress={() => setAberto(!aberto)} style={estilos.resumo}>
           <Text style={[estilos.resumoTxt, {color: c.ink}]}>Eventos do jogo</Text>
           <Text style={[estilos.qtd, {color: c.muted, backgroundColor: c.panel}]}>{narr.length}</Text>

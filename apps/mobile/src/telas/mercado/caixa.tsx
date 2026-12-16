@@ -13,13 +13,13 @@ import {texto, titulo, useCores} from "../../tema";
 import {janelaTxt, previsao, proxManut, totais} from "./logica";
 import {B, useCoresMerc} from "./comuns";
 
-/** um dos três números do alto: rótulo e o número com a unidade menor */
+/** um dos três números do alto: rótulo e o número com a unidade menor (três colunas: as letras crescem até 1,3x) */
 function Num({rot, v, pre, un, neg, flex}: {rot: string; v: string | number; pre?: string; un: string; neg?: boolean; flex: number}) {
   const c = useCores();
   return (
     <View style={{flex, gap: 1, minWidth: 0}} accessible accessibilityLabel={`${rot}: ${pre ?? ""}${v}${un}`}>
-      <T v="rot" tam={12.5} muted>{rot}</T>
-      <Text style={[estilos.num, {color: neg ? c.loss : c.ink}]} numberOfLines={1}>
+      <T v="rot" tam={12.5} muted maxFontSizeMultiplier={1.3}>{rot}</T>
+      <Text style={[estilos.num, {color: neg ? c.loss : c.ink}]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {pre ? <Text style={[estilos.un, {color: c.muted}]}>{pre}</Text> : null}{v}<Text style={[estilos.un, {color: c.muted}]}>{un}</Text>
       </Text>
     </View>
@@ -86,7 +86,7 @@ function Custos({G}: {G: Jogo}) {
       <T v="mini" tam={13} style={estilos.miniP}>Manutenção das estruturas, paga no começo de cada temporada (uma por vez, em rodízio):</T>
       <View style={estilos.manut}>
         {proxManut(G).map(m => (
-          <View key={m.t} style={estilos.manutL}><T v="peq" tam={14}>•</T><T v="peq" tam={14} style={{flex: 1}}>{m.t}: {m.nome}, {mi(m.v)}</T></View>
+          <View key={m.t} style={estilos.manutL}><T v="peq" tam={14} aria-hidden>•</T><T v="peq" tam={14} style={{flex: 1}}>{m.t}: {m.nome}, {mi(m.v)}</T></View>
         ))}
       </View>
       <T v="mini" tam={13} muted style={{marginBottom: 6}}>Na Série B a manutenção custa 40% menos.</T>

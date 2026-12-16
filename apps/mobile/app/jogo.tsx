@@ -19,7 +19,7 @@ import {UI, abaAtual, abaPadrao, abasVisiveis, irPara, limpar, mudarUi, naPartid
 import {RolagemCtx, type Rolagem} from "../src/rolagem";
 import {salvarNaLista} from "../src/salvos";
 import {plataforma} from "../src/plataforma";
-import {Abas, Aviso, Barra, Botao, Cabecalho, Grama, Tela, mostrarToast} from "../src/componentes";
+import {Abas, Aviso, Barra, Botao, Cabecalho, Grama, Tela, mostrarToast, useLado} from "../src/componentes";
 import {BarraVivo, TelaAoVivo, TelaCalendario, TelaCarreira, TelaDemissao, TelaEscalacao, TelaMercado, TelaRodada, TelaTabela, aoVoltarAoTopo, iniciarRelogio, vv} from "../src/telas";
 import {useCores} from "../src/tema";
 
@@ -27,6 +27,7 @@ const TELAS: Record<Aba, () => React.JSX.Element> = {jogo: TelaRodada, esc: Tela
 
 export default function TelaJogo() {
   const G = useJogo(), c = useCores(), [ocupado, setOcupado] = useState(false);
+  const lado = useLado();  // margem lateral do conteúdo: max(16, 3vw), como .wrap da versão web
   const rolagem = useRef<ScrollViewInstance>(null), conteudo = useRef<ViewInstance>(null), altura = useRef(0);
   // onde o conteúdo começa dentro da rolagem (abaixo do cabeçalho e das abas) e a altura das abas presas no alto
   const inicio = useRef(0), abasAlt = useRef(0);
@@ -88,7 +89,7 @@ export default function TelaJogo() {
     ),
     <View key="grama" style={{flexGrow: 1}} onLayout={e => { inicio.current = e.nativeEvent.layout.y; }}>
       <Grama>
-        <View ref={conteudo} style={estilos.conteudo} collapsable={false}>
+        <View ref={conteudo} role="main" style={[estilos.conteudo, {paddingHorizontal: lado}]} collapsable={false}>
           {G.aviso && !partida ? <Aviso testID="aviso" style={{marginBottom: 2}}>{G.aviso}</Aviso> : null}
           <Atual />
         </View>
@@ -114,7 +115,7 @@ export default function TelaJogo() {
           {segundo ? <Botao testID="segundo" disabled={ocupado} onPress={outra}>{segundo}</Botao> : null}
         </Barra>
       )}
-      {ocupado ? <View style={estilos.ocupado} accessibilityLabel="Processando"><ActivityIndicator size="large" color="#fff" /></View> : null}
+      {ocupado ? <View style={estilos.ocupado}><ActivityIndicator size="large" color="#fff" accessibilityLabel="Processando" /></View> : null}
     </Tela>
   );
 }
