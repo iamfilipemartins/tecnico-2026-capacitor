@@ -49,14 +49,15 @@ Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem co
 
 ### Outro nome para o jogo
 
-O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):
+O nome e a proposta deste jogo ficam em `src/marca-padrao.js` (Burro ou Gênio). Uma base pode trocar cada campo em
+`NOMES.jogo` (todos são opcionais):
 
 | Campo | Onde aparece | Padrão |
 |---|---|---|
-| `nome` | título da página, cabeçalho, manifesto da versão web, mensagens de erro ao abrir um jogo salvo | `Técnico 2026` |
-| `arquivo` | começo do nome do arquivo exportado e campo `app` dentro dele | `Tecnico 2026` |
-| `chamada` | primeira linha embaixo do nome, na escolha de clube | vazio |
-| `intro` | parágrafo na escolha de clube e no começo das regras | vazio |
+| `nome` | título da página, cabeçalho, manifesto da versão web, mensagens de erro ao abrir um jogo salvo | `Burro ou Gênio` |
+| `arquivo` | começo do nome do arquivo exportado e campo `app` dentro dele | `Burro ou Genio` |
+| `chamada` | primeira linha embaixo do nome, na escolha de clube | “Burro ou gênio? Quem decide é o placar.” |
+| `intro` | parágrafo na escolha de clube e no começo das regras | “Na arquibancada, técnico só tem dois nomes…” |
 
 `NOMES.titulo` muda só o título do artefato. Para o app nativo, o nome e o identificador ficam nos projetos Android e
 iOS; aplique outra marca depois de `npm ci` e antes de `npx cap sync`:

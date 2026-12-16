@@ -27,6 +27,8 @@ salvamento interrompido nunca estraga o anterior. No app, cada arquivo é gravad
 
 ## Levar para outro aparelho
 
-- **Arquivo** `Tecnico 2026 <carreira>.json`: `{app, v: 1, carreira, clube, temporada, t, meta, jog, base}`.
+- **Arquivo** `Burro ou Genio <carreira>.json`: `{app, v: 1, carreira, clube, temporada, t, meta, jog, base}`.
+  Arquivos com outro nome (os antigos, `Tecnico 2026 …`, ou de uma versão com outra marca) abrem do mesmo jeito: o
+  campo `app` não é conferido.
   No app, ele vai pelo menu de compartilhar (Arquivos, Drive, WhatsApp…). Para abrir, use *Abrir arquivo do jogo*, na aba Carreira.
 - **Código**: `T26Z:` + gzip em base64 do JSON `{v: 1, meta, jog, base}`, ou `T26J:` sem compactação.

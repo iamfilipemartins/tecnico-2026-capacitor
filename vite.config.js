@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import crypto from "node:crypto";
+import {MARCA} from "./src/marca-padrao.js";
 
 // Dois alvos a partir do mesmo código:
 //  - app (padrão): pasta dist/, usada pelo Capacitor; plataforma nativa e fontes empacotadas;
@@ -22,8 +23,8 @@ export default defineConfig(async ({mode}) => {
   const {NOMES} = await import(pathToFileURL(dados).href);
   const r = p => path.resolve(import.meta.dirname, p);
   // nome do jogo (src/marca.js): o padrão, ou o da base (NOMES.jogo.nome)
-  const nomeJogo = NOMES.jogo?.nome || "Técnico 2026";
-  const tituloArtefato = NOMES.titulo || (ficticia ? `${nomeJogo} · base fictícia` : nomeJogo);
+  const nomeJogo = NOMES.jogo?.nome || MARCA.nome;
+  const tituloArtefato = NOMES.titulo || nomeJogo;
   return {
     base: "./",
     // ícones e manifesto da versão web; o artefato é um HTML único e não leva arquivos ao lado
@@ -38,9 +39,8 @@ export default defineConfig(async ({mode}) => {
     plugins: [
       {
         name: "cabecalho",
-        // nome do jogo no título e no cabeçalho; o artefato da base fictícia leva isso no título, para não ser confundido
-        // com uma versão com outra base (que pode trazer o próprio título em NOMES.titulo)
-        transformIndexHtml: html => html.replaceAll("Técnico 2026", nomeJogo).replace(/<title>[^<]*<\/title>/, `<title>${artefato ? tituloArtefato : nomeJogo}</title>`)
+        // nome do jogo no título e no cabeçalho (o artefato pode ter outro título, em NOMES.titulo)
+        transformIndexHtml: html => html.replaceAll("__NOME_JOGO__", nomeJogo).replace(/<title>[^<]*<\/title>/, `<title>${artefato ? tituloArtefato : nomeJogo}</title>`)
           .replace("<!--CABECALHO-->", artefato ? [
           `<meta name="claude:search" content="${NOMES.txt.sobre}">`,
           `<link rel="preconnect" href="https://fonts.googleapis.com">`,

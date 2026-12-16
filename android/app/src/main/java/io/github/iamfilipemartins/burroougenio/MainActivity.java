@@ -1,4 +1,4 @@
-package io.github.iamfilipemartins.tecnico2026;
+package io.github.iamfilipemartins.burroougenio;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

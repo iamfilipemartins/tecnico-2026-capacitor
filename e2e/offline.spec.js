@@ -31,6 +31,7 @@ test("manifesto e ícones para a Tela de Início", async ({page, request}) => {
   test.skip(await page.locator('link[rel="manifest"]').count() === 0, "build sem versão web (artefato)");
   const m = await (await request.get("manifest.webmanifest")).json();
   expect(m.display).toBe("standalone");
+  expect(m.name).toBe(await page.title());
   for (const i of m.icons) expect((await request.get(i.src)).ok(), i.src).toBe(true);
   expect((await request.get("apple-touch-icon.png")).ok()).toBe(true);
 });

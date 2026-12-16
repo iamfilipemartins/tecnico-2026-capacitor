@@ -1,5 +1,14 @@
 // Uma carreira do começo: escolher o clube, ler as regras, jogar a 1ª rodada e ver o jogo continuar depois de fechar e abrir.
 import {expect, test} from "@playwright/test";
+import {MARCA} from "../src/marca-padrao.js";
+
+test("nome e proposta do jogo na escolha de clube", async ({page}) => {
+  await page.goto("./");
+  await expect(page).toHaveTitle(MARCA.nome);
+  await expect(page.locator("#tNome")).toHaveText(MARCA.nome);
+  await expect(page.locator("#topo")).toContainText(MARCA.chamada);
+  await expect(page.getByText(MARCA.intro)).toBeVisible();
+});
 
 test("escolher clube, jogar a rodada 1 e retomar depois de recarregar", async ({page}) => {
   const erros = [];

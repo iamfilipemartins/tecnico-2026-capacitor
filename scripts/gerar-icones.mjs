@@ -1,11 +1,12 @@
 // Desenha o ícone e a tela de abertura (assets/*.png) a partir de SVG, com o Chromium do Playwright.
-// TITULO="Outro nome" troca o nome escrito na tela de abertura; PASTA=outra/pasta grava em outro lugar.
+// TITULO="Outro nome" troca o nome escrito na tela de abertura (padrão: src/marca-padrao.js); PASTA=outra/pasta grava em outro lugar.
 // Depois: npx @capacitor/assets generate  (gera todos os tamanhos para Android e iOS)
 import {chromium} from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import {MARCA} from "../src/marca-padrao.js";
 
-const TITULO = (process.env.TITULO || "Técnico 2026").toUpperCase().replace(/[<&]/g, ""), PASTA = process.env.PASTA || "assets";
+const TITULO = (process.env.TITULO || MARCA.nome).toUpperCase().replace(/[<&]/g, ""), PASTA = process.env.PASTA || "assets";
 fs.mkdirSync(PASTA, {recursive: true});
 const VERDE = "#165630", FAIXA = "#1d6a3b", LINHA = "rgba(255,255,255,.55)", ESCURO = "#16301f";
 const fonte = fs.readFileSync(path.resolve("node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2")).toString("base64");
