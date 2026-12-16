@@ -1,6 +1,9 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
-import {CLUBES_TXT} from "@dados";
+import {CLUBES_TXT, NOMES} from "@dados";
 import type {Clube, JogadorBase, Setor} from "../tipos.ts";
+
+/** temporada em que o jogo começa: a da base (NOMES.ano) ou 2026 */
+export const ANO0: number = NOMES.ano ?? 2026;
 
 // (CLUBES_TXT: vem do conjunto de dados, em src/data)
 export const CLUBES: Record<string, Clube> = Object.fromEntries(CLUBES_TXT.split("\n").map(l => { const [s, n, d, c1, c2] = l.split(","); return [s, {s, n, d, c1, c2}]; }));

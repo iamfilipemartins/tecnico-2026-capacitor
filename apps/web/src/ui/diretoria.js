@@ -2,7 +2,7 @@
 import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {BASE, EM, G, S} from "../estado.js";
-import {CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES} from "@jogo/motor/data/base";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
@@ -68,7 +68,7 @@ export function pCar() {
     <div class="tools"><button type="button" id="expGerar">Gerar código do jogo</button><button type="button" id="expCopiar" disabled>Copiar código</button></div>
     <textarea id="expTxt" readonly spellcheck="false" placeholder="O código aparece aqui."></textarea>
     <h3 class="sec" style="font-size:17px">Carregar um código</h3>${colarCodigo}</details>
-  <details><summary>Importar elencos (CSV da página de força)</summary><p>Cole aqui o resultado copiado na página “Força dos elencos 2026” (botão “Copiar resultado”). Um novo jogo começa com esses elencos.</p><textarea id="imp" spellcheck="false"></textarea><div class="tools"><button type="button" id="importar">Usar estes elencos</button><span id="impMsg" class="muted"></span></div></details>
+  <details><summary>Importar elencos (CSV da página de força)</summary><p>Cole aqui o resultado copiado na página “Força dos elencos ${ANO0}” (botão “Copiar resultado”). Um novo jogo começa com esses elencos.</p><textarea id="imp" spellcheck="false"></textarea><div class="tools"><button type="button" id="importar">Usar estes elencos</button><span id="impMsg" class="muted"></span></div></details>
   <p class="cred">${NOMES.txt.cred}</p></section>`;
   $("painel").innerHTML = h;
 }
@@ -86,7 +86,7 @@ export function topoPrevia(s) {
   const c = CLUBES[s], h = $("topo");
   h.style.setProperty("--c1", c.c1); h.style.setProperty("--c2", c.c2);
   $("tCamisa").innerHTML = camisa(s, "camisa"); $("tNome").textContent = c.n;
-  linhasTopo([`Série ${c.d} de 2026`, `Força ${forcaXI(BASE, s)}`, "Antes do primeiro apito"]);
+  linhasTopo([`Série ${c.d} de ${ANO0}`, `Força ${forcaXI(BASE, s)}`, "Antes do primeiro apito"]);
 }
 // entre a escolha do clube e o primeiro jogo: todas as regras, uma a uma
 export function telaRegras() {

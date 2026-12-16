@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {JOGO} from "../marca.js";
 import {G, S} from "../estado.js";
-import {CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES} from "@jogo/motor/data/base";
 import {MOT, escalarAuto, indices, mandoDe, probs} from "@jogo/motor/engine/nucleo";
 import {EST, GASTO_POS, estDe, estInicialIA, mediasGols, multEst} from "@jogo/motor/engine/estrategia";
 import {escUsuario} from "@jogo/motor/engine/rodada";
@@ -61,7 +61,7 @@ export const linhasTopo = a => { $("tSub").innerHTML = a.filter(Boolean).map(x =
 export function topo(s) {
   const h = $("topo");
   $("tCamisa").innerHTML = s ? camisa(s, "camisa") : BOLA;
-  if (!s) { h.style.cssText = ""; $("tNome").textContent = JOGO.nome; linhasTopo([JOGO.chamada, "Escolha um clube das Séries A ou B de 2026 para começar."]); return; }
+  if (!s) { h.style.cssText = ""; $("tNome").textContent = JOGO.nome; linhasTopo([JOGO.chamada, `Escolha um clube das Séries A ou B de ${ANO0} para começar.`]); return; }
   const c = CLUBES[s]; h.style.setProperty("--c1", c.c1); h.style.setProperty("--c2", c.c2); h.style.setProperty("--tx", txt(c.c1));
   $("tNome").textContent = c.n;
   const segundo = textoSegundoBotao(G);

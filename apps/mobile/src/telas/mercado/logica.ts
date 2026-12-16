@@ -165,7 +165,7 @@ export function temporadasDe(G: Jogo, p: Jogador): Temporada[] {
   if (emJogo(G) && (p.j || 0) > 0) xs.unshift({t: G.temp, c: p.c, j: p.j, g: p.g || 0, a: p.as || 0, n: mediaNota(G, p), atual: true});
   return xs;
 }
-/** desde 2026: temporadas, jogos, gols e assistências no campeonato (com a temporada em andamento) */
+/** desde o começo do jogo: temporadas, jogos, gols e assistências no campeonato (com a temporada em andamento) */
 export const carreiraDe = (G: Jogo, p: Jogador): number[] => { const t = p.t || [0, 0, 0, 0]; return emJogo(G) && (p.j || 0) > 0 ? [t[0] + 1, t[1] + p.j, t[2] + (p.g || 0), t[3] + (p.as || 0)] : t; };
 export function dadosFicha(G: Jogo, p: Jogador) {
   const i = idadeEm(p, anoBase(G)), o = ovPot(G, p), M = mapaElencos(G), e = M.get(p.id), livre = p.c === LIVRE;

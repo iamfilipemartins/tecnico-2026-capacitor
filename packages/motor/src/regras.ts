@@ -1,5 +1,6 @@
 // As regras do jogo em tópicos (título e itens), mostradas antes do primeiro jogo e na aba Carreira, na versão web e no app
 import {FINAL_COPA, NOMES} from "@dados";
+import {ANO0} from "./data/base.ts";
 
 // regras do jogo em tópicos: na tela antes do primeiro jogo e na aba Carreira
 export const REGRAS: [string, string[]][] = [
@@ -50,7 +51,7 @@ export const REGRAS: [string, string[]][] = [
     "Nos jovens a faixa é maior: 12 pontos até 21 anos e 10 até 23.",
     "Quem joga melhora de fase com vitórias e gols e piora com derrotas e expulsões.",
     `${NOMES.txt.fama} têm até 4 pontos a mais, e os consagrados (28 anos ou mais e força 82 ou mais) ganham mais 1 ou 2 pontos.`,
-    "Na aba Mercado, “Ver ficha” mostra o jogador: overall, faixa, potencial, características, contrato, as últimas temporadas no campeonato (jogos, gols, assistências e nota) e os números desde 2026. Dá para comparar lado a lado com um jogador do seu elenco no mesmo setor.",
+    `Na aba Mercado, “Ver ficha” mostra o jogador: overall, faixa, potencial, características, contrato, as últimas temporadas no campeonato (jogos, gols, assistências e nota) e os números desde ${ANO0}. Dá para comparar lado a lado com um jogador do seu elenco no mesmo setor.`,
     "Promessas de até 23 anos crescem a cada temporada rumo ao potencial, umas mais rápido que outras; algumas são joias com potencial bem alto. Quem joga cresce mais rápido: com 15 jogos ou mais no campeonato, 30% mais; com menos de 5, 30% menos. No último ano de crescimento (23 anos), o jovem chega perto do potencial.",
     "O potencial que aparece no Mercado é o maior overall da carreira: para quem tem até 23 anos, o teto que pode alcançar crescendo; para os mais velhos, o maior overall que já teve."]],
   ["Características e assistências", [

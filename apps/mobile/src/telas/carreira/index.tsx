@@ -7,6 +7,7 @@ import {Platform, Pressable, Share, StyleSheet, View, useWindowDimensions, type 
 import {router} from "expo-router";
 import Svg, {Path} from "react-native-svg";
 import {NOMES} from "@dados";
+import {ANO0} from "@jogo/motor/data/base";
 import {BASE, setBASE} from "@jogo/motor/estado";
 import {assumirClube} from "@jogo/motor/comandos";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
@@ -261,7 +262,7 @@ function Opcoes({G}: {G: Jogo}) {
           <ColarCodigo aoAbrir={aoAbrir} />
         </Detalhes>
         <Detalhes resumo="Importar elencos (CSV da página de força)" testID="car-csv">
-          <T>Cole aqui o resultado copiado na página “Força dos elencos 2026” (botão “Copiar resultado”). Um novo jogo começa com esses elencos.</T>
+          <T>Cole aqui o resultado copiado na página “Força dos elencos {ANO0}” (botão “Copiar resultado”). Um novo jogo começa com esses elencos.</T>
           <CampoTexto valor={csv} aoMudar={setCsv} testID="imp" />
           <View style={estilos.tools}>
             <Botao testID="importar" onPress={importar}>Usar estes elencos</Botao>

@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FINAL_COPA, NOMES} from "@dados";
-import {CLUBES} from "../data/base.ts";
+import {ANO0, CLUBES} from "../data/base.ts";
 import {MOT, doClube, elenco, escalarAuto, versaoBase} from "./nucleo.ts";
 import {encerrarPartidas, iniciarPerna, iniciarRodada, rodarAte} from "./rodada.ts";
 import {calendario, classificacao, niveis, rolarJoia, zerarTabela} from "./tabela.ts";
@@ -33,7 +33,7 @@ export interface ProximoJogo {
 
 export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): Jogo {
   // G nasce incompleto: os outros campos entram logo abaixo (e o contrato e o salário dos jogadores, em iniciarContratos)
-  const G = {v: 5, bv: versaoBase(base), clube, temp: 2026, rod: 0, fase: "liga", seed: Math.floor(Math.random() * 1e9), form: "4-4-2", custom: !!custom,
+  const G = {v: 5, bv: versaoBase(base), clube, temp: ANO0, rod: 0, fase: "liga", seed: Math.floor(Math.random() * 1e9), form: "4-4-2", custom: !!custom,
     div: {A: Object.values(CLUBES).filter(c => c.d === "A").map(c => c.s), B: Object.values(CLUBES).filter(c => c.d === "B").map(c => c.s)},
     P: base.map((b, id) => ({...b, id, oc: b.c, on: b.n, ce: b.f, fx: b.f, mx: b.f, am: 0, sus: 0, les: 0, g: 0, j: 0, ca: 0, cv: 0, as: 0} as Jogador)), esc: [], autoEsc: true, ult: null, camp: [], hist: [], po: null, resumo: null, nomes: {}, draft: null, nivel: niveis(base), t: Date.now()} as Partial<Jogo> as Jogo;
   for (const p of G.P) rolarJoia(p, p.i);

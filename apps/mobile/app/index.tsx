@@ -5,7 +5,7 @@
 import {useState} from "react";
 import {Pressable, ScrollView, StyleSheet, Text, View} from "react-native";
 import {Redirect, router, useLocalSearchParams} from "expo-router";
-import {CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES} from "@jogo/motor/data/base";
 import {BASE, EM, setBASE} from "@jogo/motor/estado";
 import {forcaXI} from "@jogo/motor/painel";
 import {nomeC} from "@jogo/motor/texto";
@@ -32,7 +32,7 @@ export default function Inicio() {
   return (
     <Tela>
       <ScrollView contentContainerStyle={{flexGrow: 1}} keyboardShouldPersistTaps="handled">
-        <Cabecalho clube={null} nome={JOGO.nome} linhas={[JOGO.chamada, "Escolha um clube das Séries A ou B de 2026 para começar."]} />
+        <Cabecalho clube={null} nome={JOGO.nome} linhas={[JOGO.chamada, `Escolha um clube das Séries A ou B de ${ANO0} para começar.`]} />
         <Grama>
           <View role="main" style={[estilos.conteudo, {paddingHorizontal: lado}]}>
             <Secao titulo="Escolha seu clube">

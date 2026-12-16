@@ -42,7 +42,7 @@ export const MOT = {golJogo: 0.886, pen: 0.15, conv: [0.66, 0.78], chance: 1.1, 
   desgaste: 20,
   // jogador insatisfeito com o salário (menos de 70% do mercado): perde um pouco de fase a cada jogo (cerca de 1,5 ponto)
   insat: 0.12,
-  // a cada temporada, cada divisão volta à média e à dispersão dos times de 2026 (sem inflação
+  // a cada temporada, cada divisão volta à média e à dispersão dos times da base (sem inflação
   // de força e sem campeonato embolado); o esticamento por temporada fica entre 0,8 e 1,25
   esticar: [0.8, 1.25] as [number, number]};
 // idade na temporada (a base traz a idade em 2026)

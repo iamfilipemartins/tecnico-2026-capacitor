@@ -6,6 +6,8 @@ export interface Nomes {
   id: string;
   /** "ficticio", "real"… */
   conjunto: string;
+  /** temporada em que o jogo começa (sem ele, 2026); as idades da base ficam sempre na escala de 2026 */
+  ano?: number;
   liga: string;
   copa: string;
   /** apelidos para os garotos da categoria de base */

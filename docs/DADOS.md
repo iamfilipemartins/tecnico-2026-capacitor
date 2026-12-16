@@ -47,6 +47,12 @@ DADOS=/caminho/para/minha-base.js npm run build            # → apps/web/dist-o
 
 Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem com os da base fictícia.
 
+### Outra temporada inicial
+
+`NOMES.ano` diz em que temporada o jogo começa (sem ele, 2026): aparece na escolha de clube, antes do primeiro jogo,
+na ficha ("Desde 2027") e no texto de importação do CSV. As idades de `BASE_TXT` continuam na escala de 2026: numa
+base de 2027, use a idade que o jogador tinha no fim de 2026, e o jogo mostra um ano a mais na primeira temporada.
+
 ### Outro nome para o jogo
 
 O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):

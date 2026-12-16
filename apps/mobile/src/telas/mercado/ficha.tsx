@@ -5,6 +5,7 @@
 import type {ReactNode} from "react";
 import {Modal, ScrollView, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
+import {ANO0} from "@jogo/motor/data/base";
 import {LIVRE, elencoDe} from "@jogo/motor/engine/mercado";
 import {salTxt, virg1} from "@jogo/motor/engine/propostas";
 import {conta, nomeCurto, salCurto, virg} from "@jogo/motor/consultas";
@@ -90,7 +91,7 @@ function Um({G, p}: {G: Jogo; p: Jogador}) {
         ))}
         {xs.some(x => x.atual) ? <T v="peq" muted style={{marginTop: 8}}>* temporada em andamento.</T> : null}
       </> : <T v="peq" muted>Ainda não jogou o campeonato desde o começo do seu jogo.</T>}
-      <T v="peq" style={{marginVertical: 12}}>Desde 2026: <B>{conta(d.cr[0], "temporada", "temporadas")}</B>, <B>{d.cr[1]}</B> jogos, <B>{d.cr[2]}</B> gols e <B>{d.cr[3]}</B> assistências no campeonato.</T>
+      <T v="peq" style={{marginVertical: 12}}>Desde {ANO0}: <B>{conta(d.cr[0], "temporada", "temporadas")}</B>, <B>{d.cr[1]}</B> jogos, <B>{d.cr[2]}</B> gols e <B>{d.cr[3]}</B> assistências no campeonato.</T>
     </View>
   );
 }
@@ -144,7 +145,7 @@ function Comparacao({G, p, q}: {G: Jogo; p: Jogador; q: Jogador}) {
       {lin("Gols", a.g, b.g, a.g, b.g, mais)}
       {lin("Assistências", a.a, b.a, a.a, b.a, mais)}
       {lin("Média de notas", nota(a.n), nota(b.n), a.n, b.n, mais)}
-      {sep("Desde 2026 (campeonato)")}
+      {sep(`Desde ${ANO0} (campeonato)`)}
       {lin("Temporadas", a.cr[0], b.cr[0])}
       {lin("Jogos", a.cr[1], b.cr[1], a.cr[1], b.cr[1], mais)}
       {lin("Gols", a.cr[2], b.cr[2], a.cr[2], b.cr[2], mais)}

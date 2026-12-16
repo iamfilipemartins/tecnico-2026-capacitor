@@ -1,6 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {G} from "../estado.js";
 import {faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
+import {ANO0} from "@jogo/motor/data/base";
 import {LIVRE, anoBase, elencoDe, salMercado, valorDe} from "@jogo/motor/engine/mercado";
 import {mapaElencos} from "@jogo/motor/engine/negociacao";
 import {salTxt, virg1} from "@jogo/motor/engine/propostas";
@@ -38,7 +39,7 @@ export function fichaUm(p) {
   h += `<dl class="fd"><dt>Características</dt><dd>${p.hab.length ? esc(p.hab.map(x => `${x} (${HAB_N[x] || x})`).join(", ")) : "nenhuma"}</dd>` +
     (d.ct ? `<dt>Contrato</dt><dd>até ${d.ct}${p.ep ? ` (com ${esc(nomeC(p.ep))})` : ""}</dd>` : "") + (d.sal != null ? `<dt>Salário</dt><dd>${salTxt(d.sal)} (mercado: ${salTxt(d.sm)})</dd>` : `<dt>Salário de mercado</dt><dd>${salTxt(d.sm)}</dd>`) + `</dl>`;
   h += `<h3>Campeonato, temporada a temporada</h3>` + (xs.length ? `<div class="tw"><table class="fhist"><thead><tr><th>Ano</th><th>Clube</th><th>J</th><th>G</th><th>A</th><th>Nota</th></tr></thead><tbody>${xs.map(x => `<tr${x.atual ? ' class="at"' : ""}><td>${x.t}${x.atual ? "*" : ""}</td><td>${sw(x.c)}${esc(nomeC(x.c))}</td><td>${x.j}</td><td>${x.g}</td><td>${x.a}</td><td>${x.n != null ? virg(x.n.toFixed(1)) : "–"}</td></tr>`).join("")}</tbody></table></div>${xs.some(x => x.atual) ? `<p class="muted">* temporada em andamento.</p>` : ""}` : `<p class="muted">Ainda não jogou o campeonato desde o começo do seu jogo.</p>`);
-  h += `<p class="fcar">Desde 2026: <b>${conta(d.cr[0], "temporada", "temporadas")}</b>, <b>${d.cr[1]}</b> jogos, <b>${d.cr[2]}</b> gols e <b>${d.cr[3]}</b> assistências no campeonato.</p>`;
+  h += `<p class="fcar">Desde ${ANO0}: <b>${conta(d.cr[0], "temporada", "temporadas")}</b>, <b>${d.cr[1]}</b> jogos, <b>${d.cr[2]}</b> gols e <b>${d.cr[3]}</b> assistências no campeonato.</p>`;
   return h;
 }
 // lado a lado: o melhor valor de cada linha fica destacado
@@ -54,7 +55,7 @@ export function fichaComp(p, q) {
     lin("Contrato", a.ct ?? "–", b.ct ?? "–") +
     `<tr class="sep"><th colspan="3">Nesta temporada (campeonato)</th></tr>` + lin("Jogos", a.j, b.j, a.j, b.j, mais) + lin("Gols", a.g, b.g, a.g, b.g, mais) + lin("Assistências", a.a, b.a, a.a, b.a, mais) +
     lin("Média de notas", a.n != null ? virg(a.n.toFixed(1)) : "–", b.n != null ? virg(b.n.toFixed(1)) : "–", a.n, b.n, mais) +
-    `<tr class="sep"><th colspan="3">Desde 2026 (campeonato)</th></tr>` + lin("Temporadas", a.cr[0], b.cr[0]) + lin("Jogos", a.cr[1], b.cr[1], a.cr[1], b.cr[1], mais) + lin("Gols", a.cr[2], b.cr[2], a.cr[2], b.cr[2], mais) + lin("Assistências", a.cr[3], b.cr[3], a.cr[3], b.cr[3], mais) +
+    `<tr class="sep"><th colspan="3">Desde ${ANO0} (campeonato)</th></tr>` + lin("Temporadas", a.cr[0], b.cr[0]) + lin("Jogos", a.cr[1], b.cr[1], a.cr[1], b.cr[1], mais) + lin("Gols", a.cr[2], b.cr[2], a.cr[2], b.cr[2], mais) + lin("Assistências", a.cr[3], b.cr[3], a.cr[3], b.cr[3], mais) +
     `</tbody></table></div>`;
 }
 // candidatos à comparação: os do seu elenco no mesmo setor (e, para o seu jogador, também os do setor)

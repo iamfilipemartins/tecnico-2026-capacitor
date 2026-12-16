@@ -2,7 +2,7 @@
 // Começar guarda antes a carreira que estava aberta (trocando de clube) na lista de jogos salvos.
 import {ScrollView, View} from "react-native";
 import {Redirect, router, useLocalSearchParams} from "expo-router";
-import {CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES} from "@jogo/motor/data/base";
 import {BASE, G} from "@jogo/motor/estado";
 import {forcaXI} from "@jogo/motor/painel";
 import {nomeC} from "@jogo/motor/texto";
@@ -26,7 +26,7 @@ export default function TelaRegras() {
   return (
     <Tela>
       <ScrollView contentContainerStyle={{flexGrow: 1}}>
-        <Cabecalho clube={s} nome={cl.n} linhas={[`Série ${cl.d} de 2026`, `Força ${forcaXI(BASE, s)}`, "Antes do primeiro apito"]} />
+        <Cabecalho clube={s} nome={cl.n} linhas={[`Série ${cl.d} de ${ANO0}`, `Força ${forcaXI(BASE, s)}`, "Antes do primeiro apito"]} />
         <Grama>
           <View role="main" style={{paddingHorizontal: lado, paddingBottom: 32, maxWidth: 960, width: "100%", alignSelf: "center"}}>
             <Secao titulo="Como funciona">

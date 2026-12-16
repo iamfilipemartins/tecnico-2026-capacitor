@@ -94,7 +94,7 @@ export function entressafra(G: Jogo): void {
   // jovens que ainda crescem não perdem força no reequilíbrio (só ganham): assim chegam perto do potencial
   const mover = (s: Sigla, a: number) => { for (const p of G.P) if (p.c === s && a) { const b = a < 0 && (idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte ? 0 : a; if (!b) continue; p.ce = clamp(p.ce + b, 20, 95); p.fx = p.ce; p.f = Math.round(p.ce); p.mx = clamp((p.mx ?? p.ce) + b, p.ce, 97); if ((idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte) p.pot = Math.max(p.pot, Math.round(p.ce)); } };
   for (const s of Object.keys(ajuste)) mover(s, ajuste[s]);
-  // 3b) cada divisão volta à média e à dispersão de 2026: mantém a escala e a distância entre grandes e pequenos
+  // 3b) cada divisão volta à média e à dispersão da base: mantém a escala e a distância entre grandes e pequenos
   G.nivel ||= niveis(G.P.map(p => ({...p, f: p.f})));
   for (const d of ["A", "B"] as const) {
     const x: PorClube<number> = {}; for (const s of G.div[d]) x[s] = forcaTime(G, s);
