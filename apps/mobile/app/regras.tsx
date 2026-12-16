@@ -7,7 +7,7 @@ import {BASE, G} from "@jogo/motor/estado";
 import {forcaXI} from "@jogo/motor/painel";
 import {nomeC} from "@jogo/motor/texto";
 import {comecar} from "../src/jogo";
-import {UI, limpar} from "../src/ui";
+import {UI, abaPadrao, limpar} from "../src/ui";
 import {SV, guardarNaLista} from "../src/salvos";
 import {Barra, Botao, Cabecalho, Grama, Secao, T, Tela, useLado} from "../src/componentes";
 import {Regras} from "../src/telas/regras/Regras";
@@ -19,8 +19,9 @@ export default function TelaRegras() {
   const comecarJa = () => {
     if (G) { guardarNaLista(G); limpar("passo"); }  // a carreira que estava aberta fica na lista de jogos salvos
     Object.assign(SV, {msg: "", lista: false, apagar: null, baseAntes: null});
-    UI.aba = "esc"; UI.ficha = null; UI.fichaCmp = null;
+    UI.ficha = null; UI.fichaCmp = null;
     comecar(s);
+    UI.aba = abaPadrao();  // a escalação, ou o mercado quando a carreira começa na pré-temporada
     router.dismissTo("/jogo");  // trocando de clube, volta à tela do jogo que estava embaixo; senão, abre ela
   };
   return (

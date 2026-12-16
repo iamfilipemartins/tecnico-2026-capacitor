@@ -1,6 +1,6 @@
 // As regras do jogo em tópicos (título e itens), mostradas antes do primeiro jogo e na aba Carreira, na versão web e no app
 import {FINAL_COPA, NOMES} from "@dados";
-import {ACESSO_QUEDA, ANO0, CLUBES} from "./data/base.ts";
+import {ACESSO_QUEDA, ANO0, CLUBES, PRE_TEMPORADA} from "./data/base.ts";
 import {MOT} from "./engine/nucleo.ts";
 
 // base com clubes na Série C: os 4 últimos da B passam uma temporada fora das competições
@@ -130,6 +130,7 @@ export const REGRAS: [string, string[]][] = [
     "Categoria de base: a cada pré-temporada chegam de 2 a 4 jovens de 16 a 18 anos, alguns com potencial alto. Promova ao elenco (contrato de 3 temporadas, salário de jovem) ou libere; quem não subir até a pré-temporada seguinte vai embora.",
     "Empréstimos, só com a janela aberta e até o fim da temporada: ofereça um jogador seu, e até três clubes onde ele jogaria fazem propostas (que pagam o salário e às vezes uma taxa) para você escolher; ou peça emprestado um reserva de outro clube e pague o salário dele. Quem chegou ao clube pode sair por empréstimo em qualquer janela, inclusive na mesma; vendido, só a partir da janela seguinte. Titulares e destaques não são emprestados. Emprestado não pode ser vendido; dá para devolver (ou trazer de volta com a janela aberta) a qualquer momento.",
     "Janelas: a pré-temporada (10 dias, antes de cada temporada) e a janela do meio do ano, entre as rodadas 15 e 25. Só nelas dá para comprar e vender. Agentes livres (jogadores sem clube) podem ser contratados a qualquer momento, só pelo salário.",
+    ...(PRE_TEMPORADA ? [`A carreira começa na pré-temporada de ${ANO0}, com a janela aberta: dá para reforçar o elenco antes da rodada 1. A tabela, a Copa e o calendário de ${ANO0} já estão sorteados.`] : []),
     "Comprar: você propõe o valor da transferência, o salário e a duração do contrato. O clube responde pelo valor: pede mais por titulares e o dobro pelos destaques (os 3 mais fortes do elenco); os negociáveis saem mais barato, e quem está com o caixa negativo vende por menos. O jogador responde pelo salário: clube maior, da Série A ou mais forte atrai e ele aceita menos. Na terceira tentativa sem acordo, o clube encerra a negociação naquela janela. Quando o clube e o jogador aceitam, a compra só acontece quando você confirma, na aba Mercado (o acordo vale até a resposta seguinte).",
     "Vender: liste o jogador como negociável (geralmente quem não vai ser aproveitado) e os clubes que precisam da posição e podem pagar fazem propostas, mais baixas que por quem não está à venda. Os outros também recebem propostas de vez em quando, acima do valor para convencer. Aceite, recuse ou peça mais: o clube responde no dia ou rodada seguinte, sobe até um teto que não mostra ou desiste. Se ele aceitar o que você pediu, a venda só acontece quando você confirma.",
     "As respostas das negociações aparecem na aba Mercado (marcada com um ponto quando há novidade), não na tela do fim do jogo.",

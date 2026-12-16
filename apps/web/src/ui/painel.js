@@ -21,7 +21,7 @@ import {placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
-import {conta, nomeCurto, textoSerieC} from "@jogo/motor/consultas";
+import {conta, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
 
 // público e renda do jogo (tela do fim da partida)
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
@@ -135,7 +135,7 @@ export function pEsc() {
       const idade = idadeEm(p, anoBase(G)), promessa = idade != null && idade <= MOT.cresceAte && p.pot >= p.ce + 3;
       // linha de altura fixa: o mais importante primeiro (o fim pode virar reticências)
       const info = [st, ultimaTemp(G, p) ? "última temporada" : "", p.ep ? "emprestado" : "", insatisfeito(G, p) && !p.ep ? "salário baixo" : "", idade != null ? idade + " anos" : "", promessa ? `pot. ${p.pot}` : "", p.hab.join("/")].filter(Boolean).join(" · ");
-      const fx = faixaDe(p, G.temp), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + faixaSobe(p, G.temp))), seta = p.fx > p.ce + 1 ? '<span class="up" title="em alta">▲</span>' : p.fx < p.ce - 1 ? '<span class="dn" title="em baixa">▼</span>' : "";
+      const fx = faixaDe(p, anoBase(G)), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + faixaSobe(p, anoBase(G)))), seta = p.fx > p.ce + 1 ? '<span class="up" title="em alta">▲</span>' : p.fx < p.ce - 1 ? '<span class="dn" title="em baixa">▼</span>' : "";
       return `<button type="button" class="pr pe${sel.has(p.id) ? " on" : ""}${disp(p) ? "" : " off"}" data-id="${p.id}" aria-pressed="${sel.has(p.id)}"${disp(p) ? "" : " disabled"}><span class="ck">${sel.has(p.id) ? "✓" : ""}</span><span class="psn">${psHTML(p)}${p.cam ? `<b class="num" title="número da camisa">${p.cam}</b>` : ""}</span><span class="nm"><b>${esc(p.n)}${p.f >= 88 ? ' <span class="star">★</span>' : ""}</b><small>${esc(info)}</small></span>${folegoHTML(p)}<span class="f"><span>${selo(p.f)}</span><small title="faixa da forma${seta ? (p.fx > p.ce ? ", em alta" : ", em baixa") : ""}">${seta}${lo}–${hi}</small></span>${statsLinha(p)}</button>`;
     }).join("")}</div>`;
   }
@@ -148,7 +148,7 @@ export function pTab() {
   let h = seg;
   const fim = G.fase === "mercado" && G.final, jog = t[0]?.j || 0, minha = S.divTab === divDe(G, G.clube);
   const estado = fim ? `classificação final de ${G.temp}` : G.fase === "playoff" ? "fase de pontos encerrada · playoff de acesso" : G.fase === "fim" || G.fase === "final" || jog >= 38 ? "classificação final" : jog ? `${jog} de 38 rodadas` : "antes da 1ª rodada";
-  h += `<div class="tb-cab"><h2>Série ${S.divTab} ${G.temp}</h2><span>${estado}</span></div>`;
+  h += `<div class="tb-cab"><h2>Série ${S.divTab} ${temporadaTela(G)}</h2><span>${estado}</span></div>`;
   // próximo jogo do seu time no campeonato (o adversário fica destacado na tabela)
   const px = minha && G.fase === "liga" ? agendaClube().find(x => x.tipo === "liga" && !x.res && !x.passado) : null, adv = px ? (px.h === G.clube ? px.a : px.h) : null;
   if (px) h += `<p class="tb-prox"><span class="muted">Próximo jogo · ${px.r + 1}ª rodada · ${DIAS[px.dt.getDay()]} ${String(px.dt.getDate()).padStart(2, "0")}/${String(px.dt.getMonth() + 1).padStart(2, "0")}</span><b>${sw(px.h)}${esc(nomeC(px.h))} × ${sw(px.a)}${esc(nomeC(px.a))}</b></p>`;

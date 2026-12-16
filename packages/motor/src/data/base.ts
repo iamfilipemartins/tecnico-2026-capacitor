@@ -9,6 +9,8 @@ export const ANO0: number = NOMES.ano ?? 2026;
 export const CLUBES: Record<string, Clube> = Object.fromEntries(CLUBES_TXT.split("\n").map(l => { const [s, n, d, c1, c2, ant] = l.split(","); return [s, {s, n, d, c1, c2, ...(ant ? {ant} : {})}]; }));
 /** regras de acesso e queda da base (NOMES.acessoQueda): sem elas, as do artefato original */
 export const ACESSO_QUEDA = !!NOMES.acessoQueda;
+/** a carreira começa na pré-temporada de ANO0 (NOMES.preTemporada), não na rodada 1 */
+export const PRE_TEMPORADA = !!NOMES.preTemporada;
 // posição mostrada: a mesma para todos os clubes, pelo setor (alguns elencos vinham com ZG, LD, VOL, MEI, PE, PD...)
 export const POS_STD: Record<string, string> = {G: "G", D: "DEF", M: "MC", A: "ATA"};
 // características: lista sem limite ("Fin/Pas/Dri"); aceita também o formato antigo, com duas colunas

@@ -92,9 +92,12 @@ export interface JogoAgenda {
   /** semana com Copa e campeonato */
   dupla?: boolean;
 }
+/** a temporada das telas (tabela, carreira, calendário): a do jogo; na pré-temporada do começo da carreira (sem temporada
+ * jogada), já a que vai começar, com a tabela, a Copa e o calendário dela */
+export const temporadaTela = (G: Jogo): number => G.fase === "mercado" && !G.hist.length ? G.temp + 1 : G.temp;
 /** os jogos do seu clube na temporada, em ordem de data; semana com Copa e campeonato fica marcada */
 export function agendaClube(G: Jogo): JogoAgenda[] {
-  const s = G.clube, d = divDe(G, s), cal = calendario(G)[d], ano = G.temp, xs: JogoAgenda[] = [], C = G.copa;
+  const s = G.clube, d = divDe(G, s), cal = calendario(G)[d], ano = temporadaTela(G), xs: JogoAgenda[] = [], C = G.copa;
   cal.forEach((jogos, r) => {
     const par = jogos.find(([h, a]) => h === s || a === s); if (!par) return;
     const c = r < G.rod ? G.camp[r] : null;

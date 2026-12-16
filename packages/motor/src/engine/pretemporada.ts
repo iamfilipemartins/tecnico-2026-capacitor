@@ -40,10 +40,15 @@ export function fimContratos(G: Jogo): Jogador[] {
   for (const p of meus) liberar(G, p);
   return meus;
 }
+// clube da IA acima do limite do elenco: libera os de menor valor, sem mexer nos setores que estão no mínimo
+export function enxugarElenco(G: Jogo, s: Sigla): void {
+  const el = elencoDe(G, s); if (s === G.clube || el.length <= ECO.max) return;
+  const c = contaSetor(G, s); el.filter(p => c[p.s] > ECO.minSetor[p.s]).sort((a, b) => valorDe(G, a) - valorDe(G, b)).slice(0, el.length - ECO.max).forEach(p => liberar(G, p));
+}
 export function abrirPreTemporada(G: Jogo): void {
   const venc = fimContratos(G); segurarDestaques(G); novaBase(G);
   G.fase = "mercado"; G.merc = {dia: 1, dias: ECO.dias}; G.ofertas = []; fecharJanela(G);
-  for (const s of G.div.A.concat(G.div.B)) { G.cx[s] ??= ECO.caixa0[divDe(G, s)][porte(s)]; const el = elencoDe(G, s); if (s !== G.clube && el.length > ECO.max) { const c = contaSetor(G, s); el.filter(p => c[p.s] > ECO.minSetor[p.s]).sort((a, b) => valorDe(G, a) - valorDe(G, b)).slice(0, el.length - ECO.max).forEach(p => liberar(G, p)); } }
+  for (const s of G.div.A.concat(G.div.B)) { G.cx[s] ??= ECO.caixa0[divDe(G, s)][porte(s)]; enxugarElenco(G, s); }
   for (const s of naSerieC(G)) G.cx[s] ??= ECO.caixa0.C[porte(s)];
   // quem caiu para a Série C perde os melhores; quem voltou dela reforça o elenco
   const sairam = naSerieC(G).length ? debandada(G) : {}, nSai = Object.values(sairam).reduce((a, b) => a + b, 0);
@@ -93,13 +98,15 @@ export function iniciarTemporada(G: Jogo): void {
   for (const p of G.P) Object.assign(p, {am: 0, sus: 0, les: 0, g: 0, j: 0, ca: 0, cv: 0, as: 0, kj: 0, kg: 0, ka: 0, kam: 0, kvm: 0, kac: 0, ksus: 0, lv: 0});
   G.kj = {};
   numerarTodos(G, true);  // números da temporada: os de mais overall escolhem primeiro
-  G.temp++; G.rod = 0; G.fase = "liga"; G.seed = Math.floor(Math.random() * 1e9); G.camp = []; G.po = null; G.ult = null; G.resumo = null; G.draft = null;
+  // carreira que começou na pré-temporada (nenhuma temporada jogada): a tabela e a Copa sorteadas no começo continuam
+  const comeco = !G.hist.length && !!G.copa && G.copa.fase === 0 && !G.copa.res.length;
+  G.temp++; G.rod = 0; G.fase = "liga"; if (!comeco) G.seed = Math.floor(Math.random() * 1e9); G.camp = []; G.po = null; G.ult = null; G.resumo = null; G.draft = null;
   G.nt = {}; G.seq = {}; G.manch = null; G.copaUlt = null; G.copaManch = null; G.posH = [];
   for (const p of G.P) p.dg = 0;
   G.merc = null; G.final = null; G.ofertas = []; G.transf = (G.transf || []).filter(x => x[0] === G.temp);
   if (G.voltaC) delete G.voltaC;
   zerarTabela(G);
-  G.copa = novaCopa(G);
+  if (!comeco) G.copa = novaCopa(G);
   G.esc = escalarAuto(G, G.clube, G.form);
   if (!G.pat || G.pat.temp !== G.temp) novasOfertasPat(G, G.temp);
   patrociniosIA(G);

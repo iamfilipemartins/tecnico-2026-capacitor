@@ -12,6 +12,9 @@ export interface Nomes {
    * perde um pouco, mas guarda o maior overall da carreira (o potencial) e, na temporada seguinte, a faixa da forma vai
    * mais alto. Com a 6ª coluna de CLUBES_TXT, vale também para quem caiu antes da primeira temporada */
   acessoQueda?: boolean;
+  /** a carreira começa na pré-temporada da primeira temporada (janela de transferências aberta, patrocínio e categoria
+   * de base para escolher), não na rodada 1 */
+  preTemporada?: boolean;
   liga: string;
   copa: string;
   /** apelidos para os garotos da categoria de base */

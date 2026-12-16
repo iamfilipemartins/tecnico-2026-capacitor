@@ -14,7 +14,7 @@ import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
 import {confTxt, posAtual} from "@jogo/motor/engine/diretoria";
-import {conta} from "@jogo/motor/consultas";
+import {conta, temporadaTela} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogo, Sigla} from "@jogo/motor/tipos";
 import {agir, depoisDeDesenhar, useJogo} from "../../jogo";
@@ -118,7 +118,7 @@ function Temporada({G}: {G: Jogo}) {
   const c = useCores(), jogos = G.camp.filter(x => x.r), d = destaquesTime(G), n = (r: "V" | "E" | "D") => jogos.filter(x => x.r === r).length;
   return (
     <Cartao style={estilos.sec} testID="temporada">
-      <T v="h2">Temporada {G.temp}</T>
+      <T v="h2">Temporada {temporadaTela(G)}</T>
       {jogos.length ? (
         <>
           <View style={estilos.camp} accessibilityLabel="Resultados da temporada">

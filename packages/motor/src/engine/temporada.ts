@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FINAL_COPA, NOMES} from "@dados";
-import {ACESSO_QUEDA, ANO0, CLUBES} from "../data/base.ts";
+import {ACESSO_QUEDA, ANO0, CLUBES, PRE_TEMPORADA} from "../data/base.ts";
 import {MOT, doClube, elenco, escalarAuto, idadeEm, versaoBase} from "./nucleo.ts";
 import {encerrarPartidas, iniciarPerna, iniciarRodada, rodarAte} from "./rodada.ts";
 import {calendario, classificacao, niveis, rolarJoia, zerarTabela} from "./tabela.ts";
@@ -13,7 +13,7 @@ import {novaBase} from "./categoria-base.ts";
 import {fecharJanela} from "./emprestimos.ts";
 import {financasRodada} from "./publico.ts";
 import {bonusPat, novasOfertasPat, objCumprido, pagarPremio, patrociniosIA} from "./patrocinio.ts";
-import {vencendo} from "./pretemporada.ts";
+import {enxugarElenco, vencendo} from "./pretemporada.ts";
 import {classicoDe} from "./lances.ts";
 import {copaPendente, finalCopa, jogarCopa, naCopa, novaCopa, pernaCopa} from "./copa.ts";
 import {diretoriaFim, diretoriaRodada, novaDiretoria} from "./diretoria.ts";
@@ -51,12 +51,21 @@ export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): J
   iniciarContratos(G);
   if (G.div.C) debandada(G);  // quem começa na Série C acabou de cair: já perdeu os melhores
   novasOfertasPat(G, G.temp); patrociniosIA(G);
-  cobrarManutencao(G, G.temp); novaBase(G);
+  if (!PRE_TEMPORADA) cobrarManutencao(G, G.temp);  // começando na pré-temporada, a manutenção é cobrada quando a temporada começa
+  novaBase(G);
   G.copa = novaCopa(G);
   G.cid = novoCid(clube);
   decidirAposentadorias(G, G.temp);
   G.esc = escalarAuto(G, clube, G.form);
   G.dir = novaDiretoria(G, true);
+  // começo na pré-temporada: o jogo fica como entre duas temporadas (G.temp na anterior, fase "mercado"), com a janela
+  // aberta por ECO.dias dias. Contratos, patrocínio, aposentadorias e a categoria de base já são os de ANO0; a Copa
+  // sorteada e a tabela continuam valendo quando a temporada começa (iniciarTemporada). Como na abertura de toda
+  // pré-temporada, os clubes da IA acima do limite do elenco liberam os de menor valor (o seu fica por sua conta)
+  if (PRE_TEMPORADA) {
+    G.temp = ANO0 - 1; G.fase = "mercado"; G.merc = {dia: 1, dias: ECO.dias};
+    for (const s of G.div.A.concat(G.div.B)) enxugarElenco(G, s);
+  }
   return G;
 }
 const SERIES = ["A", "B", "C"];

@@ -137,7 +137,7 @@ $("painel").addEventListener("click", e => {
   if (t.id === "regrasVolta") { S.regrasDe = null; render(); scrollTo(0, 0); return; }
   if (t.id === "regrasOk" && S.regrasDe) {
     if (G) guardarNaLista(G);  // a carreira que estava aberta fica na lista de jogos salvos
-    setG(novaCarreira(BASE, S.regrasDe, BASE !== BASE0)); S.trocando = false; S.regrasDe = null; S.aba = "esc";
+    setG(novaCarreira(BASE, S.regrasDe, BASE !== BASE0)); S.trocando = false; S.regrasDe = null; S.aba = abaPadrao();  // a escalação, ou o mercado na pré-temporada
     render(); salvar(); scrollTo(0, 0);
   }
   if (t.id === "expGerar") {

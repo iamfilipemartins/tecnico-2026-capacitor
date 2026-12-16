@@ -137,7 +137,9 @@ export function proximaVelocidade(G: Jogo) { G.vel = ({1: 2, 2: 4, 4: 1} as Reco
 export function novaCarreira(base: JogadorBase[], clube: Sigla, custom: boolean): Jogo {
   const G = novoJogo(base, clube, custom);
   G.modo = "prep";
-  G.aviso = "Monte o time aqui e toque em Jogar rodada 1. Antes, escolha o patrocínio na aba Mercado. As regras continuam na aba Carreira.";
+  G.aviso = G.fase === "mercado"
+    ? `Pré-temporada ${G.temp + 1}: a janela de transferências fica aberta por ${G.merc!.dias} dias. Reforce o elenco, promova ou libere os jovens da categoria de base e escolha o patrocínio na aba Mercado. Cada Próximo dia avança um dia (os outros clubes também negociam); Começar já vai direto para a rodada 1. As regras continuam na aba Carreira.`
+    : "Monte o time aqui e toque em Jogar rodada 1. Antes, escolha o patrocínio na aba Mercado. As regras continuam na aba Carreira.";
   return G;
 }
 /** pode assumir o clube: um dos convites depois da demissão, ou um convite no fim da temporada */

@@ -10,7 +10,7 @@ import {confTxt, posAtual} from "@jogo/motor/engine/diretoria";
 import {naFase} from "@jogo/motor/engine/premios";
 import {$, camisa, forcaXI, selo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
-import {textoSerieCInicio} from "@jogo/motor/consultas";
+import {temporadaTela, textoSerieCInicio} from "@jogo/motor/consultas";
 import {linhasTopo} from "./render.js";
 import {regrasHTML} from "./regras.js";
 import {colarCodigo, conta, destaquesTime, historicoHTML} from "./painel.js";
@@ -56,7 +56,7 @@ export function pDem() {
 }
 
 export function pCar() {
-  let h = `<section class="pn sec"><h2>Temporada ${G.temp}</h2>${G.camp.some(c => c.r) ? `<div class="camp" aria-label="Resultados da temporada">${G.camp.filter(c => c.r).map(c => `<span class="${c.r}" title="${esc((c.casa ? "x " : "@ ") + nomeC(c.adv))} ${c.gp}-${c.gc}">${c.r}</span>`).join("")}</div><p class="muted">${conta(G.camp.filter(c => c.r === "V").length, "vitória", "vitórias")}, ${conta(G.camp.filter(c => c.r === "E").length, "empate", "empates")} e ${conta(G.camp.filter(c => c.r === "D").length, "derrota", "derrotas")}.</p>` : '<p class="muted">Nenhum jogo ainda.</p>'}${destaquesTime()}</section>`;
+  let h = `<section class="pn sec"><h2>Temporada ${temporadaTela(G)}</h2>${G.camp.some(c => c.r) ? `<div class="camp" aria-label="Resultados da temporada">${G.camp.filter(c => c.r).map(c => `<span class="${c.r}" title="${esc((c.casa ? "x " : "@ ") + nomeC(c.adv))} ${c.gp}-${c.gc}">${c.r}</span>`).join("")}</div><p class="muted">${conta(G.camp.filter(c => c.r === "V").length, "vitória", "vitórias")}, ${conta(G.camp.filter(c => c.r === "E").length, "empate", "empates")} e ${conta(G.camp.filter(c => c.r === "D").length, "derrota", "derrotas")}.</p>` : '<p class="muted">Nenhum jogo ainda.</p>'}${destaquesTime()}</section>`;
   h = dirHTML() + h;
   h += campanhaHTML();
   h += historicoHTML();

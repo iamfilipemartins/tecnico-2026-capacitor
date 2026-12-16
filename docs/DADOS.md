@@ -68,6 +68,15 @@ dispensado) perde a faixa maior. A 6ª coluna de `CLUBES_TXT` (a série na tempo
 traz a força depois da queda e, no potencial dos jogadores formados, a de antes. Sem `acessoQueda`, valem as regras do
 artefato original (e o jogo salvo fica igual ao dele).
 
+### Começo na pré-temporada
+
+Com `NOMES.preTemporada: true`, a carreira começa na pré-temporada da primeira temporada (`NOMES.ano`), e não na rodada
+1: a janela de transferências fica aberta por `ECO.dias` dias, com o patrocínio e a categoria de base para escolher. O
+jogo fica como entre duas temporadas (`G.temp` na anterior, fase `mercado`); contratos, patrocínio e aposentadorias já
+são os da primeira temporada, e a tabela, a Copa e o calendário sorteados no começo continuam valendo quando ela começa.
+As telas mostram o ano da temporada que vai começar (`temporadaTela`). Sem `preTemporada`, o jogo começa na rodada 1,
+como no artefato original.
+
 ### Outro nome para o jogo
 
 O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):
