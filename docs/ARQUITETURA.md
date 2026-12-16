@@ -41,6 +41,8 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app Re
 ├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar
 ├─ src/ui.ts             estado da tela que passa de uma aba a outra (aba aberta, série da Tabela, ficha do jogador)
 ├─ src/telas/            uma pasta por aba (escalacao, calendario, mercado, tabela, carreira, rodada) e as regras
+├─ src/telas/aovivo/     a partida ao vivo: relógio (relogio.ts chama passo() do motor), painel de LED, narrador,
+│                        barra de controles e painel de trocas; o estado da tela (vv) fica em estado.ts
 ├─ src/componentes/      o kit das telas: texto, súmula, seção, aviso, botões, seletor, segmentos, placar, camisa…
 ├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes
 ├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)

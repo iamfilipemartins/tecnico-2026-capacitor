@@ -93,7 +93,7 @@ abra (o Android pede para permitir instalar de fontes desconhecidas). Com o Andr
 ## App React Native (em construção)
 
 O app de Android e iOS está passando do Capacitor para React Native com [Expo](https://expo.dev), em `apps/mobile`
-(plano em fases; hoje: escolher o clube, jogar as rodadas simuladas de uma vez, e o jogo fica salvo no aparelho).
+(plano em fases; hoje: o jogo inteiro, com todas as abas e a partida ao vivo, e o jogo fica salvo no aparelho).
 Ele usa o mesmo motor e tem um identificador próprio, então dá para instalar junto do app atual.
 
 - **APK:** baixe `tecnico-2026-app-apk` em *Actions › App › Artifacts*. A mesma CI roda o fluxo de ponta a ponta

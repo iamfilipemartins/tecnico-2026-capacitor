@@ -3,7 +3,7 @@
 // tamanho e diminuem até caber o nome mais longo da liga. Versão web: painelLed, ajustarLed e estadioVivo em painel.js,
 // .led/.ltx/.lrow em 07-jogo.css (as letras com a máscara de pontos)
 import {memo, useEffect, useRef, useState} from "react";
-import {AccessibilityInfo, Animated, Platform, StyleSheet, Text, View, type LayoutChangeEvent} from "react-native";
+import {AccessibilityInfo, Animated, Platform, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle} from "react-native";
 import Svg, {Circle, Defs, Path, Pattern, Rect} from "react-native-svg";
 import {ESTADIOS, FINAL_COPA} from "@dados";
 import {CLUBES} from "@jogo/motor/data/base";
@@ -39,7 +39,7 @@ const Pontos = memo(function Pontos({w, h, cima, apagado}: {w: number; h: number
 });
 
 /** letras do painel */
-function L({children, tam, esp = 0.05, style}: {children: string; tam: number; esp?: number; style?: object}) {
+function L({children, tam, esp = 0.05, style}: {children: string; tam: number; esp?: number; style?: StyleProp<TextStyle>}) {
   return <Text numberOfLines={1} ellipsizeMode="clip" style={[estilos.ltx, {fontSize: tam, letterSpacing: esp * tam}, style]}>{children}</Text>;
 }
 /** o GOOOL! piscando (0,6 s: metade aceso, metade quase apagado), no mesmo ritmo mesmo se o painel redesenhar */
@@ -51,9 +51,9 @@ function Pisca({children}: {children: string}) {
       if (!vivo || reduz) return;
       // passo(x, d): o brilho vai a x depois de d ms; o ciclo começa aceso. fase: onde o relógio da página está no ciclo
       const nativo = Platform.OS !== "web", passo = (x: number, d: number) => Animated.timing(v, {toValue: x, duration: 0, delay: d, useNativeDriver: nativo});
-      const fase = performance.now() % 600, ciclo = () => Animated.sequence([passo(1, 0), passo(0.12, 300), passo(0.12, 300)]);
+      const fase = performance.now() % 600, ciclo = Animated.sequence([passo(1, 0), passo(0.12, 300), passo(0.12, 300)]);
       const entrada = fase < 300 ? Animated.sequence([passo(1, 0), passo(0.12, 300 - fase), passo(0.12, 300)]) : Animated.sequence([passo(0.12, 0), passo(0.12, 600 - fase)]);
-      laco = Animated.sequence([entrada, Animated.loop(ciclo())]);
+      laco = Animated.sequence([entrada, Animated.loop(ciclo)]);
       laco.start();
     });
     return () => { vivo = false; laco?.stop(); };

@@ -1,7 +1,8 @@
-# Ponta a ponta no emulador Android (CI: .github/workflows/app.yml): escolher um clube, jogar a primeira rodada,
-# sair do app e abrir de novo, e o jogo continua de onde parou; depois passa por todas as abas
+# Ponta a ponta no emulador Android (CI: .github/workflows/app.yml): escolher um clube, jogar a primeira rodada ao vivo
+# com uma substituição (Trocas, quem entra, Continuar) e pular para o fim, sair do app e abrir de novo, e o jogo continua
+# de onde parou; depois passa por todas as abas
 appId: io.github.iamfilipemartins.tecnico2026.novo
-name: Escolher clube, jogar a rodada, fechar e reabrir
+name: Escolher clube, jogar a rodada ao vivo com uma substituição, fechar e reabrir
 ---
 - launchApp:
     clearState: true
@@ -22,6 +23,30 @@ name: Escolher clube, jogar a rodada, fechar e reabrir
 - takeScreenshot: 2-jogo
 - tapOn:
     id: "jogar"
+# a rodada começa ao vivo: Trocas para o jogo e abre o painel de substituição (com uma lesão, ele já está aberto e o
+# botão Trocas some)
+- extendedWaitUntil:
+    visible:
+      id: "vivoLed"
+    timeout: 30000
+- takeScreenshot: 3-aovivo
+- tapOn:
+    id: "vivoTrocas"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "troca-entra-.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "troca-entra-.*"
+    index: 0
+- assertVisible: "Trocas 1/5"
+- takeScreenshot: 4-troca
+- tapOn:
+    id: "vivoSeguir"
+- tapOn:
+    id: "vivoPular"
 - extendedWaitUntil:
     visible: "Siga para a próxima rodada"
     timeout: 60000
@@ -32,7 +57,7 @@ name: Escolher clube, jogar a rodada, fechar e reabrir
       id: "resultados"
     direction: DOWN
     timeout: 20000
-- takeScreenshot: 3-rodada
+- takeScreenshot: 5-rodada
 # vai para segundo plano (o app grava o que falta) e é fechado
 - pressKey: Home
 - waitForAnimationToEnd:
@@ -47,7 +72,7 @@ name: Escolher clube, jogar a rodada, fechar e reabrir
 - extendedWaitUntil:
     visible: "Jogar rodada 2"
     timeout: 30000
-- takeScreenshot: 4-reaberto
+- takeScreenshot: 6-reaberto
 - tapOn:
     id: "aba-cal"
 - tapOn:
@@ -58,4 +83,4 @@ name: Escolher clube, jogar a rodada, fechar e reabrir
     id: "aba-car"
 - tapOn:
     id: "aba-esc"
-- takeScreenshot: 5-abas
+- takeScreenshot: 7-abas

@@ -1,6 +1,6 @@
 // Uma partida ao vivo no app (export web), com o relógio da página nas mãos do teste (page.clock): começar o jogo, pausar
-// (o relógio para), fazer uma substituição, mudar a velocidade, chegar ao intervalo, começar o 2º tempo e ouvir o apito
-// final. Lesões e goleiro expulso, se acontecerem, são resolvidos no painel de trocas. Nenhum erro no console.
+// (o relógio para), fazer uma substituição, mudar a velocidade, ir para segundo plano e voltar (o jogo fica pausado),
+// chegar ao intervalo, começar o 2º tempo e ouvir o apito final. Lesões e goleiro expulso, se acontecerem, são resolvidos no painel de trocas. Nenhum erro no console.
 import {expect, test} from "@playwright/test";
 
 /** o minuto e a situação do painel de LED ("Tempestade 0, Minuano 1 · pausado, 12 minutos") */
@@ -18,20 +18,23 @@ async function resolverPendencia(page) {
   }
   return false;
 }
+/** com uma troca obrigatória esperando, faz a troca e a bola volta a rolar */
+async function semPendencia(page) {
+  if (!(await page.getByText("Escolha quem entra no painel de trocas.").count())) return;
+  await resolverPendencia(page);
+  if ((await texto(page, "vivoSeguir")) === "Continuar") await page.getByTestId("vivoSeguir").click();
+}
 /** anda o relógio até a condição valer, resolvendo as trocas obrigatórias pelo caminho */
 async function andarAte(page, cond, passo = 500) {
   for (let i = 0; i < 200; i++) {
     if (await cond()) return;
-    if (await page.getByText("Escolha quem entra no painel de trocas.").count()) {
-      await resolverPendencia(page);
-      if ((await texto(page, "vivoSeguir")) === "Continuar") await page.getByTestId("vivoSeguir").click();
-    }
+    await semPendencia(page);
     await page.clock.runFor(passo);
   }
   throw new Error("o relógio não chegou lá");
 }
 
-test("partida ao vivo: pausa, troca, velocidade, intervalo e apito final", async ({page}) => {
+test("partida ao vivo: pausa, troca, velocidade, segundo plano, intervalo e apito final", async ({page}) => {
   const erros = [];
   page.on("pageerror", e => erros.push(e.message));
   page.on("console", m => { if (m.type() === "error") erros.push(m.text()); });
@@ -52,6 +55,7 @@ test("partida ao vivo: pausa, troca, velocidade, intervalo e apito final", async
 
   // 1x: um minuto a cada 0,25 s
   await andarAte(page, async () => (await painel(page)).m >= 8, 250);
+  await semPendencia(page);
   await page.getByTestId("vivoPausa").click();
   await expect(page.getByTestId("vivoSeguir")).toHaveText("Continuar");
   const parado = await painel(page);
@@ -74,11 +78,24 @@ test("partida ao vivo: pausa, troca, velocidade, intervalo e apito final", async
   await page.getByTestId("vivoVel").click();
   await expect(page.getByTestId("vivoVel")).toHaveText("4x");
 
-  // continua até o intervalo (4x: um minuto a cada 62,5 ms)
+  // continua até o intervalo
   await page.getByTestId("vivoSeguir").click();
   await expect(page.getByTestId("vivoPausa")).toBeVisible();
-  await page.clock.runFor(625);
-  expect((await painel(page)).m).toBeGreaterThanOrEqual(parado.m + 8);
+  // 4x: um minuto a cada 62,5 ms (a festa de um gol segura o relógio por 2 s: vale uma janela sem gol)
+  let quatro = false;
+  for (let i = 0; i < 30 && !quatro; i++) { await semPendencia(page); const m0 = (await painel(page)).m; await page.clock.runFor(250); quatro = (await painel(page)).m - m0 === 4; }
+  expect(quatro).toBe(true);
+
+  // o app vai para segundo plano: o relógio para e o jogo fica pausado; de volta, ele espera o Continuar
+  await semPendencia(page);
+  const visivel = v => page.evaluate(v => { Object.defineProperty(document, "visibilityState", {configurable: true, get: () => v}); document.dispatchEvent(new Event("visibilitychange")); }, v);
+  await visivel("hidden");
+  await expect(page.getByTestId("vivoSeguir")).toHaveText("Continuar");
+  const fundo = (await painel(page)).m;
+  await visivel("visible");
+  await page.clock.runFor(3000);
+  expect((await painel(page)).m).toBe(fundo);
+  await page.getByTestId("vivoSeguir").click();
   await andarAte(page, async () => (await texto(page, "vivoSeguir")) === "Começar 2º tempo");
   expect((await painel(page)).r).toContain("intervalo, 45 minutos");
   await page.clock.runFor(3000);

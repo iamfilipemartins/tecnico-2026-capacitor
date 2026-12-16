@@ -61,7 +61,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
             {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
           </View>
         </SuperficieCtx.Provider>
-        <View ref={troca} collapsable={false} style={estilos.troca}>{vv.painel ? <PainelTrocas /> : null}</View>
+        <View ref={troca} collapsable={false}>{vv.painel ? <PainelTrocas /> : null}</View>
       </View>
       <Bloco titulo="Escalações"><Escalacoes G={G} j={P} /></Bloco>
       {(d === "A" ? ["A", "B"] as const : ["B", "A"] as const).filter(x => V[x].length > (x === d ? 1 : 0)).map(x => (
@@ -117,7 +117,6 @@ const estilos = StyleSheet.create({
   sec: {marginTop: 26},
   placar: {borderRadius: 18, overflow: "hidden"},
   nada: {paddingVertical: 10, paddingHorizontal: 14},
-  troca: {},
   asst: {marginTop: 14, marginHorizontal: 4, marginBottom: 8, fontFamily: texto(600), fontSize: 15, lineHeight: 20},
   asstN: {marginTop: 8, marginHorizontal: 4}
 });
