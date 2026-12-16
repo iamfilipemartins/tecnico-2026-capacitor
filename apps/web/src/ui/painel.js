@@ -20,6 +20,7 @@ import {placarDisputa} from "./narrador.js";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
+import {conta, nomeCurto} from "@jogo/motor/consultas";
 
 // público e renda do jogo (tela do fim da partida)
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
@@ -102,7 +103,7 @@ export const LINHAS_CAMPO = `<svg class="cal" viewBox="0 0 100 118" preserveAspe
   <rect x="3" y="2.5" width="94" height="113" vector-effect="non-scaling-stroke"/><path d="M3 59H97" vector-effect="non-scaling-stroke"/><ellipse cx="50" cy="59" rx="11" ry="9.3" vector-effect="non-scaling-stroke"/>
   <path d="M24 2.5V19H76V2.5M37 2.5V8H63V2.5M41 19Q50 26 59 19M24 115.5V99H76V115.5M37 115.5V110H63V115.5M41 99Q50 92 59 99" vector-effect="non-scaling-stroke"/></g></svg>`;
 // nome curto (campinho e cobradores): "Juan Rios" vira "J. Rios"; sobrenome longo fica sozinho
-export const nomeCurto = n => { const w = n.split(" ").filter(Boolean), u = w[w.length - 1]; return n.length <= 9 || w.length < 2 ? n : u.length <= 7 ? `${w[0][0]}. ${u}` : u; };
+export {nomeCurto, conta};
 export function campinhoHTML(ids) {
   const c = CLUBES[G.clube], cor = txt(c.c1), por = {G: [], D: [], M: [], A: []};
   for (const id of ids) por[G.P[id].s]?.push(G.P[id]);
@@ -174,7 +175,6 @@ export function pTab() {
 // abrir o arquivo do jogo (o campo de arquivo fica escondido atrás de um botão) e colar um código
 export const botaoAbrir = `<label class="botao" for="impArq">Abrir arquivo do jogo</label><input class="arq" type="file" id="impArq" accept=".json,application/json,.txt,text/plain">`;
 export const colarCodigo = `<textarea id="impJogo" spellcheck="false" placeholder="Cole aqui o código do jogo (começa com T26)."></textarea><div class="tools"><button type="button" id="impCarregar">Carregar código</button></div>`;
-export const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 // quem mais fez gols e quem mais jogou no seu time nesta temporada
 export function destaquesTime() {
   const gt = p => (p.g || 0) + (p.kg || 0), el = elenco(G, G.clube), art = el.filter(p => gt(p) > 0).sort((a, b) => gt(b) - gt(a) || jogosTemp(a) - jogosTemp(b))[0], mais = el.filter(p => jogosTemp(p) > 0).sort((a, b) => jogosTemp(b) - jogosTemp(a) || b.f - a.f)[0];

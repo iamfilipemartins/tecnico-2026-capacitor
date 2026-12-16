@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {ESTADIOS} from "@dados";
 import {G} from "../estado.js";
-import {MOT, faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
+import {faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
 import {classificacao} from "@jogo/motor/engine/tabela";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {ultimaTemp} from "@jogo/motor/engine/entressafra";
@@ -17,11 +17,10 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {psHTML} from "./render.js";
 import {previsaoHTML} from "./negociacoes.js";
 import {conta} from "./painel.js";
+import {cresceAinda as cresceAindaDe, mi, potCarreira as potCarreiraDe, salCurto, semAcento} from "@jogo/motor/consultas";
 
 // ---------- aba Mercado: caixa, propostas, contratos, busca de jogadores e agentes livres ----------
-export const mi = x => isFinite(x) ? reais(x) : "–";
-export const salCurto = x => x >= 1000 ? `${virg1(x / 1000)} mi` : `${x} mil`;
-export const semAcento = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export {mi, salCurto, semAcento};
 // estado da aba (não vai para o jogo salvo)
 export const mv = {aba: "elenco", sel: null, set: "A", fil: "todos", nome: "", msg: "", conf: null, pre: null, pot: 0, ord: "forca", lim: 50};
 export const ORD_MERC = [["forca", "Overall"], ["pot", "Potencial"], ["novos", "Mais novos"], ["velhos", "Mais velhos"]];
@@ -102,8 +101,8 @@ export function patHTML() {
 }
 // linha de jogador do mercado: posição, nome, força e três colunas (contrato, salário e valor; ou pedido, salário e valor)
 // potencial: o maior overall da carreira. Até os 23 anos, o teto que pode alcançar crescendo; depois, o maior que já teve
-export const cresceAinda = p => { const i = idadeEm(p, anoBase(G)); return i != null && i <= MOT.cresceAte; };
-export const potCarreira = p => Math.max(Math.round(p.ce), Math.round(p.mx ?? p.ce), cresceAinda(p) ? p.pot : 0);
+export const cresceAinda = p => cresceAindaDe(G, p);
+export const potCarreira = p => potCarreiraDe(G, p);
 // overall (com a faixa que pode atingir na temporada, pela forma) e potencial da carreira
 export function ovPotHTML(p) {
   const fx = faixaDe(p, anoBase(G)), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + fx)), pt = potCarreira(p);

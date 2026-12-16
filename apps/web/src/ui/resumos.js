@@ -20,9 +20,10 @@ import {balancoHTML, mi} from "./mercado.js";
 import {conta, nomeCurto, pubHTML} from "./painel.js";
 import {MESES_L} from "./calendario.js";
 import {ofertaClube} from "./diretoria.js";
+import {capEsc as capEscDe, faixaNota, mediaNota as mediaNotaDe, virg} from "@jogo/motor/consultas";
 
 // ---------- v40: estatísticas da partida, notas, manchetes, Copa, prêmios e histórico ----------
-export const virg = x => String(x).replace(".", ",");
+export {virg, faixaNota};
 // estatísticas do jogo: posse, finalizações, no alvo, chances claras, pênaltis e cartões (mandante à esquerda)
 export function estatHTML(j, vivo) {
   const S = j.st; if (!S) return "";
@@ -35,7 +36,6 @@ export function estatHTML(j, vivo) {
     linha("Cartões", `${cart("h", "am")}<i class="cartao am"></i> ${cart("h", "vm")}<i class="cartao vm"></i>`, `${cart("a", "am")}<i class="cartao am"></i> ${cart("a", "vm")}<i class="cartao vm"></i>`) + `</div>`;
 }
 // nota do jogo (0 a 10) com a cor da faixa
-export const faixaNota = n => n >= 8 ? 1 : n >= 7 ? 2 : n >= 6.5 ? 3 : n >= 6 ? 4 : n >= 5 ? 5 : 6;
 export const notaHTML = (n, craque) => `<span class="f nt n-${faixaNota(n)}${craque ? " cq" : ""}" title="${craque ? "craque do jogo · " : ""}nota ${virg(n.toFixed(1))}">${virg(n.toFixed(1))}</span>`;
 // legenda das cores das notas (embaixo das escalações do fim do jogo)
 export const legendaNotas = () => `<div class="ntleg" aria-label="Cores das notas"><span>Notas</span>${[[8, "8+"], [7, "7"], [6.5, "6,5"], [6, "6"], [5, "5"], [4, "<5"]].map(([n, t]) => `<i class="nt n-${faixaNota(n)}">${t}</i>`).join("")}</div>`;
@@ -101,7 +101,7 @@ export function premiosHTML(R) {
 }
 // cobradores (aba Escalação): pênaltis e faltas; automático = o melhor batedor em campo
 // capitão da escalação: o escolhido (se for titular) ou o automático
-export const capEsc = () => { const xi = G.esc.filter(id => G.P[id]); return G.cap != null && xi.includes(G.cap) ? G.cap : xi.length ? capitaoAuto(G, xi) : null; };
+export const capEsc = () => capEscDe(G);
 export function cobradoresHTML() {
   const ids = G.esc.filter(id => G.P[id] && G.P[id].s !== "G").sort((x, y) => notaBatedor(G.P[y]) - notaBatedor(G.P[x]));
   const auto = ids[0] != null ? nomeCurto(G.P[ids[0]].n) : "";
@@ -113,7 +113,7 @@ export function cobradoresHTML() {
     `<details class="ordpen"><summary>Ordem na disputa de pênaltis</summary><div class="tat-sel ord">${ordSel}</div><p class="muted">Quem não estiver em campo é pulado; depois dos escolhidos, batem os melhores finalizadores.</p></details>`;
 }
 // média de notas na temporada (campeonato)
-export const mediaNota = p => { const x = G.nt?.[p.id]; return x && x[1] ? x[0] / x[1] : null; };
+export const mediaNota = p => mediaNotaDe(G, p);
 // embaixo do placar: no confronto da Copa, a ida e a volta; no jogo da volta, o agregado; e os pênaltis
 export const notasRes = j => [...(j.legs ? [`ida ${j.legs[0][0]}-${j.legs[0][1]}`, `volta ${j.legs[1][0]}-${j.legs[1][1]}`] : j.pi && j.gh != null ? [`agr. ${j.pi[0] + j.gh}-${j.pi[1] + j.ga}`] : j.agr ? [`agr. ${j.agr[0]}-${j.agr[1]}`] : []), ...(j.pen ? [`pên. ${j.pen.h}-${j.pen.a}`] : [])];
 export const listaRes = (js, agora) => `<ul class="res">${js.map(j => { const ns = notasRes(j), cl = [j.h === G.clube || j.a === G.clube ? "eu" : "", ns.length ? "lpen" : "", agora != null && j.ev?.some(e => e[1] === "gol" && e[0] >= agora - 2) ? "gol" : ""].filter(Boolean).join(" ");

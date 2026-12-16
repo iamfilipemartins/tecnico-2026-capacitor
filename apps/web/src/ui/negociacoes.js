@@ -16,10 +16,11 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {psHTML} from "./render.js";
 import {ORD_MERC, linhaMerc, mi, mv, ovPotHTML, potCarreira, salCurto, semAcento} from "./mercado.js";
 import {conta} from "./painel.js";
+import {negDe as negDeDe, temporadas} from "@jogo/motor/consultas";
 
 // ---------- negociações: propostas enviadas (compras, contratações e renovações) e recebidas ----------
 export const nmLinha = (p, txt) => `<span class="nm"><b>${esc(p.n)}</b><small>${txt}</small></span>`;
-export const temporadas = n => n === 1 ? "1 temporada" : `${n} temporadas`;
+export {temporadas};
 export function negHTML() {
   const xs = (G.neg || []).filter(x => x.st === "env" || x.st === "contra" || x.st === "acordo" || (x.tk === G.tick && (x.st === "rec" || x.st === "ok")));
   const os = G.ofertas || [], rs = G.resp && G.resp.tk === G.tick ? G.resp.xs : [];
@@ -88,7 +89,7 @@ export function selAnos(id, p, renova) {
   const ops = (renova ? [0] : []).concat([1, 2, 3, 4, 5]).filter(n => ini + n <= ab + 4 && (n || renova));
   return `<select id="${id}">${ops.map(n => `<option value="${n}"${n === pad ? " selected" : ""}>${!n ? `Só o salário` : renova ? `Até ${ini + n} (+${n})` : `Até ${ini + n} (${temporadas(n)})`}</option>`).join("")}</select>`;
 }
-export const negDe = (id, t) => (G.neg || []).find(x => x.id === id && x.t === t && (x.st === "env" || x.st === "contra" || x.st === "acordo" || x.fim));
+export const negDe = (id, t) => negDeDe(G, id, t);
 // linha do seu elenco: contrato, salário e valor
 export const colsMeu = p => {
   const ja = ultimoAno(G, p) && ["fim", "mercado"].includes(G.fase) && p.ct <= G.temp;

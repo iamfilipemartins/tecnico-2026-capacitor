@@ -1,8 +1,7 @@
 // Cabeçalho: gramado cortado em faixas, a camisa do clube e uma faixa listrada nas cores dele, como um cachecol
-// (versão web: apps/web/src/ui/estilos/02-cabecalho.css)
+// (versão web: apps/web/src/ui/estilos/02-cabecalho.css). A faixa da barra de status fica com a Tela.
 import {StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Polygon} from "react-native-svg";
-import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {CLUBES} from "@jogo/motor/data/base";
 import type {Sigla} from "@jogo/motor/tipos";
 import {Camisa} from "./Camisa";
@@ -20,10 +19,10 @@ function Bola({tam}: {tam: number}) {
 }
 
 export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: string; linhas: string[]}) {
-  const c = useCores(), topo = useSafeAreaInsets().top, cl = clube ? CLUBES[clube] : null;
+  const c = useCores(), cl = clube ? CLUBES[clube] : null;
   return (
     <View accessibilityRole="header">
-      <View style={[estilos.campo, {paddingTop: topo + 18}]}>
+      <View style={[estilos.campo, {paddingTop: 18}]}>
         <View style={StyleSheet.absoluteFill} accessible={false}>
           <View style={estilos.faixas}>{Array.from({length: FAIXAS}, (_, i) => <View key={i} style={{width: LARG, backgroundColor: i % 2 ? c.g2 : c.g1}} />)}</View>
         </View>
