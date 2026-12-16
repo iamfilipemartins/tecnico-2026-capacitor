@@ -800,6 +800,8 @@ export interface Jogo {
   modo?: "prep" | "jogo";
   /** velocidade do jogo ao vivo: 1, 2 ou 4 */
   vel?: number;
+  /** replay dos gols no jogo ao vivo: 0 (ou ausente) todos, 1 só os do seu time, 2 desligado */
+  rep?: number;
 }
 
 /** resposta de uma ação do técnico (investir, assinar patrocínio, promover da base...): o erro (nada mudou) ou o que fez */

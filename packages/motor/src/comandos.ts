@@ -130,6 +130,9 @@ export function ordemPenaltis(G: Jogo, i: number, v: Id | null) {
 
 /** velocidade do jogo ao vivo: 1x, 2x e 4x (vale para os próximos jogos também) */
 export function proximaVelocidade(G: Jogo) { G.vel = ({1: 2, 2: 4, 4: 1} as Record<number, number>)[G.vel || 1]; return G.vel; }
+/** replay dos gols no jogo ao vivo: de quais gols (o nome de cada opção, na ordem de G.rep) */
+export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado"] as const;
+export function escolherReplay(G: Jogo, k: number) { if (k > 0 && k < REPLAYS.length) G.rep = k; else delete G.rep; }
 
 // ---------- carreira ----------
 

@@ -1,0 +1,162 @@
+// O replay do gol (src/replay.ts): cada frase de "como saiu o gol" do narrador tem a sua jogada, e o roteiro de cada uma
+// fecha: os tempos andam para a frente, todo mundo fica dentro do campo, a bola termina na rede e quem a frase cita está em
+// cena. Com uma temporada jogada, todo gol tem roteiro, sempre o mesmo para o mesmo lance.
+import {writeFileSync} from "node:fs";
+import {beforeAll, describe, expect, test} from "vitest";
+import {motorNovo} from "../motor.js";
+
+let M, R, N, C, A, Ro, Q, B;
+beforeAll(async () => {
+  M = await motorNovo();
+  R = await import("../../src/replay.ts");
+  N = await import("../../src/narrador.ts");
+  C = await import("../../src/comandos.ts");
+  A = await import("../../src/aovivo.ts");
+  Ro = await import("../../src/engine/rodada.ts");
+  Q = await import("../../src/consultas.ts");
+  B = await import("../../src/data/base.ts");
+});
+const temB = g => g.endsWith(".com") || g === "pas" || g === "driAst";
+// o que o roteiro de uma jogada precisa cumprir, espelhado ou não
+function confere(cena, onde) {
+  const {atores, bola, tGol, gx, dur, toques} = cena;
+  expect(dur, onde).toBeGreaterThan(1500); expect(dur, onde).toBeLessThan(4600);
+  expect(tGol, onde).toBeGreaterThan(0.2); expect(tGol, onde).toBeLessThan(0.82);
+  expect(gx, onde).toBeGreaterThan(R.CAMPO.gol[0] + 0.3); expect(gx, onde).toBeLessThan(R.CAMPO.gol[1] - 0.3);
+  for (const t of toques) { expect(t, onde).toBeGreaterThanOrEqual(0); expect(t, onde).toBeLessThanOrEqual(tGol + 1e-6); }
+  expect(atores.filter(a => a.papel === "a").length, onde).toBe(1);
+  expect(atores.filter(a => a.papel === "g").length, onde).toBe(1);
+  expect(atores.length, onde).toBeLessThanOrEqual(11);
+  expect(new Set(atores.map(a => a.k)).size, onde).toBe(atores.length);
+  for (const a of atores) {
+    expect(a.q[0][0], onde).toBe(0);
+    for (let j = 0; j < a.q.length; j++) {
+      const [t, x, y] = a.q[j];
+      if (j) expect(t, `${onde} ${a.k}`).toBeGreaterThanOrEqual(a.q[j - 1][0]);
+      expect(t, onde).toBeLessThanOrEqual(1);
+      expect(x, `${onde} ${a.k} x`).toBeGreaterThanOrEqual(1); expect(x, `${onde} ${a.k} x`).toBeLessThanOrEqual(99);
+      expect(y, `${onde} ${a.k} y`).toBeGreaterThanOrEqual(1.4); expect(y, `${onde} ${a.k} y`).toBeLessThanOrEqual(R.CAMPO.fundo);
+      // ninguém se teletransporta: no máximo 75 unidades por segundo (51 m/s na escala da cena, acelerada)
+      if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; if (dt > 0) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} ${a.k} em ${t}`).toBeLessThan(75); else expect(Math.hypot(x - x0, y - y0), `${onde} ${a.k} em ${t}`).toBeLessThan(0.2); }
+    }
+  }
+  expect(bola[0][0], onde).toBe(0);
+  for (let j = 1; j < bola.length; j++) {
+    const [t, x, y, h] = bola[j], [t0, x0, y0] = bola[j - 1], dt = (t - t0) * dur / 1000;
+    expect(t, `${onde} bola`).toBeGreaterThanOrEqual(t0);
+    expect(h, onde).toBeGreaterThanOrEqual(0); expect(h, onde).toBeLessThanOrEqual(1.3);
+    expect(x, `${onde} bola x`).toBeGreaterThanOrEqual(0); expect(x, `${onde} bola x`).toBeLessThanOrEqual(100);
+    expect(y, `${onde} bola y`).toBeLessThanOrEqual(R.CAMPO.fundo);
+    // antes do gol a bola fica dentro do campo; e não salta de um lugar para outro
+    if (t < tGol - 1e-6) expect(y, `${onde} bola em ${t}`).toBeGreaterThanOrEqual(0);
+    if (dt > 0.012) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} bola em ${t}`).toBeLessThan(260);
+    else expect(Math.hypot(x - x0, y - y0), `${onde} bola em ${t}`).toBeLessThan(1.2);
+  }
+  // cruza a linha entre as traves na hora do gol e termina na rede
+  const q = R.quadroEm(cena, tGol).bola, f = bola[bola.length - 1];
+  expect(Math.abs(q[1]), onde).toBeLessThan(0.3); expect(Math.abs(q[0] - gx), onde).toBeLessThan(0.6);
+  expect(f[2], onde).toBeLessThan(0); expect(f[2], onde).toBeGreaterThan(-R.CAMPO.rede);
+  // quem marca é o último do time dele a tocar na bola: está perto dela no último toque
+  const ult = toques[toques.length - 1], qa = R.quadroEm(cena, ult), ia = atores.findIndex(a => a.papel === "a");
+  expect(Math.hypot(qa.atores[ia][0] - qa.bola[0], qa.atores[ia][1] - qa.bola[1]), `${onde} último toque`).toBeLessThan(cena.jogada.includes("x:desvio") || cena.jogada.includes("fal:desvio") || cena.jogada.includes("fal:quica") ? 40 : 6.5);
+}
+
+describe("tabela de jogadas", () => {
+  test("uma jogada para cada frase de gol, nas mesmas listas", () => {
+    const lista = R.frasesComJogada();
+    expect(lista.length).toBe(144);
+    for (const g of Object.keys(R.JOGADAS)) { const [j, m] = g.split("."); expect(R.JOGADAS[g].length, g).toBe((m ? N.NARRA.gol[j][m] : N.NARRA.gol[j]).length); }
+    for (const x of lista) expect(x.jogada, x.frase).toMatch(/^(cruz|sobra|reb|pas|solo|da|erro|pen|fal):/);
+  });
+  test("a jogada combina com o que a frase diz", () => {
+    for (const {frase, jogada, grupo} of R.frasesComJogada()) {
+      const f = frase.toLowerCase();
+      if (grupo === "pen") expect(jogada, frase).toMatch(/^pen:/);
+      else if (grupo === "fal") expect(jogada, frase).toMatch(/^fal:/);
+      else {
+        if (/cabe[cç]|testa|de cabeça|pelo alto|peixinho/.test(f) && !f.includes("ajeita de cabeça")) expect(jogada, frase).toMatch(/x:(cab|peixe)/);
+        if (/escanteio/.test(f)) expect(jogada, frase).toMatch(/:esc:/);
+        if (/lateral cobrado/.test(f)) expect(jogada, frase).toMatch(/:lat:/);
+        if (/da direita/.test(f)) expect(jogada, frase).toContain("@D");
+        if (/da esquerda|pela esquerda/.test(f)) expect(jogada, frase).toContain("@E");
+        if (/\{g\} (solta|rebate|espalma)/.test(f)) expect(jogada, frase).toMatch(/^reb:/);
+        if (/saída de \{g\}/.test(f)) expect(jogada, frase).toMatch(/:sai$/);
+        if (/no ângulo/.test(f)) expect(jogada, frase).toMatch(/:angz?( |$)/);
+        if (/dribla \{g\}|dribla o goleiro/.test(f)) expect(jogada, frase).toContain("driG");
+        if (/lança|lançamento/.test(f)) expect(jogada, frase).toMatch(/pas:(lanca|lanca40|vira|divide)/);
+      }
+    }
+  });
+  test("todo roteiro fecha, vindo da esquerda ou da direita", () => {
+    const todas = [];
+    for (const {grupo, k, frase, jogada} of R.frasesComJogada()) for (const sd of [1, 2, 3, 4, 5, 6]) {
+      const cena = R.montarCena(jogada, N.semente("teste", grupo, k, sd), temB(grupo)), onde = `${grupo}[${k}] ${jogada} (${sd})`;
+      confere(cena, onde);
+      // quem a frase cita está em cena; sem passe, ninguém faz o papel de quem deu o passe
+      expect(cena.atores.some(a => a.papel === "b"), onde).toBe(frase.includes("{b}"));
+      if (sd === 1) todas.push({grupo, k, frase, ...cena});
+    }
+    if (process.env.REPLAY_SAIDA) writeFileSync(process.env.REPLAY_SAIDA, JSON.stringify(todas));
+  });
+  test("o lado que a frase diz", () => {
+    for (const sd of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const d = R.montarCena(R.JOGADAS["cab.com"][3], sd, true), e = R.montarCena(R.JOGADAS["cab.com"][5], sd, true);
+      expect(d.atores.find(a => a.papel === "b").q[0][1]).toBeGreaterThan(70);
+      expect(e.atores.find(a => a.papel === "b").q[0][1]).toBeLessThan(30);
+    }
+    const lados = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(sd => R.montarCena(R.JOGADAS["cab.com"][0], sd, true).atores.find(a => a.papel === "b").q[0][1] < 50));
+    expect(lados.size).toBe(2);
+  });
+});
+
+describe("as camisas da cena", () => {
+  test("em qualquer jogo entre dois clubes, os dois times e o goleiro não se confundem", () => {
+    const CL = B.CLUBES, ss = Object.keys(CL);
+    expect(ss.length).toBeGreaterThan(30);
+    for (const h of ss) for (const a of ss) if (h !== a) for (const l of ["h", "a"]) {
+      const c = R.coresDaCena({h, a}, l), onde = `${h}x${a} ${l}`;
+      expect(c[l === "h" ? "at" : "def"], onde).toEqual([CL[h].c1, CL[h].c2]);  // o mandante joga com a sua camisa
+      expect(Q.distCor(c.at[0], c.def[0]), onde).toBeGreaterThan(38);
+      for (const k of [c.at[0], c.def[0]]) expect(Q.distCor(c.gol, k), onde).toBeGreaterThan(38);
+      expect(Q.distCor(c.gol, "#2f7a3d"), onde).toBeGreaterThan(28);  // nem com o gramado
+    }
+  });
+});
+
+describe("os gols de uma temporada", () => {
+  test("todo gol tem roteiro, com quem marcou, quem deu o passe e o goleiro; o mesmo lance, a mesma cena", () => {
+    globalThis.reiniciarSorte(7);
+    const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G;
+    let gols = 0, comB = 0; const jogadas = new Set();
+    for (let rod = 0, n = 0; rod < 6 && n < 60; n++) {
+      if (C.proximoPasso(G) !== "jogo") continue;
+      rod++;
+      const vv = A.novoAoVivo(); A.iniciarAoVivo(vv);
+      const partidas = () => [...G.partida.A, ...G.partida.B];
+      Ro.rodarAte(G, 90, true);
+      for (const P of partidas()) P.ev.forEach((e, i) => {
+        const rot = R.roteiroGol(G, P, i);
+        if (e[1] !== "gol") { expect(rot).toBeNull(); return; }
+        gols++; jogadas.add(rot.jogada);
+        const cg = N.comoDoGol(G, P, i), onde = `${P.h}x${P.a} ${e[0]}' ${rot.jogada}`;
+        expect(rot.jogada, onde).toBe(R.JOGADAS[cg.grupo][cg.k]);
+        confere(rot, onde);
+        expect(rot.l).toBe(e[3]); expect(rot.i).toBe(i);
+        const de = p => rot.atores.find(a => a.papel === p);
+        expect(de("a").id, onde).toBe(e[2]);
+        if (e[4] != null) { comB++; expect(de("b").id, onde).toBe(e[4]); } else expect(de("b"), onde).toBeUndefined();
+        expect(de("g").id, onde).toBe(cg.gid);
+        // cada um aparece uma vez, do lado certo, e estava em campo
+        const ids = rot.atores.map(a => a.id).filter(x => x != null);
+        expect(new Set(ids).size, onde).toBe(ids.length);
+        const o = e[3] === "h" ? "a" : "h", at = R.emCampoNoLance(P, e[3], i), df = R.emCampoNoLance(P, o, i);
+        for (const a of rot.atores) if (a.id != null) expect((a.papel === "d" || a.papel === "g" ? df : at).includes(a.id), `${onde} ${a.k}`).toBe(true);
+        expect(JSON.stringify(R.roteiroGol(G, P, i)), onde).toBe(JSON.stringify(rot));
+        // as camisas não se confundem
+        expect(rot.cores).toEqual(R.coresDaCena(P, e[3]));
+      });
+      A.apitoFinal(G, vv);
+    }
+    expect(gols).toBeGreaterThan(80); expect(comB).toBeGreaterThan(30); expect(jogadas.size).toBeGreaterThan(30);
+  });
+});

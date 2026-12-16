@@ -12,7 +12,7 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {ajustarLed, estVivoHTML, golNoPainel, painelLed} from "./painel.js";
+import {ajustarLed, estVivoHTML, golNoPainel, painelLed, pararReplay, replayNaTela} from "./painel.js";
 import {salvar} from "../save/persistencia.js";
 
 // ---------- partida ao vivo: cada minuto em 0,25 s, todos os jogos da A e da B ao mesmo tempo ----------
@@ -26,7 +26,7 @@ export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLiga
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 // apito final: o motor fecha os jogos do dia; a tela para o relógio e mostra o resultado
 export function apitoFinal() { apitoNoMotor(G, vv); fimNaTela(); }
-export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); render(); salvar(); scrollTo(0, 0); }
+export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); pararReplay(); render(); salvar(); scrollTo(0, 0); }
 // bolinhas da disputa: cada cobrança (converteu ou perdeu) e as que faltam até a 5ª
 export function disputaHTML(P) {
   const feitas = {h: [], a: []}, n = placarDisputa(P);
@@ -39,6 +39,7 @@ export function disputaHTML(P) {
 // um disparo do relógio: o motor anda um minuto (ou uma cobrança da disputa) e a tela reage ao que aconteceu
 export function tick() {
   if (!G || vv.toque) return;
+  vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const r = passo(G, vv, performance.now());
   if (r.gol) golNoPainel();
   if (r.o === "nada") return;
@@ -76,7 +77,7 @@ export function pAoVivo() {
   abrirAoVivo(G, vv);  // reaberto com uma lesão esperando troca
   const P = minhaPartida(G), d = G.partida.B.includes(P) ? "B" : "A";
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";
-  h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
+  h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><div class="placar"><button type="button" class="rep" id="vivoRep" hidden></button><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
   h += `<section class="bloco sec"><h2>Escalações</h2><div id="vivoEsc"></div></section>`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo
@@ -104,6 +105,7 @@ export function atualizarVivo() {
   $("vivoPl").innerHTML = painelLed(P, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m); ajustarLed();
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
+  replayNaTela(P);
   narrarVivo(cartaoNarrador(G, vv, performance.now()));
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)

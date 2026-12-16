@@ -2,7 +2,8 @@
 import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {BASE, EM, G, S} from "../estado.js";
-import {ANO0, CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES, REPLAY_GOL} from "@jogo/motor/data/base";
+import {REPLAYS} from "@jogo/motor/comandos";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
@@ -55,6 +56,9 @@ export function pDem() {
     `<p>Estes clubes querem você como técnico. Escolha um para continuar${X.quando === "meio" ? " a temporada" : ""}:</p>${X.ofs.map(ofertaClube).join("")}<p class="muted">No clube novo, a diretoria define metas de acordo com o elenco e a posição de hoje, e a confiança recomeça em 60.</p></section>`;
 }
 
+// a cena do gol na partida ao vivo: em todos os gols, só nos do seu time ou em nenhum (a base diz se o jogo tem replay)
+const opcaoReplay = () => REPLAY_GOL ? `<label class="orep"><span>Replay dos gols</span><select id="repSel">${REPLAYS.map((r, k) => `<option value="${k}"${(G.rep || 0) === k ? " selected" : ""}>${r}</option>`).join("")}</select></label><p class="muted" style="margin:0">A jogada do gol, com as camisas no campinho, durante a partida ao vivo. Um toque na cena pula; na velocidade 4x ela não aparece.</p>` : "";
+
 export function pCar() {
   let h = `<section class="pn sec"><h2>Temporada ${temporadaTela(G)}</h2>${G.camp.some(c => c.r) ? `<div class="camp" aria-label="Resultados da temporada">${G.camp.filter(c => c.r).map(c => `<span class="${c.r}" title="${esc((c.casa ? "x " : "@ ") + nomeC(c.adv))} ${c.gp}-${c.gc}">${c.r}</span>`).join("")}</div><p class="muted">${conta(G.camp.filter(c => c.r === "V").length, "vitória", "vitórias")}, ${conta(G.camp.filter(c => c.r === "E").length, "empate", "empates")} e ${conta(G.camp.filter(c => c.r === "D").length, "derrota", "derrotas")}.</p>` : '<p class="muted">Nenhum jogo ainda.</p>'}${destaquesTime()}</section>`;
   h = dirHTML() + h;
@@ -64,7 +68,7 @@ export function pCar() {
   h += `<section class="sec card"><h2>Opções</h2><p class="cid">Carreira <b>${esc(G.cid || "")}</b></p><p class="muted" id="stSalvo" role="status" style="margin:4px 0 0">${esc(S.statusSalvo)}</p>
   <div class="tools"><button type="button" class="pri" id="salvarJogo">Salvar jogo</button><button type="button" id="abrirLista" aria-expanded="${S.listaVis}">Abrir jogo salvo</button><button type="button" id="trocar">Novo jogo / trocar de clube</button></div>
   <p class="muted" style="margin:0">Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “${esc(JOGO.arquivo)} ${esc(G.cid || "")}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</p>
-  <p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${S.listaVis ? listaHTML() : ""}
+  <p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${S.listaVis ? listaHTML() : ""}${opcaoReplay()}
   <details><summary>Usar um código em vez do arquivo</summary><p class="muted" style="margin:0 0 8px">O código é um texto longo: copie tudo, sem cortar, e cole na outra versão.</p>
     <div class="tools"><button type="button" id="expGerar">Gerar código do jogo</button><button type="button" id="expCopiar" disabled>Copiar código</button></div>
     <textarea id="expTxt" readonly spellcheck="false" placeholder="O código aparece aqui."></textarea>

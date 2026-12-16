@@ -77,6 +77,25 @@ são os da primeira temporada, e a tabela, a Copa e o calendário sorteados no c
 As telas mostram o ano da temporada que vai começar (`temporadaTela`). Sem `preTemporada`, o jogo começa na rodada 1,
 como no artefato original.
 
+### Replay do gol
+
+Com `NOMES.replayGol: true`, cada gol da partida ao vivo é mostrado no campinho: a metade do campo do ataque vista de
+cima, com as camisas dos dois times refazendo a jogada que o narrador descreve e a bola indo para a rede. O motor
+escreve o roteiro (`packages/motor/src/replay.ts`): cada frase de "como saiu o gol" tem a sua jogada em `JOGADAS`, na
+mesma ordem das listas do narrador, e `roteiroGol(G, P, i)` devolve, sempre igual para o mesmo lance, por onde andam
+quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bola (com a altura dela), quando ela cruza
+a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem). A
+tela só desenha: na web, `apps/web/src/ui/replay.js`.
+
+A comemoração do gol dura a cena (em 2x ela passa mais rápido; em 4x não há cena) e o relógio espera por ela; um toque
+na cena a encerra (`pularFesta`). O gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >
+Opções, o técnico escolhe entre todos os gols, só os do seu time ou nenhum (`G.rep`); com a preferência do aparelho por
+menos movimento, a comemoração é a de sempre. Sem `replayGol`, o jogo ao vivo é o do artefato original.
+
+Uma frase nova de gol no narrador pede a sua jogada em `JOGADAS`, na mesma posição: o teste `replay.test.js` confere
+que as duas listas têm o mesmo tamanho, que a jogada combina com a frase (cabeçada, escanteio, lado do campo, saída do
+goleiro...) e que todo roteiro fecha (ninguém sai do campo ou se teletransporta, a bola termina na rede).
+
 ### Outro nome para o jogo
 
 O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):

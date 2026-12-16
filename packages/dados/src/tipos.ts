@@ -15,6 +15,8 @@ export interface Nomes {
   /** a carreira começa na pré-temporada da primeira temporada (janela de transferências aberta, patrocínio e categoria
    * de base para escolher), não na rodada 1 */
   preTemporada?: boolean;
+  /** replay do gol no jogo ao vivo: a jogada que o narrador descreve, mostrada com as camisas no campinho */
+  replayGol?: boolean;
   liga: string;
   copa: string;
   /** apelidos para os garotos da categoria de base */

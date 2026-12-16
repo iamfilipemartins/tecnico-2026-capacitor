@@ -6,7 +6,7 @@ import {aceitarContra, alternarLista, confirmarNegocio, dispensar, enviarPropost
 import {investir} from "@jogo/motor/engine/financas";
 import {liberarBase, promoverBase} from "@jogo/motor/engine/categoria-base";
 import {assinarPat} from "@jogo/motor/engine/patrocinio";
-import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
+import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, escolherReplay, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
 import {$} from "./base.js";
 import {nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render, topo} from "./render.js";
@@ -16,7 +16,7 @@ import {apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, v
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
-import {conta} from "./painel.js";
+import {conta, pularReplay} from "./painel.js";
 import {gcMostrar} from "./campanha.js";
 import {BASE0, salvar} from "../save/persistencia.js";
 import {abrirDaLista, apagarDaLista, carregarCodigo, codigoDoJogo, guardarNaLista, lerArquivo, listaHTML, salvarJogo, toast} from "../save/jogos-salvos.js";
@@ -54,6 +54,7 @@ $("painel").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (G && G.partida) {
     // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho
+    if (t.id === "vivoRep") { pularReplay(); return; }
     if (t.id === "vivoPausa") { pausar(vv, "manual"); atualizarVivo(); topo(G.clube); return; }
     if (t.id === "vivoDisp") { if (pularDisputa(G, vv)) fimNaTela(); return; }  // pular a disputa: vai direto ao resultado
     // velocidade: 1x, 2x e 4x (vale para os próximos jogos também)
@@ -191,6 +192,7 @@ $("painel").addEventListener("change", e => {
   if (e.target.id === "mFil") { mv.fil = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mPot") { mv.pot = +e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mOrd") { mv.ord = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
+  if (e.target.id === "repSel") { escolherReplay(G, +e.target.value); salvar(); return; }
   if (e.target.id === "est") { mudarEstrategia(G, e.target.value); render(); salvar(); }
   if (e.target.id === "estVivo" && G.partida) { mudarEstrategiaAoVivo(G, e.target.value); salvar(); atualizarVivo(); }
   if (e.target.id === "capSel") { escolherCapitao(G, e.target.value === "" ? null : +e.target.value); salvar(); render(); return; }

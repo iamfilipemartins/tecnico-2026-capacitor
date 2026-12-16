@@ -11,6 +11,8 @@ export const CLUBES: Record<string, Clube> = Object.fromEntries(CLUBES_TXT.split
 export const ACESSO_QUEDA = !!NOMES.acessoQueda;
 /** a carreira começa na pré-temporada de ANO0 (NOMES.preTemporada), não na rodada 1 */
 export const PRE_TEMPORADA = !!NOMES.preTemporada;
+/** o jogo ao vivo mostra o replay dos gols do seu jogo (NOMES.replayGol) */
+export const REPLAY_GOL = !!NOMES.replayGol;
 // posição mostrada: a mesma para todos os clubes, pelo setor (alguns elencos vinham com ZG, LD, VOL, MEI, PE, PD...)
 export const POS_STD: Record<string, string> = {G: "G", D: "DEF", M: "MC", A: "ATA"};
 // características: lista sem limite ("Fin/Pas/Dri"); aceita também o formato antigo, com duas colunas

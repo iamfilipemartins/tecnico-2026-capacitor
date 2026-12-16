@@ -464,6 +464,32 @@ export function narracao(G: Jogo, P: Partida, m: number, festa = false, interval
 // o comentário de um lance da súmula (registro: no resumo do fim do jogo, sem pedir ação ao técnico)
 export const daCopa = (P: Partida, t: string) => P.kc ? t.replace("próximo jogo", "próximo jogo da Copa") : t;
 type Jeito = "cab" | "fin" | "dri" | "zag" | "comum";
+/** as listas de frases de "como saiu o gol" (NARRA.gol): as cinco de quem marcou, com e sem passe, e as quatro à parte */
+export type GrupoGol = `${Jeito}.${"com" | "sem"}` | "pas" | "driAst" | "pen" | "fal";
+/** a frase de um gol: de que lista saiu, a posição nela e o modelo; quem deu o passe e quem estava no gol */
+export interface ComoGol {
+  grupo: GrupoGol;
+  k: number;
+  modelo: string;
+  ast: Jogador | null;
+  gid: Id | null;
+}
+/** como saiu o gol do lance i: o sorteio do narrador (o mesmo lance tem sempre a mesma frase) */
+export function comoDoGol(G: Jogo, P: Partida, i: number): ComoGol {
+  const e = P.ev[i], [min, t, id, l, seg] = e, p = G.P[id], o: Lado = l === "h" ? "a" : "h", sd = semente(P.h, P.a, i, min, t, id);
+  const N = NARRA.gol, ast = seg != null ? G.P[seg] : null, hab = p.hab || [], gid = goleiroAte(G, P, o, i);
+  // o jeito do gol sai das características de quem marcou: cabeceio, chute, drible ou uma jogada comum
+  const pesos: [Jeito, number][] = p.s === "D" ? [["cab", 2.2 + (hab.includes("Cab") ? 2 : 0)], ["zag", 1.6]]  // defensor: de cabeça ou de perto, dentro da área
+    : [["cab", hab.includes("Cab") ? 2 : 0], ["fin", hab.includes("Fin") ? 2 : 0], ["dri", hab.includes("Dri") ? 2 : 0], ["comum", 1]];
+  let r = (sd % 1000) / 1000 * pesos.reduce((x, y) => x + y[1], 0), jeito: Jeito = "comum";
+  for (const [k, w] of pesos) { if (r < w) { jeito = k; break; } r -= w; }
+  const partes: [GrupoGol, readonly string[]][] = [e[5] === "pen" ? ["pen", N.pen] : e[5] === "fal" ? ["fal", N.fal] : [`${jeito}.${ast ? "com" : "sem"}`, N[jeito][ast ? "com" : "sem"]]];
+  if (!e[5] && ast && (jeito === "fin" || jeito === "comum") && ast.hab?.includes("Pas")) partes.push(["pas", N.pas]);
+  if (!e[5] && ast && jeito === "comum" && ast.hab?.includes("Dri")) partes.push(["driAst", N.driAst]);
+  let k = semente(sd, "como") % partes.reduce((n, x) => n + x[1].length, 0), j = 0;
+  while (k >= partes[j][1].length) k -= partes[j++][1].length;
+  return {grupo: partes[j][0], k, modelo: partes[j][1][k], ast, gid};
+}
 export function narraEvento(G: Jogo, P: Partida, i: number, registro = false): Narrado | null {
   const ev = P.ev, e = ev[i], [min, t, id, l, seg] = e, p = G.P[id], s = l === "h" ? P.h : P.a, o: Lado = l === "h" ? "a" : "h", L = P.L[l];
   const sd = semente(P.h, P.a, i, min, t, id), um = sorteador(sd);
@@ -474,16 +500,8 @@ export function narraEvento(G: Jogo, P: Partida, i: number, registro = false): N
   const astDe = (pid: Id, ate = i) => ev.filter((x, j) => j <= ate && x[1] === "gol" && x[4] === pid).length;
   const marcou = golsDe(id), jaMarcou = marcou ? (marcou > 1 ? ` Logo ele, que tinha marcado ${marcou} vezes.` : " Logo ele, que tinha marcado.") : "";
   if (t === "gol") {
-    const N = NARRA.gol, ast = seg != null ? G.P[seg] : null, hab = p.hab || [], gid = goleiroAte(G, P, o, i), gk = gid != null ? G.P[gid] : null;
-    // o jeito do gol sai das características de quem marcou: cabeceio, chute, drible ou uma jogada comum
-    const pesos: [Jeito, number][] = p.s === "D" ? [["cab", 2.2 + (hab.includes("Cab") ? 2 : 0)], ["zag", 1.6]]  // defensor: de cabeça ou de perto, dentro da área
-      : [["cab", hab.includes("Cab") ? 2 : 0], ["fin", hab.includes("Fin") ? 2 : 0], ["dri", hab.includes("Dri") ? 2 : 0], ["comum", 1]];
-    let r = (sd % 1000) / 1000 * pesos.reduce((x, y) => x + y[1], 0), jeito: Jeito = "comum";
-    for (const [k, w] of pesos) { if (r < w) { jeito = k; break; } r -= w; }
-    let frases = e[5] === "pen" ? N.pen : e[5] === "fal" ? N.fal : N[jeito][ast ? "com" : "sem"];
-    if (!e[5] && ast && (jeito === "fin" || jeito === "comum") && ast.hab?.includes("Pas")) frases = frases.concat(N.pas);
-    if (!e[5] && ast && jeito === "comum" && ast.hab?.includes("Dri")) frases = frases.concat(N.driAst);
-    const vg = {...v, b: ast ? esc(ast.n) : "", g: gk ? esc(gk.n) : "o goleiro"}, como = preenche(um(frases, "como"), vg);
+    const N = NARRA.gol, {modelo, ast, gid} = comoDoGol(G, P, i), gk = gid != null ? G.P[gid] : null;
+    const vg = {...v, b: ast ? esc(ast.n) : "", g: gk ? esc(gk.n) : "o goleiro"}, como = preenche(modelo, vg);
     // o que o gol muda no placar
     const {gh, ga, piorH, piorA} = placarAte(P, i), d1 = (l === "h" ? gh - ga : ga - gh) + 1, pior = l === "h" ? piorH : piorA;
     let ctx = preenche(um(gh + ga === 0 ? N.abre : d1 === 0 ? N.empata : d1 === 1 ? (pior < 0 ? N.vira : N.desempata) : d1 === 2 ? N.amplia : d1 >= 3 ? N.goleada : d1 === -1 ? N.desconta : N.honra, "ctx"), {...vg, n: d1});

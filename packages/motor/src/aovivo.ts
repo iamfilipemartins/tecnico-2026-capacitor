@@ -12,6 +12,8 @@ import {penaltis} from "./engine/lances.ts";
 import {empateCopa} from "./engine/copa.ts";
 import {decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
 import {narracao, registrarNarracao, rodarNarrando, type Narrado} from "./narrador.ts";
+import {REPLAY_GOL} from "./data/base.ts";
+import {roteiroGol, type Roteiro} from "./replay.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
 
 // ---------- relógio e estado da tela ----------
@@ -26,10 +28,14 @@ export const MIN_COBRANCA = 4;
 
 /** pausa: null (bola rolando), "manual", "intervalo", "lesao" (troca obrigatória) ou "retomar" (jogo reaberto) */
 export type Pausa = null | "manual" | "intervalo" | "lesao" | "retomar";
-/** gol em comemoração: até quando (no relógio de quem chama) e o lado que marcou */
+/** no replay do gol, a cena anda mais depressa em 2x (em 4x não há replay) */
+export const REPLAY_2X = 0.72;
+/** gol em comemoração: até quando (no relógio de quem chama) e o lado que marcou; com replay, o roteiro da cena, quando ela
+ *  começou e quanto dura (ms) */
 export interface Festa {
   ate: number;
   l: Lado;
+  rep?: {rot: Roteiro; t0: number; dur: number};
 }
 /** estado da tela do jogo ao vivo (não vai para o jogo salvo) */
 export interface AoVivo {
@@ -45,6 +51,8 @@ export interface AoVivo {
   /** o seu jogo e quantos gols ele tinha no minuto anterior (um gol a mais é comemoração) */
   golP: Partida | null;
   golN: number;
+  /** a tela não mostra o replay do gol (movimento reduzido no aparelho) */
+  semReplay?: boolean;
 }
 /** estado da tela ao abrir o jogo: parado até o relógio começar */
 export const novoAoVivo = (): AoVivo => ({pausa: "retomar", painel: false, sel: null, gol: null, intPend: false, golP: null, golN: 0});
@@ -55,6 +63,13 @@ export const msPorMinuto = (G: Jogo) => G.partida && !minhaPartida(G) ? MIN_MS_A
 export const festa = (vv: AoVivo, agora: number): Festa | null => vv.gol && agora < vv.gol.ate ? vv.gol : null;
 // o intervalo (e o comentário dele) espera a festa de um gol aos 45'
 const esperaFesta = (vv: AoVivo, agora: number) => vv.intPend || !!festa(vv, agora);
+/** pula o resto da comemoração (toque no replay do gol): o relógio volta a andar no próximo disparo */
+export function pularFesta(vv: AoVivo, agora: number) { if (vv.gol && vv.gol.ate > agora) vv.gol.ate = agora; }
+/** o gol do lance i do seu jogo tem replay? Só nas bases que o ligam, em 1x e 2x, conforme a escolha do técnico (G.rep) */
+export function temReplay(G: Jogo, vv: AoVivo, P: Partida, i: number): boolean {
+  const e = P.ev[i]; if (!REPLAY_GOL || vv.semReplay || !e || e[1] !== "gol" || (G.vel || 1) >= 4) return false;
+  return !G.rep || (G.rep === 1 && ladoDe(P, G.clube) === e[3]);
+}
 
 /** começa o relógio dos jogos (a tela liga o dela): bola rolando, painel fechado */
 export function iniciarAoVivo(vv: AoVivo) { vv.pausa = null; vv.painel = false; vv.sel = null; }
@@ -102,7 +117,7 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
   if (G.partida.min >= 90 && !pendente(G)) return fimDoTempo(G, vv, null);  // troca obrigatória feita aos 90': apito (ou pênaltis), sem minuto 91
   if (Pm && vv.golP !== Pm) { vv.golP = Pm; vv.golN = Pm.gh + Pm.ga; vv.intPend = false; }  // placar antes do minuto: o gol do 1º minuto também comemora
   rodarAte(G, G.partida.min + 1, true);
-  const P = minhaPartida(G), gol = golNoPainel(vv, P, agora, festaMs), comemora = !!festa(vv, agora);
+  const P = minhaPartida(G), gol = golNoPainel(G, vv, P, agora, festaMs), comemora = !!festa(vv, agora);
   registrarNarracao(G, P, false, esperaFesta(vv, agora));
   const m = G.partida.min, Pp = pendente(G), r: Passo = {o: "minuto", gol, salvar: false};
   if (Pp) { vv.pausa = "lesao"; vv.painel = true; vv.sel = Pp.golPend != null ? null : Pp.pend[0]; return {...r, o: "lesao", salvar: true}; }
@@ -112,11 +127,17 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
   return r;
 }
 // gol no seu jogo: o painel comemora (o relógio espera); devolve o lado que marcou
-function golNoPainel(vv: AoVivo, P: Partida | null | undefined, agora: number, festaMs: number): Lado | null {
+function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number, festaMs: number): Lado | null {
   if (!P) return null;
   const n = P.gh + P.ga;
   let l: Lado | null = null;
-  if (vv.golP === P && n > vv.golN) { const e = P.ev.filter(x => x[1] === "gol").pop(); l = e ? e[3] : "h"; vv.gol = {ate: agora + festaMs, l}; }
+  if (vv.golP === P && n > vv.golN) {
+    let i = P.ev.length - 1; while (i >= 0 && P.ev[i][1] !== "gol") i--;
+    l = i >= 0 ? P.ev[i][3] : "h";
+    // com replay, a comemoração dura a cena (a jogada e a corrida de quem marcou)
+    const rot = temReplay(G, vv, P, i) ? roteiroGol(G, P, i) : null, dur = rot ? Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1)) : 0;
+    vv.gol = rot ? {ate: agora + dur + 150, l, rep: {rot, t0: agora, dur}} : {ate: agora + festaMs, l};
+  }
   vv.golP = P; vv.golN = n;
   return l;
 }

@@ -12,12 +12,13 @@ import {ultimaTemp} from "@jogo/motor/engine/entressafra";
 import {anoBase, insatisfeito} from "@jogo/motor/engine/mercado";
 import {virg1} from "@jogo/motor/engine/propostas";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {artC} from "@jogo/motor/engine/pretemporada";
+import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {previa, psHTML} from "./render.js";
-import {GOL_MS, festa} from "@jogo/motor/aovivo";
-import {placarDisputa} from "@jogo/motor/narrador";
+import {festa, pularFesta} from "@jogo/motor/aovivo";
+import {animarCena, cenaSVG} from "./replay.js";
+import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
@@ -72,11 +73,34 @@ export function painelLed(P, rot, disp, m) {
   return `<div class="lbl"><span>${esc(rot)}</span></div>${estadioVivo(P)}<div class="ledbx"><div class="led${g ? " comemora" : ""}"${cor} role="img" aria-label="${esc(nomeC(P.h))} ${P.gh}, ${esc(nomeC(P.a))} ${P.ga} · ${esc(st.toLowerCase())}${disp ? " " + rl : ", " + m + " minutos"}">` +
     `<div class="ltop ltx"><span>${esc(st)}</span><span>${rl}</span></div>${corpo}</div></div>`;
 }
-// gol no seu jogo: o motor começou a comemoração (o relógio espera); a tela vibra e redesenha o painel quando ela acaba
+// gol no seu jogo: o motor começou a comemoração (o relógio espera); a tela vibra (com replay, só quando a bola entra) e
+// redesenha o painel quando ela acaba
 export function golNoPainel() {
-  vibrar();
-  clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, GOL_MS + 30);
+  const g = vv.gol; if (!g) return;
+  if (!g.rep) vibrar();
+  clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, g.ate - performance.now()) + 30);
 }
+// replay do gol: a cena do motor por cima do placar enquanto dura a comemoração. O seu time ataca para cima; o gol do
+// adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
+let cenaViva = null;
+export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
+export function replayNaTela(P) {
+  const el = $("vivoRep"); if (!el) return;
+  const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
+  if (!r) { if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
+  const chave = `${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
+  pararReplay();
+  // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita
+  const rot = r.rot, e = P.ev[rot.i], inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], autor = G.P[e[2]], citaGoleiro = comoDoGol(G, P, rot.i).modelo.includes("{g}");
+  const numeros = {}, rotulos = {};
+  for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && citaGoleiro)) rotulos[a.k] = nomeCurto(p.n); }
+  el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
+  el.setAttribute("aria-label", `Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`);
+  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, rodape: `Replay · ${e[0]}' · gol ${doC(s)}`});
+  cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde: agora - r.t0, aoGol: vibrar});
+}
+// toque no replay: pula o resto da comemoração
+export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(vv.golT); atualizarVivo(); }
 export const estadioVivo = P => P.pub ? `<p class="estd"><span>${esc(P.neutro ? FINAL_COPA[0] : ESTADIOS[P.h]?.[0] || "")}</span><span><b>${P.pub.toLocaleString("pt-BR")}</b> torcedores</span></p>` : "";
 export function pubHTML(j) {
   if (!j.pu) return "";
