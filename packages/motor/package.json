@@ -1,0 +1,19 @@
+{
+  "name": "@jogo/motor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Motor do jogo (sem tela): partida, rodada, tabela, temporada, Copa, mercado, finanças, jogo salvo",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jogo/dados": "*"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

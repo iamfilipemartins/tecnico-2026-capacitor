@@ -22,10 +22,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+        working-directory: apps/web
       - name: Gradle assembleDebug
-        working-directory: android
+        working-directory: apps/web/android
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v5
         with:
           name: tecnico-2026-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk

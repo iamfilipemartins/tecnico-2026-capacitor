@@ -7,7 +7,7 @@ Android e iOS com [Capacitor](https://capacitorjs.com), sem mudar a lógica do j
 - **O mesmo motor do artefato.** O código do artefato foi dividido em módulos sem mudar a lógica. Um teste joga
   temporadas inteiras com sorte fixa e compara o jogo depois de cada passo com o registrado, então nenhuma regra muda
   sem querer.
-- **Base fictícia.** Clubes, jogadores, estádios e clássicos são inventados (`src/data/ficticio.js`). Uma conferência
+- **Base fictícia.** Clubes, jogadores, estádios e clássicos são inventados (`packages/dados/src/ficticio.js`). Uma conferência
   barra nomes reais no código e nas builds. Outra base, e até outro nome para o jogo e o app, pode vir de fora do
   repositório. Veja [docs/DADOS.md](docs/DADOS.md).
 - **Três jeitos de jogar, do mesmo código.** O app de Android e iOS (Capacitor), a versão web no GitHub Pages
@@ -17,15 +17,15 @@ Android e iOS com [Capacitor](https://capacitorjs.com), sem mudar a lógica do j
 
 ## Comandos
 
-Node 24 ou mais novo (o Capacitor 9 exige).
+Node 24 ou mais novo (o Capacitor 9 exige). É um monorepo (npm workspaces): os comandos abaixo rodam na raiz.
 
 ```sh
 npm ci
 npm run dev              # navegador, com recarga automática
 npm test                 # motor igual ao registrado, base fictícia, salvamento, temporada inteira
 npm run test:e2e         # escolher clube, jogar, salvar e reabrir numa tela de iPhone (Playwright)
-npm run build            # app e versão web → dist/
-npm run build:artefato   # artefato → dist-artefato/index.html
+npm run build            # app e versão web → apps/web/dist/
+npm run build:artefato   # artefato → apps/web/dist-artefato/index.html
 npm run conferir         # nenhum nome real no código e nas builds
 npm run ios              # build + cap sync + abre no Xcode
 npm run android          # build + cap sync + abre no Android Studio
@@ -68,7 +68,7 @@ O app pede **iOS 17.5 ou mais novo**: as cores dos temas claro e escuro usam `li
 
 ## Versão web (GitHub Pages)
 
-`.github/workflows/pages.yml` publica a build do app (`dist/`) a cada push na `main`. Antes de publicar, ele confere
+`.github/workflows/pages.yml` publica a build do app (`apps/web/dist/`) a cada push na `main`. Antes de publicar, ele confere
 que nenhum nome real (clube, estádio, jogador, competição) foi parar na build.
 
 **No iPhone:** abra o link no **Safari**, toque em *Compartilhar* › *Adicionar à Tela de Início*. O jogo abre em tela
@@ -92,15 +92,13 @@ abra (o Android pede para permitir instalar de fontes desconhecidas). Com o Andr
 ## Estrutura
 
 ```
-src/engine/     motor do jogo (sem tela): partida, rodada, tabela, temporada, Copa, mercado, finanças…
-src/ui/         telas e ações (render, partida ao vivo, mercado, ficha, carreira…) e estilos/
-src/save/       compactar e descompactar o jogo, jogos salvos, arquivo e código do jogo, banco do artefato
-src/platform/   web.js (artefato), nativo.js (Capacitor e versão web) e sw-modelo.js (modo offline da versão web)
-src/data/       base.js (leitura) e ficticio.js (a base fictícia)
-scripts/        conferência de nomes reais (a lista fica só como hashes), ícones e marca do app
-tests/          motor registrado, base fictícia, temporada inteira, salvar e reabrir
-e2e/            Playwright numa tela de iPhone
-android/ ios/   projetos nativos do Capacitor
+packages/motor/      @jogo/motor: o motor do jogo, sem tela (partida, rodada, tabela, temporada, Copa, mercado,
+                     finanças…), o jogo compactado e os testes do motor (registrado, base fictícia, temporada inteira)
+packages/dados/      @jogo/dados: a base fictícia
+apps/web/            @jogo/web: a interface (telas, partida ao vivo, estilos), jogos salvos, plataforma (web.js para o
+                     artefato, nativo.js para o Capacitor e a versão web), e2e/ (Playwright), android/ e ios/
+                     (Capacitor), scripts/ de ícones e marca do app
+scripts/             conferência de nomes reais (a lista fica só como hashes)
 ```
 
 Mais em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e [docs/FORMATO-SAVE.md](docs/FORMATO-SAVE.md).

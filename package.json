@@ -1,43 +1,29 @@
 {
-  "name": "tecnico-2026-capacitor",
+  "name": "tecnico-2026",
   "version": "0.1.0",
   "private": true,
-  "description": "Técnico 2026: jogo de gerenciamento de futebol, do artefato para Android e iOS com Capacitor",
+  "description": "Técnico 2026: jogo de gerenciamento de futebol, do artefato para Android e iOS",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:artefato": "vite build --mode artefato",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "test:e2e": "playwright test",
-    "cap:sync": "vite build && cap sync",
-    "android": "vite build && cap sync android && cap open android",
-    "ios": "vite build && cap sync ios && cap open ios",
-    "ios:run": "vite build && cap sync ios && cap run ios",
-    "android:run": "vite build && cap sync android && cap run android",
-    "conferir": "node scripts/conferir-build.mjs src dist dist-artefato"
+    "test": "npm test -w @jogo/motor",
+    "dev": "npm run dev -w @jogo/web",
+    "build": "npm run build -w @jogo/web",
+    "build:artefato": "npm run build:artefato -w @jogo/web",
+    "preview": "npm run preview -w @jogo/web",
+    "test:e2e": "npm run test:e2e -w @jogo/web",
+    "cap:sync": "npm run cap:sync -w @jogo/web",
+    "android": "npm run android -w @jogo/web",
+    "ios": "npm run ios -w @jogo/web",
+    "ios:run": "npm run ios:run -w @jogo/web",
+    "android:run": "npm run android:run -w @jogo/web",
+    "conferir": "node scripts/conferir-build.mjs packages apps/web/src apps/web/dist apps/web/dist-artefato"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^9.2.0",
-    "@capacitor/ios": "^9.2.0",
-    "@playwright/test": "^1.63.0",
-    "acorn": "^8.19.2",
-    "vite": "^8.4.4",
-    "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "@capacitor-community/keep-awake": "^9.0.0",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/core": "^9.2.0",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/haptics": "^9.0.0",
-    "@capacitor/share": "^9.0.2",
-    "@capacitor/splash-screen": "^9.0.2",
-    "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource-variable/big-shoulders-display": "^5.3.1"
+    "acorn": "^8.19.2"
   },
   "engines": {
     "node": ">=24"

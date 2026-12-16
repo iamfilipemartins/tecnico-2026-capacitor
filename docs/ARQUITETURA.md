@@ -7,20 +7,29 @@ Depois da divisão, os arquivos são mantidos à mão.
 ## Camadas
 
 ```
-main.js ── importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
-│
-├─ engine/      motor (sem DOM). Só depende de estado.js, data/ e texto.js
-├─ save/        compactar/descompactar, jogos salvos, arquivo .json, código T26Z/T26J, banco do artefato
-├─ ui/          telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
-├─ platform/    @plataforma: web.js ou nativo.js, escolhido na build
-└─ data/        @dados: ficticio.js (a base fictícia)
+packages/motor/src/      @jogo/motor: sem DOM e sem plataforma; só depende de @dados
+├─ engine/               regras: partida, rodada, tabela, temporada, Copa, mercado, finanças…
+├─ save/compactar.js     o jogo compactado (o que vai para o jogo salvo)
+├─ data/base.js          leitura da base (@dados)
+├─ estado.js             G, BASE e o estado do motor fora de G (EM)
+└─ texto.js
+packages/dados/src/      @dados: ficticio.js (a base fictícia)
+apps/web/src/            @jogo/web
+├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
+├─ save/                 jogos salvos, arquivo .json, código T26Z/T26J, banco do artefato
+├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
+├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
+└─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
 ```
 
-- **Estado.** `estado.js` exporta `G` (o jogo aberto) e `BASE` (a base de jogadores) como *live bindings*:
-  quem importa sempre vê o valor atual. Só `setG`/`setBASE` os trocam. As variáveis da página que mais de um
-  módulo altera (aba aberta, banco, timers de salvamento…) ficam no objeto `S`.
+A interface importa o motor por `@jogo/motor/<caminho>` (por exemplo, `@jogo/motor/engine/rodada`).
+
+- **Estado.** `@jogo/motor/estado` exporta `G` (o jogo aberto) e `BASE` (a base de jogadores) como *live bindings*:
+  quem importa sempre vê o valor atual. Só `setG`/`setBASE` os trocam. `EM` guarda o que o motor precisa fora de `G`
+  (competição e dia do jogo em andamento, jogo salvo incompatível). As variáveis da página que mais de um módulo
+  altera (aba aberta, banco, timers de salvamento…) ficam no objeto `S`, em `apps/web/src/estado.js`.
 - **Regras do jogo.** Estão no motor (`engine/`). Os números de calibragem (gols por jogo, vantagem do mandante,
-  lesões, cartões…) ficam em `engine/nucleo.js`. O texto de regras que o jogador lê está em `ui/regras.js`.
+  lesões, cartões…) ficam em `engine/nucleo.js`. O texto de regras que o jogador lê está em `apps/web/src/ui/regras.js`.
 - **Nomes.** Liga, Copa, estádio da final e os textos que citam dados (`NOMES`, `FINAL_COPA`) vêm do conjunto
   de dados. Trocar a base troca também esses textos.
 
@@ -34,8 +43,8 @@ main.js ── importa tudo na ordem em que estava no artefato e chama iniciarAp
 | Gol do seu time | — | vibração (`@capacitor/haptics`) |
 | Voltar (Android) | — | fecha ficha → painel de trocas → pausa o jogo → volta à aba principal → minimiza |
 
-A build `dist/` é a mesma no app e no GitHub Pages: fora do app, `nativo.js` usa a plataforma web e registra o
-service worker (`sw.js`, gerado de `src/platform/sw-modelo.js` com a lista de arquivos da build), que guarda tudo
+A build `apps/web/dist/` é a mesma no app e no GitHub Pages: fora do app, `nativo.js` usa a plataforma web e registra o
+service worker (`sw.js`, gerado de `apps/web/src/platform/sw-modelo.js` com a lista de arquivos da build), que guarda tudo
 para abrir sem internet. O artefato não tem service worker (o Claude não permite).
 
 No app, o armazenamento é um `Map` em memória, lido dos arquivos ao abrir. As gravações vão para o disco em
@@ -50,11 +59,11 @@ usadas no topo de outros módulos (`$`) são declarações `function`, que já e
 
 ## Testes
 
-- `tests/unidade/motor-fixo.test.js`: joga temporadas inteiras (liga, Copa, playoff, mercado, entressafra) com sorte e
+- `packages/motor/tests/unidade/motor-fixo.test.js`: joga temporadas inteiras (liga, Copa, playoff, mercado, entressafra) com sorte e
   relógio fixos e compara o jogo depois de cada passo com o registro em `__snapshots__/`. O registro foi feito com o
   motor já conferido contra o artefato, passo a passo. Mudar uma constante do motor faz o teste falhar; para uma mudança
-  de propósito, `npx vitest run -u` atualiza o registro.
-- `tests/unidade/`: base fictícia (formato, elencos mínimos, nada de nomes reais) e uma temporada completa
+  de propósito, `npm test -w @jogo/motor -- -u` atualiza o registro.
+- `packages/motor/tests/unidade/`: base fictícia (formato, elencos mínimos, nada de nomes reais) e uma temporada completa
   (38 rodadas, acesso e rebaixamento, Copa, média de gols, salvar e abrir de novo).
-- `e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
+- `apps/web/e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
   `E2E_URL=http://… npm run test:e2e` roda os mesmos testes em outra build (por exemplo, a do artefato).

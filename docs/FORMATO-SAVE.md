@@ -1,6 +1,6 @@
 # Formato do jogo salvo
 
-## O jogo compactado (`src/save/compactar.js`)
+## O jogo compactado (`packages/motor/src/save/compactar.js`)
 
 `compactar(G)` devolve duas strings JSON:
 

@@ -18,7 +18,7 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 
 ## Base fictícia
 
-`src/data/ficticio.js` é a base do jogo. Ela foi gerada uma vez, com semente fixa, e agora é editada à mão.
+`packages/dados/src/ficticio.js` é a base do jogo. Ela foi gerada uma vez, com semente fixa, e agora é editada à mão.
 
 - 40 clubes inventados (Tempestade, Trovão, Aurora…), 20 em cada série, com cores, torcida, mando de campo e
   estádio próprios.
@@ -41,8 +41,8 @@ Uma versão pessoal com outra base (por exemplo, com nomes reais) não vai para 
 fora dele e aponte a build para ele:
 
 ```sh
-DADOS=/caminho/para/minha-base.js npm run build:artefato   # → dist-artefato-outra-base/index.html
-DADOS=/caminho/para/minha-base.js npm run build            # → dist-outra-base/ (app)
+DADOS=/caminho/para/minha-base.js npm run build:artefato   # → apps/web/dist-artefato-outra-base/index.html
+DADOS=/caminho/para/minha-base.js npm run build            # → apps/web/dist-outra-base/ (app)
 ```
 
 Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem com os da base fictícia.
@@ -59,7 +59,7 @@ O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais
 | `intro` | parágrafo na escolha de clube e no começo das regras | vazio |
 
 `NOMES.titulo` muda só o título do artefato. Para o app nativo, o nome e o identificador ficam nos projetos Android e
-iOS; aplique outra marca depois de `npm ci` e antes de `npx cap sync`:
+iOS; aplique outra marca depois de `npm ci` e antes de `npx cap sync`, dentro de `apps/web`:
 
 ```sh
 TITULO="Outro nome" PASTA=/tmp/marca/arte node scripts/gerar-icones.mjs   # ícone e tela de abertura com o nome
@@ -71,5 +71,5 @@ node scripts/aplicar-marca.mjs /caminho/da/marca                          # marc
 
 ## Trocar a base
 
-Basta outro módulo com as mesmas exportações. Aponte `@dados` para ele em `vite.config.js`, ou edite o gerador. Dentro
+Basta outro módulo com as mesmas exportações. Aponte `@dados` para ele com `DADOS=caminho` (ou em `apps/web/vite.config.js`). Dentro
 do jogo também dá para importar elencos em CSV (“Importar elencos”, na escolha de clube).

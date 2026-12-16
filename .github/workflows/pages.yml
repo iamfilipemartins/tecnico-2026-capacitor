@@ -1,4 +1,4 @@
-# Versão web no GitHub Pages: a mesma build do app (dist/), que no navegador usa o armazenamento local, abre sem
+# Versão web no GitHub Pages: a mesma build do app (apps/web/dist/), que no navegador usa o armazenamento local, abre sem
 # internet depois da primeira visita e pode ser adicionada à Tela de Início do iPhone.
 name: Pages
 on:
@@ -27,11 +27,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Conferir que a build não leva nomes reais
-        run: node scripts/conferir-build.mjs dist
+        run: node scripts/conferir-build.mjs apps/web/dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: apps/web/dist
 
   deploy:
     needs: build

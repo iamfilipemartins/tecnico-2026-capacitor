@@ -1,0 +1,40 @@
+{
+  "name": "@jogo/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A interface web do jogo: app de Android e iOS (Capacitor), versão web (GitHub Pages) e artefato do Claude",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:artefato": "vite build --mode artefato",
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "cap:sync": "vite build && cap sync",
+    "android": "vite build && cap sync android && cap open android",
+    "ios": "vite build && cap sync ios && cap open ios",
+    "ios:run": "vite build && cap sync ios && cap run ios",
+    "android:run": "vite build && cap sync android && cap run android"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/big-shoulders-display": "^5.3.1",
+    "@jogo/dados": "*",
+    "@jogo/motor": "*"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@playwright/test": "^1.63.0",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

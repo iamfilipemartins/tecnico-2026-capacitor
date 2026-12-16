@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - name: Testes do motor e dos dados
         run: npm test
-      - name: Build do app (dist/) e do artefato (dist-artefato/index.html)
+      - name: Build do app (apps/web/dist/) e do artefato (apps/web/dist-artefato/index.html)
         run: |
           npm run build
           npm run build:artefato
@@ -32,4 +32,4 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: artefato-html
-          path: dist-artefato/index.html
+          path: apps/web/dist-artefato/index.html
