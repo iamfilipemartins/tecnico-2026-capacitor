@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {EM} from "../estado.ts";
-import {MOT, disp, escalarAuto, faixaDe, hoje, lesionado, mandoDe, rng, semanasLesao} from "./nucleo.ts";
+import {MOT, disp, escalarAuto, faixaDe, faixaSobe, hoje, lesionado, mandoDe, rng, semanasLesao} from "./nucleo.ts";
 import {clubeDo, novaPartida} from "./partida.ts";
 import {expulsar, goleiroAuto, idxLado, subsIA, tirarLesionado} from "./goleiro.ts";
 import {EST, GASTO_POS, ajustarIA, estDe, mediasGols, multEst} from "./estrategia.ts";
@@ -91,9 +91,9 @@ export function rodarAte(G: Jogo, ate: number, manual: boolean): void {
   }
 }
 export const ruido = (): number => rng() + rng() + rng() - 1.5;
-export function forma(p: Jogador, delta: number, amp: number, faixa: number = MOT.faixa): void {
+export function forma(p: Jogador, delta: number, amp: number, faixa: number = MOT.faixa, sobe: number = faixa): void {
   p.fx += delta + MOT.volta * (p.ce - p.fx) + ruido() * amp;
-  p.fx = Math.max(p.ce - faixa, Math.min(p.ce + faixa, p.fx));
+  p.fx = Math.max(p.ce - faixa, Math.min(p.ce + sobe, p.fx));
   p.f = Math.max(1, Math.min(99, Math.round(p.fx)));
 }
 export function escUsuario(G: Jogo): {ids: Id[]; completou: number} {
@@ -132,8 +132,8 @@ export function encerrarPartidas(G: Jogo): RodadaFeita {
   if (copa) { G.kj ||= {}; for (const P of todas) for (const s of [P.h, P.a]) G.kj[s] = (G.kj[s] || 0) + 1; }
   for (const p of G.P) if (clubesNo.has(p.c)) {
     const ins = insatisfeito(G, p) ? MOT.insat : 0;
-    if (jogaram.has(p.id)) { if (!copa) p.j++; else p.kj = (p.kj || 0) + 1; forma(p, MOT.vitoria * res[p.c] * (res[p.c] < 0 && capOk[p.c] ? 0.8 : 1) + MOT.porGol * (ind[p.id] || 0) - ins, MOT.ruidoJogo, faixaDe(p, G.temp)); }
-    else forma(p, -ins, MOT.ruidoBanco, faixaDe(p, G.temp));
+    if (jogaram.has(p.id)) { if (!copa) p.j++; else p.kj = (p.kj || 0) + 1; forma(p, MOT.vitoria * res[p.c] * (res[p.c] < 0 && capOk[p.c] ? 0.8 : 1) + MOT.porGol * (ind[p.id] || 0) - ins, MOT.ruidoJogo, faixaDe(p, G.temp), faixaSobe(p, G.temp)); }
+    else forma(p, -ins, MOT.ruidoBanco, faixaDe(p, G.temp), faixaSobe(p, G.temp));
   }
   // cartões suspendem só na competição em que aconteceram (3 amarelos na mesma competição ou um vermelho); lesão conta em semanas, a partir do dia do jogo
   for (const P of todas) for (const [, t, id, , x] of P.ev) {

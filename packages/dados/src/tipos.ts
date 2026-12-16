@@ -8,6 +8,10 @@ export interface Nomes {
   conjunto: string;
   /** temporada em que o jogo começa (sem ele, 2026); as idades da base ficam sempre na escala de 2026 */
   ano?: number;
+  /** regras de acesso e queda (sem elas, as do artefato original): quem sobe da Série C também ganha força; quem cai
+   * perde um pouco, mas guarda o maior overall da carreira (o potencial) e, na temporada seguinte, a faixa da forma vai
+   * mais alto. Com a 6ª coluna de CLUBES_TXT, vale também para quem caiu antes da primeira temporada */
+  acessoQueda?: boolean;
   liga: string;
   copa: string;
   /** apelidos para os garotos da categoria de base */
@@ -21,7 +25,7 @@ export interface Nomes {
 
 /** As exportações de uma base. */
 export interface Dados {
-  /** um clube por linha: sigla,nome,divisão,cor1,cor2 */
+  /** um clube por linha: sigla,nome,divisão,cor1,cor2 e, opcional, a série na temporada anterior */
   CLUBES_TXT: string;
   /** um jogador por linha, separado por ";" (data/base.ts lê) */
   BASE_TXT: string;

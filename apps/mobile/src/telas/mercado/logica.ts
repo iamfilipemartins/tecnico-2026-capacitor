@@ -2,7 +2,7 @@
 // janela, balanço, previsão do caixa, overall com faixa e potencial, colunas das linhas, opções das propostas, a busca de
 // jogadores e os dados da ficha. Só leem o jogo.
 import {CLUBES} from "@jogo/motor/data/base";
-import {MOT, faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
+import {MOT, faixaDe, faixaSobe, idadeEm} from "@jogo/motor/engine/nucleo";
 import {calendario, classificacao} from "@jogo/motor/engine/tabela";
 import {divDe} from "@jogo/motor/engine/temporada";
 import {ultimaTemp} from "@jogo/motor/engine/entressafra";
@@ -50,14 +50,14 @@ export function previsao(G: Jogo) {
 
 // ---------- overall e potencial ----------
 /** o que o potencial precisa de um jogador (também serve para os jovens da base, que ainda não são jogadores) */
-export type ParaPot = Pick<Jogador, "ce" | "pot" | "i"> & {mx?: number};
+export type ParaPot = Pick<Jogador, "ce" | "pot" | "i"> & {mx?: number; qd?: number | null};
 /** cresceAinda e potCarreira do motor (consultas), para qualquer um com idade, força e potencial */
 export const cresce = (G: Jogo, p: Pick<Jogador, "i">) => { const i = idadeEm(p, anoBase(G)); return i != null && i <= MOT.cresceAte; };
 export const potDe = (G: Jogo, p: ParaPot) => Math.max(Math.round(p.ce), Math.round(p.mx ?? p.ce), cresce(G, p) ? p.pot : 0);
 /** overall, a faixa que pode atingir na temporada (pela forma) e o potencial da carreira */
 export function ovPot(G: Jogo, p: ParaPot) {
   const fx = faixaDe(p, anoBase(G)), ov = Math.round(p.ce), pt = potDe(G, p), cr = cresce(G, p);
-  return {ov, lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + fx)), pt, cresce: cr, sobe: pt > ov && cr};
+  return {ov, lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + faixaSobe(p, anoBase(G)))), pt, cresce: cr, sobe: pt > ov && cr};
 }
 export type Jovem = ParaPot & Pick<Jogador, "n" | "pos" | "s" | "hab">;
 /** o jovem da base como aparece na lista: o jogador que renasceu, ou o prospecto com a força no lugar do overall */

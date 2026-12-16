@@ -1,6 +1,6 @@
 // Contas da aba Escalação que a versão web faz na própria tela (pEsc, folegoHTML e statsLinha em painel.js, previa em
 // render.js, cobradoresHTML em resumos.js), tipadas e com o mesmo resultado. Só leem o jogo.
-import {MOT, compAtual, escalarAuto, faixaDe, idadeEm, indices, lesionado, mandoDe, probs, semanasFora, suspenso} from "@jogo/motor/engine/nucleo";
+import {MOT, compAtual, escalarAuto, faixaDe, faixaSobe, idadeEm, indices, lesionado, mandoDe, probs, semanasFora, suspenso} from "@jogo/motor/engine/nucleo";
 import {EST, GASTO_POS, estDe, estInicialIA, mediasGols, multEst, type TimePrevia} from "@jogo/motor/engine/estrategia";
 import {escUsuario} from "@jogo/motor/engine/rodada";
 import {fGasto, jogosTemp} from "@jogo/motor/engine/financas";
@@ -66,7 +66,7 @@ export function infoJogador(G: Jogo, p: Jogador): string {
 /** faixa da forma (o mínimo e o máximo que a força pode ter no jogo) e a seta de alta ou baixa em relação à força da temporada */
 export function faixaForma(G: Jogo, p: Jogador): {lo: number; hi: number; seta: "up" | "dn" | null} {
   const fx = faixaDe(p, G.temp);
-  return {lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + fx)), seta: p.fx > p.ce + 1 ? "up" : p.fx < p.ce - 1 ? "dn" : null};
+  return {lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + faixaSobe(p, G.temp))), seta: p.fx > p.ce + 1 ? "up" : p.fx < p.ce - 1 ? "dn" : null};
 }
 
 /** fôlego para o próximo jogo: 100 descansado; menos, quem jogou há pouco e tem outro jogo na mesma semana. Goleiro não

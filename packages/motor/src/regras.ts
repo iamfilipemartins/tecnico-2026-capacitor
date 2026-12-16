@@ -1,6 +1,7 @@
 // As regras do jogo em tópicos (título e itens), mostradas antes do primeiro jogo e na aba Carreira, na versão web e no app
 import {FINAL_COPA, NOMES} from "@dados";
-import {ANO0, CLUBES} from "./data/base.ts";
+import {ACESSO_QUEDA, ANO0, CLUBES} from "./data/base.ts";
+import {MOT} from "./engine/nucleo.ts";
 
 // base com clubes na Série C: os 4 últimos da B passam uma temporada fora das competições
 const SERIE_C = Object.values(CLUBES).some(c => c.d === "C");
@@ -52,6 +53,7 @@ export const REGRAS: [string, string[]][] = [
   ["Força dos jogadores", [
     "A força oscila numa faixa de 8 pontos conforme a fase: ▲ em alta, ▼ em baixa.",
     "Nos jovens a faixa é maior: 12 pontos até 21 anos e 10 até 23.",
+    ...(ACESSO_QUEDA ? [`Na temporada seguinte à queda do clube, a faixa vai ${MOT.faixaQueda} pontos mais alto (veja Fim da temporada).`] : []),
     "Quem joga melhora de fase com vitórias e gols e piora com derrotas e expulsões.",
     `${NOMES.txt.fama} têm até 4 pontos a mais, e os consagrados (28 anos ou mais e força 82 ou mais) ganham mais 1 ou 2 pontos.`,
     `Na aba Mercado, “Ver ficha” mostra o jogador: overall, faixa, potencial, características, contrato, as últimas temporadas no campeonato (jogos, gols, assistências e nota) e os números desde ${ANO0}. Dá para comparar lado a lado com um jogador do seu elenco no mesmo setor.`,
@@ -94,7 +96,10 @@ export const REGRAS: [string, string[]][] = [
     "São 38 rodadas, todos contra todos em turno e returno.",
     "Os 4 últimos da Série A caem para a B.",
     "Da Série B sobem os 2 primeiros e os vencedores do playoff (3º × 6º e 4º × 5º, em ida e volta); empate no placar somado classifica o mais bem colocado.",
-    "Quem sobe ganha um pouco de força e quem cai perde um pouco; o resto vem do mercado (quem sobe passa a receber a cota da Série A).",
+    ...(ACESSO_QUEDA ? [
+      `Quem sobe ganha força: metade da distância até o time mais fraco que ficou na divisão (vale para quem sobe para a A${SERIE_C ? " e para quem volta da Série C" : ""}). O resto vem do mercado, e quem sobe passa a receber a cota da nova série.`,
+      `Quem cai perde um pouco de força, mas cada jogador guarda o maior overall da carreira (o potencial) e, na temporada seguinte, a forma pode subir ${MOT.faixaQueda} pontos a mais que o normal (a faixa só aumenta para cima). Depois dessa temporada, a faixa volta ao normal e o potencial continua o de antes da queda. Quem sai do clube que caiu (vendido, emprestado ou dispensado) perde a faixa maior.`]
+    : ["Quem sobe ganha um pouco de força e quem cai perde um pouco; o resto vem do mercado (quem sobe passa a receber a cota da Série A)."]),
     ...(SERIE_C ? [
       "Os 4 últimos da Série B caem para a Série C e passam a temporada seguinte fora das competições: não jogam o campeonato nem a Copa. No lugar deles entram os 4 que estavam na Série C, que voltam para a B depois de um ano.",
       "Quem cai para a Série C perde os melhores com facilidade: na pré-temporada, os clubes das Séries A e B levam os destaques por bem menos que o valor (sem comprador, os 3 melhores rescindem e saem sem custo), titulares e bons jogadores com contrato terminando não renovam e, durante o ano, qualquer jogador sai por 60% do valor. Quem começa o jogo na Série C já começa assim. Na Série C o clube recebe metade da cota de TV da B e parte do patrocínio, sem bilheteria, e continua pagando os salários.",

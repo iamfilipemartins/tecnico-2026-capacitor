@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {G} from "../estado.js";
-import {faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
+import {faixaDe, faixaSobe, idadeEm} from "@jogo/motor/engine/nucleo";
 import {ANO0} from "@jogo/motor/data/base";
 import {LIVRE, anoBase, elencoDe, salMercado, valorDe} from "@jogo/motor/engine/mercado";
 import {mapaElencos} from "@jogo/motor/engine/negociacao";
@@ -28,7 +28,7 @@ export const carreiraDe = p => { const t = p.t || [0, 0, 0, 0], a = (G.fase === 
 export function dadosFicha(p) {
   const i = idadeEm(p, anoBase(G)), fx = faixaDe(p, anoBase(G)), M = mapaElencos(G), e = M.get(p.id), meu = p.c === G.clube, cr = carreiraDe(p);
   const papel = p.c === LIVRE ? "sem clube" : p.ep ? `emprestado ${pelo(p.ep)}` : e?.chave ? "destaque do elenco" : e?.tit ? "titular" : "reserva";
-  return {i, ov: Math.round(p.ce), lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + fx)), pot: potCarreira(p), papel, meu,
+  return {i, ov: Math.round(p.ce), lo: Math.max(1, Math.round(p.ce - fx)), hi: Math.min(99, Math.round(p.ce + faixaSobe(p, anoBase(G)))), pot: potCarreira(p), papel, meu,
     ct: p.c === LIVRE ? null : p.ct, sal: p.c === LIVRE ? null : p.sal || 0, val: p.c === LIVRE || p.ep ? null : valorDe(G, p), sm: salMercado(G, p),
     j: p.j || 0, g: p.g || 0, a: p.as || 0, n: mediaNota(p), cr};
 }

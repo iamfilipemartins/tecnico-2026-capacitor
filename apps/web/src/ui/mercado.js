@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {ESTADIOS} from "@dados";
 import {G} from "../estado.js";
-import {faixaDe, idadeEm} from "@jogo/motor/engine/nucleo";
+import {faixaDe, faixaSobe, idadeEm} from "@jogo/motor/engine/nucleo";
 import {classificacao} from "@jogo/motor/engine/tabela";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {ultimaTemp} from "@jogo/motor/engine/entressafra";
@@ -105,7 +105,7 @@ export const cresceAinda = p => cresceAindaDe(G, p);
 export const potCarreira = p => potCarreiraDe(G, p);
 // overall (com a faixa que pode atingir na temporada, pela forma) e potencial da carreira
 export function ovPotHTML(p) {
-  const fx = faixaDe(p, anoBase(G)), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + fx)), pt = potCarreira(p);
+  const fx = faixaDe(p, anoBase(G)), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + faixaSobe(p, anoBase(G)))), pt = potCarreira(p);
   return `<span class="f op"><span class="opc">${selo(Math.round(p.ce))}<small title="faixa da temporada">${lo}–${hi}</small></span><span class="opc pt${pt > Math.round(p.ce) && cresceAinda(p) ? " cresce" : ""}" title="${cresceAinda(p) ? "o teto que pode alcançar crescendo" : "o maior overall da carreira"}">${selo(pt)}<small>potencial</small></span></span>`;
 }
 export function linhaMerc(p, attr, cols, sel) {

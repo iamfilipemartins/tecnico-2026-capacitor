@@ -34,6 +34,8 @@ export interface Clube {
   /** cores (hex) */
   c1: string;
   c2: string;
+  /** série na temporada anterior (opcional): quem estava numa série acima caiu antes da primeira temporada */
+  ant?: string;
 }
 
 /** um jogador como vem da base (uma linha de BASE_TXT) */
@@ -89,6 +91,8 @@ export interface Jogador extends JogadorBase {
   apo?: number | null;
   /** clube que o emprestou (null/ausente: não está emprestado) */
   ep?: Sigla | null;
+  /** temporada seguinte à queda do clube (regras de acesso e queda): nela, a faixa da forma vai mais alto */
+  qd?: number | null;
   /** fôlego perdido no jogo anterior da semana (desgaste) */
   dg?: number;
   /** até que dia está lesionado */

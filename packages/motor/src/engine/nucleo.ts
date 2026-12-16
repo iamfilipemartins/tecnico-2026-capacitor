@@ -33,6 +33,9 @@ export const MOT = {golJogo: 0.886, pen: 0.15, conv: [0.66, 0.78], chance: 1.1, 
   // se manter); quem cai perde força, mas fica 4 pontos acima do melhor time que ficou na B (favorito
   // para voltar, sem garantia: ~60% voltam no ano seguinte, como ~60% dos que sobem se mantêm)
   qSobe: 0, qCai: 1, margemCai: 4,
+  // regras de acesso e queda (NOMES.acessoQueda): na temporada seguinte à queda, a faixa da forma vai faixaQueda pontos
+  // mais alto (para baixo, fica igual)
+  faixaQueda: 3,
   // aposentadoria: a partir dos 35 anos, no começo de cada temporada, o jogador pode anunciar que ela é a última (a chance
   // por idade abaixo; aos 41, sempre): a média fica perto dos 38. No fim dela, aposenta e renasce como jovem de 16 a 18
   // anos, com potencial perto do maior overall que teve no jogo
@@ -48,6 +51,14 @@ export const MOT = {golJogo: 0.886, pen: 0.15, conv: [0.66, 0.78], chance: 1.1, 
 // idade na temporada (a base traz a idade em 2026)
 export const idadeEm = (p: {i?: number | null}, temp: number) => p.i == null ? null : p.i + (temp - 2026);
 export const faixaDe = (p: {i?: number | null}, temp: number) => { const i = idadeEm(p, temp); if (i != null) for (const [ate, x] of MOT.faixaJovem) if (i <= ate) return MOT.faixa + x; return MOT.faixa; };
+// quanto a forma pode subir acima do overall: a faixa, mais faixaQueda na temporada seguinte à queda do clube
+export const faixaSobe = (p: {i?: number | null; qd?: number | null}, temp: number) => faixaDe(p, temp) + (p.qd === temp ? MOT.faixaQueda : 0);
+// a faixa maior fica com o clube que caiu: quem sai dele (vendido, emprestado ou liberado) volta à faixa normal, e a forma também
+export function semFaixaQueda(p: Jogador, temp: number): void {
+  if (!p.qd) return;
+  p.qd = null; const teto = p.ce + faixaDe(p, temp);
+  if (p.fx > teto) { p.fx = teto; p.f = Math.max(1, Math.min(99, Math.round(teto))); }
+}
 export let rng = Math.random;
 // identifica a versão das forças da base (muda quando o cálculo de força muda)
 export const versaoBase = (lista: Pick<JogadorBase, "c" | "n" | "f">[]) => { let h = 0; for (const p of lista) { const t = p.c + p.n + p.f; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; } return h; };

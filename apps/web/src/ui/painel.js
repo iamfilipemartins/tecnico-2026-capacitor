@@ -3,7 +3,7 @@ import {vibrar} from "@plataforma";
 import {ESTADIOS, FINAL_COPA, NOMES} from "@dados";
 import {G, S} from "../estado.js";
 import {CLUBES} from "@jogo/motor/data/base";
-import {FORM, MOT, compAtual, disp, elenco, escalarAuto, faixaDe, idadeEm, lesionado, semanasFora, suspenso} from "@jogo/motor/engine/nucleo";
+import {FORM, MOT, compAtual, disp, elenco, escalarAuto, faixaDe, faixaSobe, idadeEm, lesionado, semanasFora, suspenso} from "@jogo/motor/engine/nucleo";
 import {EST, estDe} from "@jogo/motor/engine/estrategia";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {classificacao} from "@jogo/motor/engine/tabela";
@@ -135,7 +135,7 @@ export function pEsc() {
       const idade = idadeEm(p, anoBase(G)), promessa = idade != null && idade <= MOT.cresceAte && p.pot >= p.ce + 3;
       // linha de altura fixa: o mais importante primeiro (o fim pode virar reticências)
       const info = [st, ultimaTemp(G, p) ? "última temporada" : "", p.ep ? "emprestado" : "", insatisfeito(G, p) && !p.ep ? "salário baixo" : "", idade != null ? idade + " anos" : "", promessa ? `pot. ${p.pot}` : "", p.hab.join("/")].filter(Boolean).join(" · ");
-      const fx = faixaDe(p, G.temp), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + fx)), seta = p.fx > p.ce + 1 ? '<span class="up" title="em alta">▲</span>' : p.fx < p.ce - 1 ? '<span class="dn" title="em baixa">▼</span>' : "";
+      const fx = faixaDe(p, G.temp), lo = Math.max(1, Math.round(p.ce - fx)), hi = Math.min(99, Math.round(p.ce + faixaSobe(p, G.temp))), seta = p.fx > p.ce + 1 ? '<span class="up" title="em alta">▲</span>' : p.fx < p.ce - 1 ? '<span class="dn" title="em baixa">▼</span>' : "";
       return `<button type="button" class="pr pe${sel.has(p.id) ? " on" : ""}${disp(p) ? "" : " off"}" data-id="${p.id}" aria-pressed="${sel.has(p.id)}"${disp(p) ? "" : " disabled"}><span class="ck">${sel.has(p.id) ? "✓" : ""}</span><span class="psn">${psHTML(p)}${p.cam ? `<b class="num" title="número da camisa">${p.cam}</b>` : ""}</span><span class="nm"><b>${esc(p.n)}${p.f >= 88 ? ' <span class="star">★</span>' : ""}</b><small>${esc(info)}</small></span>${folegoHTML(p)}<span class="f"><span>${selo(p.f)}</span><small title="faixa da forma${seta ? (p.fx > p.ce ? ", em alta" : ", em baixa") : ""}">${seta}${lo}–${hi}</small></span>${statsLinha(p)}</button>`;
     }).join("")}</div>`;
   }

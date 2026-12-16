@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FEM} from "@dados";
-import {mudouElenco, rng} from "./nucleo.ts";
+import {mudouElenco, rng, semFaixaQueda} from "./nucleo.ts";
 import {divDe, forcaTime} from "./temporada.ts";
 import {ECO, LIVRE, anoBase, elencoDe, folhaMes, r1, receitaEst, valorDe} from "./mercado.ts";
 import {janelaAberta, mapaElencos, rodTransf} from "./negociacao.ts";
@@ -19,7 +19,7 @@ export type DestinoEmp = [s: Sigla, tit: boolean, nota: number];
 export const tirarDoTime = (G: Jogo, p: Jogador): void => { G.esc = G.esc.filter(id => id !== p.id); if (G.cob) { for (const k of ["pen", "fal"] as const) if (G.cob[k] === p.id) G.cob[k] = null; if (G.cob.ord) G.cob.ord = G.cob.ord.map(id => id === p.id ? null : id); } if (G.cap === p.id) G.cap = null; };
 export function emprestar(G: Jogo, p: Jogador, para: Sigla): void {
   const de = p.c; if (de === G.clube) tirarDoTime(G, p);
-  p.ep = de; p.c = para; mudouElenco(); p.am = 0; p.kac = 0;
+  p.ep = de; p.c = para; mudouElenco(); p.am = 0; p.kac = 0; semFaixaQueda(p, G.temp);
   G.transf.push([anoBase(G), rodTransf(G), p.id, de, para, 0, 1]);
   G.ofertas = G.ofertas.filter(o => o.id !== p.id); if (G.lst) G.lst = G.lst.filter(id => id !== p.id);
 }

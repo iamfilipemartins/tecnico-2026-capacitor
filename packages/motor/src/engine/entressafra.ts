@@ -1,10 +1,10 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {HAB_REAL, PICO} from "@dados";
-import {CLUBES} from "../data/base.ts";
+import {ACESSO_QUEDA, CLUBES} from "../data/base.ts";
 import {MOT, idadeEm, rng} from "./nucleo.ts";
 import {ruido} from "./rodada.ts";
 import {classificacao, niveis, rolarJoia} from "./tabela.ts";
-import {forcaTime} from "./temporada.ts";
+import {forcaTime, naSerieC} from "./temporada.ts";
 import {BASE_C, LIVRE, anoBase, novoBalanco, salMercado} from "./mercado.ts";
 import {processarNegociacoes} from "./propostas.ts";
 import {jogosTemp, ritmoJogos} from "./financas.ts";
@@ -87,16 +87,28 @@ export function entressafra(G: Jogo): void {
   G.div.B = G.div.B.filter(s => !R.promovidos.includes(s) && !vaoC.includes(s)).concat(R.rebaixados, daC);
   if (G.div.C) { G.div.C = vaoC.slice(); G.voltaC = daC.slice(); }
   // 3) quem sobe ganha força e quem cai perde (metade da diferença até o nível da nova divisão: o resto vem do mercado)
-  const xi: PorClube<number> = {}; for (const s of G.div.A.concat(G.div.B)) xi[s] = forcaTime(G, s);
+  const xi: PorClube<number> = {}; for (const s of G.div.A.concat(G.div.B, ACESSO_QUEDA ? naSerieC(G) : [])) xi[s] = forcaTime(G, s);
   const q = (arr: number[], t: number) => { const a = [...arr].sort((x, y) => x - y), i = (a.length - 1) * t, lo = Math.floor(i); return a[lo] + (a[Math.min(a.length - 1, lo + 1)] - a[lo]) * (i - lo); };
   const alvoSobe = q(G.div.A.filter(s => !R.promovidos.includes(s)).map(s => xi[s]), MOT.qSobe);
   const alvoCai = q(G.div.B.filter(s => !R.rebaixados.includes(s) && !daC.includes(s)).map(s => xi[s]), MOT.qCai) + MOT.margemCai;
   const ajuste: PorClube<number> = {}, med = (l: Sigla[]) => l.reduce((x, s) => x + xi[s], 0) / l.length, mS = med(R.promovidos), mC = med(R.rebaixados);
   for (const s of R.promovidos) ajuste[s] = 0.5 * Math.max(0, alvoSobe + 0.5 * (xi[s] - mS) - xi[s]);
   for (const s of R.rebaixados) ajuste[s] = 0.5 * Math.min(0, alvoCai + 0.5 * (xi[s] - mC) - xi[s]);
-  // jovens que ainda crescem não perdem força no reequilíbrio (só ganham): assim chegam perto do potencial
-  const mover = (s: Sigla, a: number) => { for (const p of G.P) if (p.c === s && a) { const b = a < 0 && (idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte ? 0 : a; if (!b) continue; p.ce = clamp(p.ce + b, 20, 95); p.fx = p.ce; p.f = Math.round(p.ce); p.mx = clamp((p.mx ?? p.ce) + b, p.ce, 97); if ((idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte) p.pot = Math.max(p.pot, Math.round(p.ce)); } };
-  for (const s of Object.keys(ajuste)) mover(s, ajuste[s]);
+  // regras de acesso e queda: quem volta da Série C ganha como quem sobe para a A (metade da distância até o mais fraco que
+  // ficou na B) e quem cai para a C perde como quem cai para a B (até 4 pontos acima do melhor dos que voltam da C)
+  const caem = ACESSO_QUEDA ? R.rebaixados.concat(vaoC) : [];
+  if (ACESSO_QUEDA && vaoC.length && daC.length) {
+    const alvoVolta = q(G.div.B.filter(s => !R.rebaixados.includes(s) && !daC.includes(s)).map(s => xi[s]), MOT.qSobe);
+    const alvoC = q(daC.map(s => xi[s]), MOT.qCai) + MOT.margemCai, mV = med(daC), mQ = med(vaoC);
+    for (const s of daC) ajuste[s] = 0.5 * Math.max(0, alvoVolta + 0.5 * (xi[s] - mV) - xi[s]);
+    for (const s of vaoC) ajuste[s] = 0.5 * Math.min(0, alvoC + 0.5 * (xi[s] - mQ) - xi[s]);
+  }
+  // jovens que ainda crescem não perdem força no reequilíbrio (só ganham): assim chegam perto do potencial. Com as regras
+  // de acesso e queda, quem cai não perde o maior overall da carreira (o potencial: dá para voltar a ele)
+  const mover = (s: Sigla, a: number, cai = false) => { for (const p of G.P) if (p.c === s && a) { const b = a < 0 && (idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte ? 0 : a; if (!b) continue; p.ce = clamp(p.ce + b, 20, 95); p.fx = p.ce; p.f = Math.round(p.ce); p.mx = cai ? Math.max(p.mx ?? p.ce, p.ce) : clamp((p.mx ?? p.ce) + b, p.ce, 97); if ((idadeEm(p, G.temp) ?? 99) <= MOT.cresceAte) p.pot = Math.max(p.pot, Math.round(p.ce)); } };
+  for (const s of Object.keys(ajuste)) mover(s, ajuste[s], caem.includes(s));
+  // na temporada seguinte à queda, a forma pode ir mais alto (MOT.faixaQueda): quem sai do clube que caiu perde isso
+  for (const p of G.P) if (caem.includes(p.c)) p.qd = G.temp + 1;
   // 3b) cada divisão volta à média e à dispersão da base: mantém a escala e a distância entre grandes e pequenos
   G.nivel ||= niveis(G.P.map(p => ({...p, f: p.f})));
   for (const d of ["A", "B"] as const) {
@@ -108,8 +120,9 @@ export function entressafra(G: Jogo): void {
   // 4) pré-temporada: contratos que acabam, janela de transferências por 10 dias
   G.bal = novoBalanco();
   abrirPreTemporada(G);
-  const aj = Math.round(ajuste[G.clube] || 0), meus = renascem.filter(x => x[2].c === BASE_C);
-  G.aviso = [resp, G.aviso, aj > 0 ? `Pelo acesso, o elenco ganhou ${aj} ponto${aj > 1 ? "s" : ""} de força.` : aj < 0 ? `Com o rebaixamento, o elenco perdeu ${-aj} ponto${aj < -1 ? "s" : ""} de força.` : "",
+  const aj = Math.round(ajuste[G.clube] || 0), meus = renascem.filter(x => x[2].c === BASE_C), caiu = caem.includes(G.clube);
+  G.aviso = [resp, G.aviso, aj > 0 ? `Pelo acesso, o elenco ganhou ${aj} ponto${aj > 1 ? "s" : ""} de força.` : aj < 0 ? `Com o rebaixamento, o elenco perdeu ${-aj} ponto${aj < -1 ? "s" : ""} de força${caiu ? ", mas cada jogador guarda o maior overall da carreira (o potencial)" : ""}.` : "",
+    caiu ? `Na temporada ${G.temp + 1}, a forma de quem ficar no elenco pode subir ${MOT.faixaQueda} pontos a mais que o normal.` : "",
     meus.length ? meus.map(([n, , p, i]) => `${n} se aposentou aos ${i} anos e renasceu com ${idadeEm(p, G.temp + 1)}: está na categoria de base (aba Mercado), para promover ou liberar.`).join(" ") : "",
     voltam.length ? `Voltaram de empréstimo: ${voltam.join(", ")}.` : ""].filter(Boolean).join(" ");
 }

@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CHAVES_ANT, F_ANT, HAB_REAL, PICO} from "@dados";
 import {EM} from "../estado.ts";
-import {CLUBES} from "../data/base.ts";
+import {ACESSO_QUEDA, CLUBES} from "../data/base.ts";
 import {diaProx, idadeEm, mudouElenco, versaoBase} from "../engine/nucleo.ts";
 import {niveis, rolarJoia} from "../engine/tabela.ts";
 import {anunciosApo, decidirAposentadorias, novoCid} from "../engine/entressafra.ts";
@@ -15,7 +15,8 @@ import type {Evento, Garoto, Id, JogadorBase, Jogador, Jogo, Sigla} from "../tip
 
 
 // ---------- salvar: dados dinâmicos compactos ----------
-export const CHAVES: (keyof Jogador)[] = ["c", "f", "fx", "ce", "am", "sus", "les", "g", "j", "pot", "mx", "i", "ca", "cv", "as", "ct", "sal", "dg", "ep", "h", "t", "cam", "camC", "kj", "kg", "ka", "kam", "kvm", "kac", "ksus", "lv", "apo"], CHAVES4 = ["c", "f", "fx", "ce", "am", "sus", "les", "g", "j"], CHAVES2 = ["c", "f", "fx", "ce", "en", "am", "sus", "les", "g", "j"], CHAVES1 = ["c", "f", "pot", "i", "en", "am", "sus", "les", "g", "j"];
+// (qd, a temporada seguinte à queda, só nas bases com as regras de acesso e queda: nas outras o jogo salvo fica como no artefato)
+export const CHAVES: (keyof Jogador)[] = ["c", "f", "fx", "ce", "am", "sus", "les", "g", "j", "pot", "mx", "i", "ca", "cv", "as", "ct", "sal", "dg", "ep", "h", "t", "cam", "camC", "kj", "kg", "ka", "kam", "kvm", "kac", "ksus", "lv", "apo", ...(ACESSO_QUEDA ? ["qd" as const] : [])], CHAVES4 = ["c", "f", "fx", "ce", "am", "sus", "les", "g", "j"], CHAVES2 = ["c", "f", "fx", "ce", "en", "am", "sus", "les", "g", "j"], CHAVES1 = ["c", "f", "pot", "i", "en", "am", "sus", "les", "g", "j"];
 // chave de cada jogador (clube|nome): permite trocar a base (novas forças, elencos
 // maiores) sem perder o jogo salvo
 export const chavesDe = (lista: {c: Sigla; n: string}[]) => { const n: Record<string, number> = {}; return lista.map(p => { const k = p.c + "|" + p.n; n[k] = (n[k] || 0) + 1; return n[k] > 1 ? k + "#" + n[k] : k; }); };

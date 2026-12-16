@@ -4,7 +4,7 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 
 | Exportação | O que é |
 |---|---|
-| `CLUBES_TXT` | uma linha por clube: `sigla,nome,série,cor1,cor2` (20 na Série A, 20 na B) |
+| `CLUBES_TXT` | uma linha por clube: `sigla,nome,série,cor1,cor2` (20 na Série A, 20 na B e, opcional, 4 na C) e, opcional, a série na temporada anterior |
 | `BASE_TXT` | uma linha por jogador: `clube;nome;número;posição;setor(G/D/M/A);idade;força;potencial;características;` |
 | `MANDO` | fator de mando de campo por clube |
 | `TORCIDA` | tamanho da torcida (1 a 5) |
@@ -52,6 +52,21 @@ Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem co
 `NOMES.ano` diz em que temporada o jogo começa (sem ele, 2026): aparece na escolha de clube, antes do primeiro jogo,
 na ficha ("Desde 2027") e no texto de importação do CSV. As idades de `BASE_TXT` continuam na escala de 2026: numa
 base de 2027, use a idade que o jogador tinha no fim de 2026, e o jogo mostra um ano a mais na primeira temporada.
+
+### Série C
+
+Clubes com série `C` em `CLUBES_TXT` passam a primeira temporada fora das competições e voltam para a B na seguinte, no
+lugar dos 4 últimos da B, que vão para a C. Quem está na C perde os melhores (vendidos barato ou liberados), recebe menos
+e se reforça na pré-temporada da volta. Sem clubes na C, o jogo é o do artefato original.
+
+### Regras de acesso e queda
+
+Com `NOMES.acessoQueda: true`, quem volta da Série C ganha força como quem sobe para a A (metade da distância até o mais
+fraco que ficou na divisão), e quem cai (para a B ou para a C) perde um pouco, mas guarda o maior overall da carreira (o
+potencial): na temporada seguinte, a faixa da forma vai `MOT.faixaQueda` pontos mais alto. Quem sai do clube (vendido, emprestado ou
+dispensado) perde a faixa maior. A 6ª coluna de `CLUBES_TXT` (a série na temporada anterior) marca quem caiu antes da primeira temporada: a base
+traz a força depois da queda e, no potencial dos jogadores formados, a de antes. Sem `acessoQueda`, valem as regras do
+artefato original (e o jogo salvo fica igual ao dele).
 
 ### Outro nome para o jogo
 

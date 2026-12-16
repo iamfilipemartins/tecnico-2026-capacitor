@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FINAL_COPA, NOMES} from "@dados";
-import {ANO0, CLUBES} from "../data/base.ts";
-import {MOT, doClube, elenco, escalarAuto, versaoBase} from "./nucleo.ts";
+import {ACESSO_QUEDA, ANO0, CLUBES} from "../data/base.ts";
+import {MOT, doClube, elenco, escalarAuto, idadeEm, versaoBase} from "./nucleo.ts";
 import {encerrarPartidas, iniciarPerna, iniciarRodada, rodarAte} from "./rodada.ts";
 import {calendario, classificacao, niveis, rolarJoia, zerarTabela} from "./tabela.ts";
 import {decidirAposentadorias, novoCid} from "./entressafra.ts";
@@ -42,6 +42,12 @@ export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): J
   zerarTabela(G);
   G.nt = {}; G.seq = {}; G.hc = {}; G.manch = null; G.cob = {pen: null, fal: null};
   consagrar(G); G.nivel = niveis(G.P.map(p => ({...p, f: p.ce})));
+  // regras de acesso e queda: quem estava numa série acima na temporada anterior caiu antes desta. A base já traz a força
+  // depois da queda e, no potencial, a de antes: ela fica como o maior overall da carreira, e a forma pode ir mais alto
+  if (ACESSO_QUEDA) for (const p of G.P) {
+    const c = CLUBES[p.c]; if (!c?.ant || SERIES.indexOf(c.ant) >= SERIES.indexOf(c.d)) continue;
+    p.qd = ANO0; if ((idadeEm(p, ANO0) ?? 99) > MOT.cresceAte) p.mx = Math.max(p.mx, p.pot);
+  }
   iniciarContratos(G);
   if (G.div.C) debandada(G);  // quem começa na Série C acabou de cair: já perdeu os melhores
   novasOfertasPat(G, G.temp); patrociniosIA(G);
@@ -53,6 +59,7 @@ export function novoJogo(base: JogadorBase[], clube: Sigla, custom?: boolean): J
   G.dir = novaDiretoria(G, true);
   return G;
 }
+const SERIES = ["A", "B", "C"];
 export const divDe = (G: Jogo, s: Sigla): Div => G.div.A.includes(s) ? "A" : "B";
 // série do clube, com a C (fora das competições na temporada): para as finanças e para mostrar
 export const serieDe = (G: Jogo, s: Sigla): Serie => G.div.A.includes(s) ? "A" : G.div.C?.includes(s) ? "C" : "B";
