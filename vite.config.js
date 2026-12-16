@@ -66,6 +66,9 @@ export default defineConfig(async ({mode}) => {
       outDir: artefato ? "dist-artefato" : "dist",
       emptyOutDir: true,
       target: "es2022",
+      // CSS sem minificar: o minificador juntava "font" com "font-stretch: 92%" numa declaração inválida (o texto caía na
+      // fonte padrão) e trocava as cores light-dark() por variáveis próprias. Assim o estilo fica igual ao do artefato.
+      cssMinify: false,
       chunkSizeWarningLimit: 2000
     }
   };
