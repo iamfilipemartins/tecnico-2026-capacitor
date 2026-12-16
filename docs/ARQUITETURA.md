@@ -2,36 +2,54 @@
 
 O jogo era um único `index.html` (artefato do Claude) com ~7.800 linhas de JavaScript num bloco só. Aqui ele foi
 dividido em módulos ES **sem reescrever a lógica**: cada função foi para um arquivo, com os `import` que ela usa.
-Depois da divisão, os arquivos são mantidos à mão.
+Depois da divisão, os arquivos são mantidos à mão. O motor e a base passaram depois para TypeScript estrito, também
+sem mudar a lógica: só entraram anotações de tipo (veja *Tipos*, abaixo).
 
 ## Camadas
 
 ```
-packages/motor/src/      @jogo/motor: sem DOM e sem plataforma; só depende de @dados
+packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só depende de @dados e do fflate
 ├─ engine/               regras: partida, rodada, tabela, temporada, Copa, mercado, finanças…
-├─ save/compactar.js     o jogo compactado (o que vai para o jogo salvo)
-├─ data/base.js          leitura da base (@dados)
-├─ estado.js             G, BASE e o estado do motor fora de G (EM)
-└─ texto.js
-packages/dados/src/      @dados: ficticio.js (a base fictícia)
-apps/web/src/            @jogo/web
+├─ comandos.ts           o que cada toque do jogador muda no jogo (botão principal, escalação, convites…)
+├─ save/compactar.ts     o jogo compactado (o que vai para o jogo salvo)
+├─ save/codigo.ts        código do jogo (T26Z/T26J) e arquivo .json; pacote compactado do banco do artefato
+├─ data/base.ts          leitura da base (@dados)
+├─ estado.ts             G, BASE e o estado do motor fora de G (EM)
+├─ tipos.ts              o formato de G e das peças dele (Jogo, Jogador, Partida, Copa, Negociacao…)
+├─ plataforma.ts         o contrato que cada plataforma cumpre (armazenamento, arquivo, tela ligada, vibração…)
+└─ texto.ts
+packages/motor/bench/    medição de uma temporada no Node e no Hermes (docs/DESEMPENHO.md)
+packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o que uma base exporta)
+apps/web/src/            @jogo/web (JavaScript)
 ├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
-├─ save/                 jogos salvos, arquivo .json, código T26Z/T26J, banco do artefato
+├─ save/                 jogos salvos, arquivo .json, código do jogo, banco do artefato
 ├─ ui/                   telas (render*), partida ao vivo (vivo, narrador, painel), ações (acoes.js: todos os cliques)
 ├─ platform/             @plataforma: web.js ou nativo.js, escolhido na build
 └─ estado.js             S (estado da página) e, repassados do motor, G, BASE e EM
 ```
 
-A interface importa o motor por `@jogo/motor/<caminho>` (por exemplo, `@jogo/motor/engine/rodada`).
+A interface importa o motor por `@jogo/motor/<caminho>` (por exemplo, `@jogo/motor/engine/rodada`). O Vite e o Vitest
+leem o TypeScript do motor direto, sem etapa de compilação.
 
 - **Estado.** `@jogo/motor/estado` exporta `G` (o jogo aberto) e `BASE` (a base de jogadores) como *live bindings*:
   quem importa sempre vê o valor atual. Só `setG`/`setBASE` os trocam. `EM` guarda o que o motor precisa fora de `G`
   (competição e dia do jogo em andamento, jogo salvo incompatível). As variáveis da página que mais de um módulo
   altera (aba aberta, banco, timers de salvamento…) ficam no objeto `S`, em `apps/web/src/estado.js`.
 - **Regras do jogo.** Estão no motor (`engine/`). Os números de calibragem (gols por jogo, vantagem do mandante,
-  lesões, cartões…) ficam em `engine/nucleo.js`. O texto de regras que o jogador lê está em `apps/web/src/ui/regras.js`.
+  lesões, cartões…) ficam em `engine/nucleo.ts`. Os cliques da interface (`acoes.js`) chamam os comandos do motor
+  (`comandos.ts`) para tudo o que muda o jogo e cuidam só da tela (aba aberta, redesenho, relógio do jogo ao vivo, salvar).
+  O app React Native vai chamar os mesmos comandos. A partida ao vivo (trocas, goleiro expulso, lesões) ainda usa as
+  funções de `engine/` direto. O texto de regras que o jogador lê está em `apps/web/src/ui/regras.js`.
 - **Nomes.** Liga, Copa, estádio da final e os textos que citam dados (`NOMES`, `FINAL_COPA`) vêm do conjunto
   de dados. Trocar a base troca também esses textos.
+
+## Tipos
+
+`npm run typecheck` confere a base (`packages/dados`), o motor (`packages/motor`) e as plataformas da interface web
+(`apps/web/src/platform/conferir.ts` compara `web.js` e `nativo.js` com `motor/src/plataforma.ts`). O CI roda isso
+antes dos testes. As regras: `strict`, sem `any` implícito, só sintaxe que some ao tirar os tipos (`erasableSyntaxOnly`),
+imports com a extensão `.ts`. Os nomes dos campos de `G` são curtos porque vêm do formato do jogo salvo: `tipos.ts`
+comenta cada um.
 
 ## Plataforma (`@plataforma`)
 
@@ -63,7 +81,9 @@ usadas no topo de outros módulos (`$`) são declarações `function`, que já e
   relógio fixos e compara o jogo depois de cada passo com o registro em `__snapshots__/`. O registro foi feito com o
   motor já conferido contra o artefato, passo a passo. Mudar uma constante do motor faz o teste falhar; para uma mudança
   de propósito, `npm test -w @jogo/motor -- -u` atualiza o registro.
-- `packages/motor/tests/unidade/`: base fictícia (formato, elencos mínimos, nada de nomes reais) e uma temporada completa
-  (38 rodadas, acesso e rebaixamento, Copa, média de gols, salvar e abrir de novo).
+- `packages/motor/tests/unidade/`: base fictícia (formato, elencos mínimos, nada de nomes reais), uma temporada completa
+  (38 rodadas, acesso e rebaixamento, Copa, média de gols, salvar e abrir de novo), o código do jogo (inclusive os
+  gerados pela versão anterior, com `CompressionStream`) e os comandos (o botão principal é comparado, passo a passo ao
+  longo de uma temporada e da virada, com uma cópia do código que estava em `acoes.js`).
 - `apps/web/e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
   `E2E_URL=http://… npm run test:e2e` roda os mesmos testes em outra build (por exemplo, a do artefato).

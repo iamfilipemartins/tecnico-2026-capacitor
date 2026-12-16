@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {G} from "../estado.js";
 import {CLUBES} from "@jogo/motor/data/base";
-import {MINIMO} from "@jogo/motor/engine/partida";
+import {NOMES_POS, faltaTxt as faltaTxtDe, faltamQtd as faltamQtdDe, qtd} from "@jogo/motor/comandos";
 import {divDe, envolvidoPlayoff} from "@jogo/motor/engine/temporada";
 import {agendaClube} from "./calendario.js";
 
@@ -42,13 +42,9 @@ export const pct100 = xs => { const t = xs.reduce((a, b) => a + b, 0) || 1, r = 
   r.map((x, i) => [x - b[i], i]).sort((a, c) => c[0] - a[0]).forEach(([, i]) => { if (f > 0) { b[i]++; f--; } }); return b; };
 export const SETORES = [["G", "Goleiros"], ["D", "Defensores"], ["M", "Meio-campo"], ["A", "Atacantes"]];
 // mínimo da escalação (o mesmo de dentro do jogo): 1 goleiro, 3 defensores e 2 meio-campistas
-export const NOMES_POS = {G: ["goleiro", "goleiros"], D: ["defensor", "defensores"], M: ["meio-campista", "meio-campistas"], A: ["atacante", "atacantes"]};
-export const qtd = (n, s) => `${n} ${NOMES_POS[s][n === 1 ? 0 : 1]}`;
-export function faltaTxt(ids) {
-  const c = {G: 0, D: 0, M: 0, A: 0}; ids.forEach(i => c[G.P[i].s]++);
-  const f = ["G", "D", "M"].filter(s => c[s] < MINIMO[s]).map(s => qtd(MINIMO[s] - c[s], s));
-  return f.length > 1 ? f.slice(0, -1).join(", ") + " e " + f.at(-1) : f[0] || "";
-}
-export const faltamQtd = ids => { const c = {G: 0, D: 0, M: 0, A: 0}; ids.forEach(i => c[G.P[i].s]++); return ["G", "D", "M"].reduce((t, s) => t + Math.max(0, MINIMO[s] - c[s]), 0); };
+// (as regras ficam no motor, em comandos: aqui, com o jogo aberto)
+export {NOMES_POS, qtd};
+export const faltaTxt = ids => faltaTxtDe(G, ids);
+export const faltamQtd = ids => faltamQtdDe(G, ids);
 export function formacaoDe(ids) { const c = {G: 0, D: 0, M: 0, A: 0}; ids.forEach(id => c[G.P[id].s]++); return `${c.D}-${c.M}-${c.A}` + (c.G !== 1 ? ` (${c.G} goleiro${c.G === 1 ? "" : "s"})` : ""); }
 export function forcaXI(base, s) { const el = base.filter(p => p.c === s).sort((a, b) => b.f - a.f), q = {G: 1, D: 4, M: 4, A: 2}, xi = []; for (const p of el) if (q[p.s] > 0) { xi.push(p.f); q[p.s]--; } return xi.length ? Math.round(xi.reduce((a, b) => a + b, 0) / xi.length) : 0; }

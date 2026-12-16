@@ -20,10 +20,12 @@
     "ios": "npm run ios -w @jogo/web",
     "ios:run": "npm run ios:run -w @jogo/web",
     "android:run": "npm run android:run -w @jogo/web",
+    "typecheck": "tsc -p packages/dados && tsc -p packages/motor && tsc -p apps/web",
     "conferir": "node scripts/conferir-build.mjs packages apps/web/src apps/web/dist apps/web/dist-artefato"
   },
   "devDependencies": {
-    "acorn": "^8.19.2"
+    "acorn": "^8.19.2",
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=24"

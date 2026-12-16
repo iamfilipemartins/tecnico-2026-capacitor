@@ -5,13 +5,14 @@
   "description": "Motor do jogo (sem tela): partida, rodada, tabela, temporada, Copa, mercado, finanças, jogo salvo",
   "type": "module",
   "exports": {
-    "./*": "./src/*.js"
+    "./*": "./src/*.ts"
   },
   "scripts": {
     "test": "vitest run"
   },
   "dependencies": {
-    "@jogo/dados": "*"
+    "@jogo/dados": "*",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

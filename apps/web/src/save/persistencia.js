@@ -3,6 +3,7 @@ import {NOMES} from "@dados";
 import {armazem} from "@plataforma";
 import {BASE, G, S, setBASE} from "../estado.js";
 import {compactar, descompactar} from "@jogo/motor/save/compactar";
+import {abrirPacoteCompactado, pacoteCompactado} from "@jogo/motor/save/codigo";
 import {lerBaseSalva} from "./jogos-salvos.js";
 
 // ---------- salvar e carregar ----------
@@ -28,15 +29,9 @@ export const baseTxt = () => BASE.map(p => [p.c, p.n, p.num, p.pos, p.s, p.i ?? 
 export const PEDACO = 180000;
 export let vagaDB = null, pendDB = null, gravandoDB = false;
 export const esperar = ms => new Promise(r => setTimeout(r, ms));
-export async function pacoteDB(x) {
-  const bytes = new TextEncoder().encode(JSON.stringify({meta: x.c.meta, jog: x.c.jog, base: x.base}));
-  if (window.CompressionStream) { try { return {z: 1, d: b64(new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()))}; } catch (_) {} }
-  return {z: 0, d: b64(bytes)};
-}
-export async function abrirPacote(z, d) {
-  const u8 = unb64(d);
-  return JSON.parse(z ? await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(u8));
-}
+// gzip (fflate, no motor): os pacotes antigos (CompressionStream) abrem igual
+export async function pacoteDB(x) { return pacoteCompactado({meta: x.c.meta, jog: x.c.jog, base: x.base}); }
+export async function abrirPacote(z, d) { return abrirPacoteCompactado(z, d); }
 // uma gravação, com uma nova tentativa se a conta estiver momentaneamente fora do ar
 export async function gravarDoc(ref, data) { try { await ref.set(data); } catch (e) { if (e?.code !== "unavailable") throw e; await esperar(700 + Math.random() * 800); await ref.set(data); } }
 export function gravarDB(c) {
@@ -91,5 +86,3 @@ export function carregarLocal() {
   } catch (_) { return null; }
 }
 // código para levar o jogo a outro aparelho: JSON do salvamento, compactado em gzip quando possível
-export const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
-export const unb64 = t => Uint8Array.from(atob(t.replace(/\s+/g, "")), c => c.charCodeAt(0));

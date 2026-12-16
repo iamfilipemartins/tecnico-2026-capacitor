@@ -1,6 +1,6 @@
 # Formato do jogo salvo
 
-## O jogo compactado (`packages/motor/src/save/compactar.js`)
+## O jogo compactado (`packages/motor/src/save/compactar.ts`)
 
 `compactar(G)` devolve duas strings JSON:
 
@@ -30,3 +30,6 @@ salvamento interrompido nunca estraga o anterior. No app, cada arquivo é gravad
 - **Arquivo** `Tecnico 2026 <carreira>.json`: `{app, v: 1, carreira, clube, temporada, t, meta, jog, base}`.
   No app, ele vai pelo menu de compartilhar (Arquivos, Drive, WhatsApp…). Para abrir, use *Abrir arquivo do jogo*, na aba Carreira.
 - **Código**: `T26Z:` + gzip em base64 do JSON `{v: 1, meta, jog, base}`, ou `T26J:` sem compactação.
+  `packages/motor/src/save/codigo.ts` gera e lê o código (e lê o arquivo), com o gzip do fflate e base64 próprio: funciona
+  igual no navegador, no artefato e no React Native, que não tem `CompressionStream`. Lê também os códigos e os pacotes
+  do banco gerados antes, com `CompressionStream` e `btoa`.

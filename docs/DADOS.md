@@ -18,7 +18,7 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 
 ## Base fictícia
 
-`packages/dados/src/ficticio.js` é a base do jogo. Ela foi gerada uma vez, com semente fixa, e agora é editada à mão.
+`packages/dados/src/ficticio.ts` é a base do jogo. Ela foi gerada uma vez, com semente fixa, e agora é editada à mão.
 
 - 40 clubes inventados (Tempestade, Trovão, Aurora…), 20 em cada série, com cores, torcida, mando de campo e
   estádio próprios.
@@ -71,5 +71,6 @@ node scripts/aplicar-marca.mjs /caminho/da/marca                          # marc
 
 ## Trocar a base
 
-Basta outro módulo com as mesmas exportações. Aponte `@dados` para ele com `DADOS=caminho` (ou em `apps/web/vite.config.js`). Dentro
+Basta outro módulo (JavaScript ou TypeScript) com as mesmas exportações, descritas em `packages/dados/src/tipos.ts`
+(interface `Dados`). Aponte `@dados` para ele com `DADOS=caminho` (ou em `apps/web/vite.config.js`). Dentro
 do jogo também dá para importar elencos em CSV (“Importar elencos”, na escolha de clube).

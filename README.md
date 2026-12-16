@@ -7,7 +7,7 @@ Android e iOS com [Capacitor](https://capacitorjs.com), sem mudar a lógica do j
 - **O mesmo motor do artefato.** O código do artefato foi dividido em módulos sem mudar a lógica. Um teste joga
   temporadas inteiras com sorte fixa e compara o jogo depois de cada passo com o registrado, então nenhuma regra muda
   sem querer.
-- **Base fictícia.** Clubes, jogadores, estádios e clássicos são inventados (`packages/dados/src/ficticio.js`). Uma conferência
+- **Base fictícia.** Clubes, jogadores, estádios e clássicos são inventados (`packages/dados/src/ficticio.ts`). Uma conferência
   barra nomes reais no código e nas builds. Outra base, e até outro nome para o jogo e o app, pode vir de fora do
   repositório. Veja [docs/DADOS.md](docs/DADOS.md).
 - **Três jeitos de jogar, do mesmo código.** O app de Android e iOS (Capacitor), a versão web no GitHub Pages
@@ -22,7 +22,8 @@ Node 24 ou mais novo (o Capacitor 9 exige). É um monorepo (npm workspaces): os 
 ```sh
 npm ci
 npm run dev              # navegador, com recarga automática
-npm test                 # motor igual ao registrado, base fictícia, salvamento, temporada inteira
+npm test                 # motor igual ao registrado, base fictícia, salvamento, temporada inteira, comandos
+npm run typecheck        # tipos do motor e da base (TypeScript estrito)
 npm run test:e2e         # escolher clube, jogar, salvar e reabrir numa tela de iPhone (Playwright)
 npm run build            # app e versão web → apps/web/dist/
 npm run build:artefato   # artefato → apps/web/dist-artefato/index.html

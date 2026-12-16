@@ -5,12 +5,13 @@ import {armazem, salvarArquivoNativo} from "@plataforma";
 import {EM, G, S, setBASE, setG} from "../estado.js";
 import {POS_STD, habDe} from "@jogo/motor/data/base";
 import {compactar, descompactar} from "@jogo/motor/save/compactar";
+import {ErroCodigo, codigoDe, lerTextoJogo} from "@jogo/motor/save/codigo";
 import {$, sw} from "../ui/base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render} from "../ui/render.js";
 import {pararRelogio, vv} from "../ui/vivo.js";
 import {botaoAbrir} from "../ui/painel.js";
-import {BASE0, abrirPacote, b64, baseTxt, carregarLocal, esperar, gravarDB, gravarDoc, gravarPedacos, lerDB, lerPedacos, mostrarSalvo, pacoteDB, salvar, unb64} from "./persistencia.js";
+import {BASE0, abrirPacote, baseTxt, carregarLocal, esperar, gravarDB, gravarDoc, gravarPedacos, lerDB, lerPedacos, mostrarSalvo, pacoteDB, salvar} from "./persistencia.js";
 
 // ---------- carreiras e jogos salvos ----------
 // "Salvar jogo" guarda a carreira na lista de jogos salvos (neste aparelho e na sua conta) e salva um arquivo nos arquivos do
@@ -147,26 +148,19 @@ export async function salvarArquivo() {
   }
 }
 export async function codigoDoJogo() {
-  const c = compactar(G), bytes = new TextEncoder().encode(JSON.stringify({v: 1, meta: c.meta, jog: c.jog, base: G.custom ? baseTxt() : ""}));
-  if (window.CompressionStream) {
-    const z = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-    return "T26Z:" + b64(new Uint8Array(z));
-  }
-  return "T26J:" + b64(bytes);
+  const c = compactar(G);
+  return codigoDe({v: 1, meta: c.meta, jog: c.jog, base: G.custom ? baseTxt() : ""});
 }
 // lê o arquivo do jogo (.json) ou um código (T26Z: compactado, T26J: sem compactação)
+const MSG_CODIGO = {
+  vazio: () => "Cole o código ou abra o arquivo do jogo.",
+  "nao-e-jogo": () => `Isso não parece um jogo salvo do ${JOGO.nome}.`,
+  cortado: () => "O código está incompleto: parece que só uma parte foi copiada. Prefira o arquivo do jogo.",
+  corrompido: () => "O arquivo está incompleto ou corrompido. Salve o jogo de novo."
+};
 export async function lerCodigo(txt) {
-  const t = String(txt || "").replace(/^\uFEFF/, "").trim(), tipo = t.slice(0, 5);
-  const cortado = "O código está incompleto: parece que só uma parte foi copiada. Prefira o arquivo do jogo.";
-  let json;
-  if (t.startsWith("{")) json = t;
-  else if (tipo === "T26Z:") {
-    if (!window.DecompressionStream) throw new Error("Este navegador não abre o código compactado. Use o arquivo do jogo.");
-    try { json = await new Response(new Blob([unb64(t.slice(5))]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); } catch (_) { throw new Error(cortado); }
-  } else if (tipo === "T26J:") { try { json = new TextDecoder().decode(unb64(t.slice(5))); } catch (_) { throw new Error(cortado); } }
-  else throw new Error(t ? `Isso não parece um jogo salvo do ${JOGO.nome}.` : "Cole o código ou abra o arquivo do jogo.");
-  let o; try { o = JSON.parse(json); } catch (_) { throw new Error(t.startsWith("{") ? "O arquivo está incompleto ou corrompido. Salve o jogo de novo." : cortado); }
-  if (!o || typeof o.meta !== "string" || typeof o.jog !== "string") throw new Error(`Isso não parece um jogo salvo do ${JOGO.nome}.`);
+  let o;
+  try { o = lerTextoJogo(txt); } catch (e) { throw e instanceof ErroCodigo ? new Error(MSG_CODIGO[e.motivo]()) : e; }
   const base = o.base ? lerBaseSalva(o.base) : BASE0, g = descompactar(o.meta, o.jog, base);
   if (!g) throw new Error("Não consegui abrir esse jogo (versão incompatível).");
   return {g, base};

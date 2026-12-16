@@ -1,0 +1,46 @@
+// O que uma base precisa exportar (a fictícia, em ficticio.ts, ou outra, por DADOS=caminho: docs/DADOS.md).
+
+/** Textos que dependem da base: nome da liga e da Copa, regras, créditos. */
+export interface Nomes {
+  /** prefixo do armazenamento: jogos salvos de bases diferentes não se misturam */
+  id: string;
+  /** "ficticio", "real"… */
+  conjunto: string;
+  liga: string;
+  copa: string;
+  /** apelidos para os garotos da categoria de base */
+  apelidosBase: string[];
+  /** título do artefato (opcional) */
+  titulo?: string;
+  /** nome e proposta do jogo (opcional; apps/web/src/marca.js) */
+  jogo?: {nome?: string; arquivo?: string; chamada?: string; intro?: string};
+  txt: {mando: string; fama: string; hab: string; assist: string; classicos: string; auge: string; estadios: string; cred: string; sobre: string};
+}
+
+/** As exportações de uma base. */
+export interface Dados {
+  /** um clube por linha: sigla,nome,divisão,cor1,cor2 */
+  CLUBES_TXT: string;
+  /** um jogador por linha, separado por ";" (data/base.ts lê) */
+  BASE_TXT: string;
+  /** fator de mando de campo por clube (1 = média) */
+  MANDO: Record<string, number>;
+  /** tamanho da torcida por clube (1 a 5) */
+  TORCIDA: Record<string, number>;
+  /** estádio de cada clube: [nome, capacidade] */
+  ESTADIOS: Record<string, [string, number]>;
+  /** clubes com time feminino */
+  FEM: Set<string>;
+  /** clássicos: "SIG1|SIG2" (em ordem alfabética) → nome */
+  CLASSICOS: Record<string, string>;
+  /** final da Copa: [estádio, capacidade, cidade] */
+  FINAL_COPA: [string, number, string];
+  /** auge dos consagrados: "nome|clube" → força */
+  PICO: Record<string, number>;
+  /** características dos consagrados: "nome|clube" → habilidades */
+  HAB_REAL: Record<string, string[]>;
+  /** migração de jogos salvos em bases antigas */
+  CHAVES_ANT: string[];
+  F_ANT: number[];
+  NOMES: Nomes;
+}

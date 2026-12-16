@@ -7,7 +7,7 @@ import {procurar} from "./nomes-proibidos.mjs";
 let total = 0, achados = 0;
 for (const pasta of process.argv.slice(2).length ? process.argv.slice(2) : ["dist"]) {
   const arquivos = fs.statSync(pasta).isFile() ? [pasta]
-    : fs.readdirSync(pasta, {recursive: true}).map(f => path.join(pasta, f)).filter(f => !f.split(path.sep).includes("node_modules") && /\.(html|js|mjs|css|json|webmanifest|md)$/.test(f) && fs.statSync(f).isFile());
+    : fs.readdirSync(pasta, {recursive: true}).map(f => path.join(pasta, f)).filter(f => !f.split(path.sep).includes("node_modules") && /\.(html|js|mjs|ts|tsx|css|json|webmanifest|md)$/.test(f) && fs.statSync(f).isFile());
   for (const f of arquivos) {
     total++;
     const nomes = procurar(fs.readFileSync(f, "utf8"));

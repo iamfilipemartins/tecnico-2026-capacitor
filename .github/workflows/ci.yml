@@ -1,4 +1,4 @@
-# Testes (motor, base fictícia, salvamento, temporada), builds, conferência de nomes e teste de ponta a ponta no navegador.
+# Tipos, testes (motor, base fictícia, salvamento, temporada), builds, conferência de nomes e teste de ponta a ponta no navegador.
 name: CI
 on:
   push:
@@ -16,6 +16,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Tipos (motor e base em TypeScript estrito; plataformas da interface web)
+        run: npm run typecheck
       - name: Testes do motor e dos dados
         run: npm test
       - name: Build do app (apps/web/dist/) e do artefato (apps/web/dist-artefato/index.html)

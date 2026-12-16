@@ -18,8 +18,8 @@ export const NOMES_MOTOR = ["novoJogo", "compactar", "descompactar", "copaPenden
 
 // o motor novo (módulos de src/), com G e BASE do estado compartilhado
 export async function motorNovo() {
-  const mods = await Promise.all(["../src/estado.js", "../src/data/base.js", "../src/engine/nucleo.js", "../src/engine/rodada.js", "../src/engine/tabela.js",
-    "../src/engine/temporada.js", "../src/engine/copa.js", "../src/engine/pretemporada.js", "../src/engine/entressafra.js", "../src/save/compactar.js"].map(m => import(m)));
+  const mods = await Promise.all(["../src/estado.ts", "../src/data/base.ts", "../src/engine/nucleo.ts", "../src/engine/rodada.ts", "../src/engine/tabela.ts",
+    "../src/engine/temporada.ts", "../src/engine/copa.ts", "../src/engine/pretemporada.ts", "../src/engine/entressafra.ts", "../src/save/compactar.ts"].map(m => import(m)));
   const M = Object.assign({}, ...mods);
   const est = mods[0];
   return {...M, get G() { return est.G; }, set G(v) { est.setG(v); }, get BASE() { return est.BASE; }};

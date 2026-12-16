@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {"@dados": ["../dados/src/ficticio.ts"]}
+  },
+  "include": ["src/**/*.ts"]
+}

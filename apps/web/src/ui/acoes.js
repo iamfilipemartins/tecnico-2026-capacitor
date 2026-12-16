@@ -1,23 +1,17 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {BASE, G, S, setBASE, setG} from "../estado.js";
 import {CLUBES, POS_STD, habDe} from "@jogo/motor/data/base";
-import {disp, escalarAuto} from "@jogo/motor/engine/nucleo";
 import {ficarSem, papel, trocar} from "@jogo/motor/engine/partida";
 import {improvisarGoleiro, semGoleiro, trocarPorGoleiro} from "@jogo/motor/engine/goleiro";
-import {iniciarPerna, iniciarRodada, ladoDe, minhaPartida, pendente, rodarAte} from "@jogo/motor/engine/rodada";
-import {concluirPerna, envolvidoPlayoff, novoJogo} from "@jogo/motor/engine/temporada";
-import {entressafra} from "@jogo/motor/engine/entressafra";
+import {iniciarPerna, ladoDe, minhaPartida, pendente, rodarAte} from "@jogo/motor/engine/rodada";
+import {concluirPerna} from "@jogo/motor/engine/temporada";
 import {elencoDe, insatisfeito, salMercado} from "@jogo/motor/engine/mercado";
-import {janelaAberta} from "@jogo/motor/engine/negociacao";
 import {aceitarContra, alternarLista, confirmarNegocio, dispensar, enviarProposta, quandoResposta, responderOferta} from "@jogo/motor/engine/propostas";
 import {investir} from "@jogo/motor/engine/financas";
 import {liberarBase, promoverBase} from "@jogo/motor/engine/categoria-base";
-import {devolver} from "@jogo/motor/engine/emprestimos";
 import {assinarPat} from "@jogo/motor/engine/patrocinio";
-import {avancarDia, doC, iniciarTemporada, noC} from "@jogo/motor/engine/pretemporada";
-import {copaPendente, iniciarCopa, jogarCopa, naCopa} from "@jogo/motor/engine/copa";
-import {trocarClube} from "@jogo/motor/engine/diretoria";
-import {$, faltaTxt, faltamQtd} from "./base.js";
+import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximaVelocidade, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
+import {$} from "./base.js";
 import {nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render, topo} from "./render.js";
 import {rodarNarrando} from "./narrador.js";
@@ -36,41 +30,24 @@ $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"
 $("jogar").addEventListener("click", () => {
   // pular para o fim: o resto da partida é simulado na hora (lesões trocadas automaticamente)
   if (G.partida) { G.aviso = ""; rodarNarrando(G, 90); apitoFinal(); return; }
-  // fim da rodada: volta à preparação (Escalação, Tabela, Carreira) e esconde a aba Jogo
-  // (no playoff sem o seu time, depois da ida o botão já começa a volta)
-  if (G.modo === "jogo" && !(G.fase === "playoff" && !envolvidoPlayoff(G) && G.po.perna === 1)) { G.modo = "prep"; G.aviso = ""; S.aba = abaPadrao(); render(); salvar(); scrollTo(0, 0); return; }
-  const jogavel = G.fase === "liga" || G.fase === "playoff" || G.fase === "final";
-  G.aviso = "";
-  if (jogavel) {
-    // a partida começa ao vivo: todos os jogos da rodada andam juntos, minuto a minuto
-    // (no playoff sem o seu time, você assiste aos dois jogos da Série B; os resultados das duas pernas ficam juntos)
-    if (G.fase === "playoff" && !envolvidoPlayoff(G) && G.po.perna === 0) G.ult = null;
-    if (G.fase === "final") iniciarCopa(G);  // a final: o seu jogo, ou assistir à final sem o seu time
-    else if (G.fase === "liga") { if (copaPendente(G) && !naCopa(G)) jogarCopa(G); if (copaPendente(G)) iniciarCopa(G); else iniciarRodada(G); } else iniciarPerna(G);
-    G.modo = "jogo"; S.aba = "jogo"; iniciarRelogio(); render(); salvar(); scrollTo(0, 0); return;
-  }
-  mv.sel = null; mv.conf = null; mv.vendas = null;
-  if (G.fase === "mercado") {
-    // pré-temporada: um dia por toque (a IA negocia e faz propostas); no último, começa a temporada
-    if (G.merc.dia < G.merc.dias) avancarDia(G); else { iniciarTemporada(G); S.aba = "esc"; }
-  }
-  else entressafra(G);
-  G.esc = G.esc.filter(id => disp(G.P[id]));
-  if (G.esc.length < 11) G.esc = escalarAuto(G, G.clube, G.form, G.esc);
-  if (jogavel) { G.modo = "jogo"; S.aba = "jogo"; } else S.aba = abaPadrao();
-  render(); salvar(); scrollTo(0, 0);
+  // fora de partida (motor/comandos): no fim da rodada, volta à preparação (Escalação, Tabela, Carreira) e esconde a aba
+  // Jogo; senão começa os jogos ao vivo (todos os da rodada andam juntos, minuto a minuto) ou avança o calendário (um dia
+  // de pré-temporada ou a virada de temporada)
+  const passo = proximoPasso(G);
+  if (passo === "jogo") { S.aba = "jogo"; iniciarRelogio(); render(); salvar(); scrollTo(0, 0); return; }
+  if (passo !== "preparacao") { mv.sel = null; mv.conf = null; mv.vendas = null; }
+  S.aba = abaPadrao(); render(); salvar(); scrollTo(0, 0);
 });
 // segundo botão da barra de baixo: assistir à fase da Copa sem o seu time, ou pular a pré-temporada
 $("pickTudo").addEventListener("click", () => {
-  if (G && !G.partida && G.modo !== "jogo" && copaPendente(G) && !naCopa(G)) {
+  if (G && podeAssistirCopa(G)) {
     // assistir à fase da Copa: os jogos ao vivo (0,15 s por minuto), depois os resultados e as manchetes
-    G.aviso = ""; iniciarCopa(G); G.modo = "jogo"; S.aba = "jogo"; iniciarRelogio(); render(); salvar(); scrollTo(0, 0); return;
+    assistirCopa(G); S.aba = "jogo"; iniciarRelogio(); render(); salvar(); scrollTo(0, 0); return;
   }
   // pré-temporada: passa os dias que faltam e começa a temporada
-  if (!G || G.fase !== "mercado" || G.partida) return;
-  G.aviso = ""; mv.sel = null; mv.conf = null; mv.vendas = null;
-  while (G.merc.dia < G.merc.dias) avancarDia(G);
-  iniciarTemporada(G); S.aba = "esc";
+  if (!G || !podePularPreTemporada(G)) return;
+  mv.sel = null; mv.conf = null; mv.vendas = null;
+  pularPreTemporada(G); S.aba = "esc";
   render(); salvar(); scrollTo(0, 0);
 });
 // dedo na barra de controles do jogo: segura o relógio até soltar (no máximo 1,5 s)
@@ -83,7 +60,7 @@ $("painel").addEventListener("click", e => {
     if (t.id === "vivoPausa") { pausar("manual"); atualizarVivo(); topo(G.clube); return; }
     if (t.id === "vivoDisp" && P && P.pen) { P.penK = P.pen.seq.length; apitoFinal(); return; }  // pular a disputa: vai direto ao resultado
     // velocidade: 1x, 2x e 4x (vale para os próximos jogos também)
-    if (t.id === "vivoVel") { G.vel = {1: 2, 2: 4, 4: 1}[G.vel || 1]; if (vv.timer) { clearInterval(vv.timer); vv.timer = setInterval(tick, MIN_MS / G.vel); } atualizarVivo(); salvar(); return; }
+    if (t.id === "vivoVel") { const vel = proximaVelocidade(G); if (vv.timer) { clearInterval(vv.timer); vv.timer = setInterval(tick, MIN_MS / vel); } atualizarVivo(); salvar(); return; }
     // pular para o fim: o resto da partida é simulado na hora (trocas obrigatórias feitas automaticamente)
     if (t.id === "vivoPular") {
       G.aviso = ""; rodarNarrando(G, 90);
@@ -119,8 +96,7 @@ $("painel").addEventListener("click", e => {
   }
   // assumir outro clube (demitido ou convidado)
   if (G && t.dataset.assume) {
-    const s = t.dataset.assume;
-    if ((G.dem?.ofs || []).includes(s) || ((G.conv || []).includes(s) && G.fase === "fim")) { G.aviso = trocarClube(G, s); mv.sel = null; S.aba = abaPadrao(); render(); salvar(); scrollTo(0, 0); }
+    if (assumirClube(G, t.dataset.assume)) { mv.sel = null; S.aba = abaPadrao(); render(); salvar(); scrollTo(0, 0); }
     return;
   }
   // aba Mercado: abrir um jogador, propor compra, renovação ou salário, listar como negociável, dispensar e responder propostas
@@ -147,7 +123,7 @@ $("painel").addEventListener("click", e => {
     if (d.lst) { fim(alternarLista(G, +d.lst)); return; }
     if (d.acc) { fim(aceitarContra(G, +d.acc)); return; }
     if (d.conf) { fim(confirmarNegocio(G, +d.conf)); return; }
-    if (d.rm) { G.neg = (G.neg || []).filter(x => x.k !== +d.rm); render(); salvar(); return; }
+    if (d.rm) { removerNegociacao(G, +d.rm); render(); salvar(); return; }
     if (d.nova) { const x = G.neg.find(y => y.k === +d.nova); if (x) { const p = G.P[x.id]; mv.pre = {id: x.id, v: x.cv, sal: x.cs}; mv.sel = x.id; mv.conf = null; mv.rolar = true; if (x.t === "renova") mv.aba = "elenco"; else { mv.aba = "buscar"; mv.nome = p.n; mv.fil = "todos"; } } render(); return; }
     if (d.pedir) { const k = +d.pedir; fim(responderOferta(G, k, "pedir", +($("pm-" + k)?.value || 0))); return; }
     if (d.dispq) { mv.conf = +d.dispq; render(); return; }
@@ -159,17 +135,12 @@ $("painel").addEventListener("click", e => {
     if (d.libb) { fim(liberarBase(G, +d.libb)); return; }
     if (d.cede) { fim(enviarProposta(G, "cede", +d.cede)); return; }
     if (d.pede) { fim(enviarProposta(G, "pede", +d.pede)); return; }
-    if (d.devol) { const p = G.P[+d.devol]; if (p?.ep && p.c === G.clube) { const de = p.ep; devolver(G, p); mv.sel = null; fim({msg: `${p.n} voltou ${noC(de)}.`}); } return; }
-    if (d.volta) { const p = G.P[+d.volta]; if (p?.ep === G.clube && janelaAberta(G)) { const de = p.c; devolver(G, p); fim({msg: `${p.n} voltou ${doC(de)} e está de novo no seu elenco.`}); } return; }
+    if (d.devol) { const r = devolverEmprestado(G, +d.devol); if (r) { mv.sel = null; fim(r); } return; }
+    if (d.volta) { const r = trazerDeVolta(G, +d.volta); if (r) fim(r); return; }
   }
   if (t.dataset.id) {
-    G.autoEsc = false; const id = +t.dataset.id;
-    if (G.esc.includes(id)) G.esc = G.esc.filter(x => x !== id);
-    else if (G.esc.length < 11) {
-      // as vagas que sobram têm de dar para o mínimo (1 goleiro, 3 defensores e 2 meio-campistas)
-      const nova = G.esc.concat(id);
-      if (faltamQtd(nova) <= 11 - nova.length) G.esc = nova; else S.avisoEsc = `Antes, escolha ${faltaTxt(G.esc)}: o time precisa de pelo menos 1 goleiro, 3 defensores e 2 meio-campistas.`;
-    }
+    // as vagas que sobram têm de dar para o mínimo (1 goleiro, 3 defensores e 2 meio-campistas)
+    const aviso = alternarEscalado(G, +t.dataset.id); if (aviso) S.avisoEsc = aviso;
     render(); salvar(); return;
   }
   if (t.dataset.d) { S.divTab = t.dataset.d; render(); return; }
@@ -179,14 +150,13 @@ $("painel").addEventListener("click", e => {
     const bt = $("comecar"); if (bt) { bt.disabled = false; bt.textContent = "Começar com " + nomeC(S.escolha); }
     return;
   }
-  if (t.id === "auto") { G.esc = escalarAuto(G, G.clube, G.form); render(); salvar(); }
-  if (t.id === "autoTog") { G.autoEsc = G.autoEsc === false; render(); salvar(); }
+  if (t.id === "auto") { escalarAutomatico(G); render(); salvar(); }
+  if (t.id === "autoTog") { alternarAutoEscalacao(G); render(); salvar(); }
   if (t.id === "comecar" && S.escolha) { S.regrasDe = S.escolha; render(); scrollTo(0, 0); return; }
   if (t.id === "regrasVolta") { S.regrasDe = null; render(); scrollTo(0, 0); return; }
   if (t.id === "regrasOk" && S.regrasDe) {
     if (G) guardarNaLista(G);  // a carreira que estava aberta fica na lista de jogos salvos
-    setG(novoJogo(BASE, S.regrasDe, BASE !== BASE0)); G.modo = "prep"; S.trocando = false; S.regrasDe = null; S.aba = "esc";
-    G.aviso = "Monte o time aqui e toque em Jogar rodada 1. Antes, escolha o patrocínio na aba Mercado. As regras continuam na aba Carreira.";
+    setG(novaCarreira(BASE, S.regrasDe, BASE !== BASE0)); S.trocando = false; S.regrasDe = null; S.aba = "esc";
     render(); salvar(); scrollTo(0, 0);
   }
   if (t.id === "expGerar") {
@@ -240,12 +210,12 @@ $("painel").addEventListener("change", e => {
   if (e.target.id === "mFil") { mv.fil = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mPot") { mv.pot = +e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mOrd") { mv.ord = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
-  if (e.target.id === "est") { G.est = e.target.value; render(); salvar(); }
-  if (e.target.id === "estVivo" && G.partida) { const P = minhaPartida(G); P.L[ladoDe(P, G.clube)].est = e.target.value; salvar(); atualizarVivo(); }
-  if (e.target.id === "capSel") { G.cap = e.target.value === "" ? null : +e.target.value; salvar(); render(); return; }
-  if (/^ord[0-4]$/.test(e.target.id)) { G.cob ||= {}; const o = G.cob.ord = (G.cob.ord || [null, null, null, null, null]).slice(0, 5), i = +e.target.id[3], v = e.target.value === "" ? null : +e.target.value; for (let k = 0; k < 5; k++) if (o[k] === v && v != null) o[k] = null; o[i] = v; salvar(); render(); return; }
-  if (e.target.id === "cobPen" || e.target.id === "cobFal") { G.cob ||= {}; G.cob[e.target.id === "cobPen" ? "pen" : "fal"] = e.target.value === "" ? null : +e.target.value; salvar(); }
-  if (e.target.id === "form") { G.form = e.target.value; G.esc = escalarAuto(G, G.clube, G.form); render(); salvar(); }
+  if (e.target.id === "est") { mudarEstrategia(G, e.target.value); render(); salvar(); }
+  if (e.target.id === "estVivo" && G.partida) { mudarEstrategiaAoVivo(G, e.target.value); salvar(); atualizarVivo(); }
+  if (e.target.id === "capSel") { escolherCapitao(G, e.target.value === "" ? null : +e.target.value); salvar(); render(); return; }
+  if (/^ord[0-4]$/.test(e.target.id)) { ordemPenaltis(G, +e.target.id[3], e.target.value === "" ? null : +e.target.value); salvar(); render(); return; }
+  if (e.target.id === "cobPen" || e.target.id === "cobFal") { escolherCobrador(G, e.target.id === "cobPen" ? "pen" : "fal", e.target.value === "" ? null : +e.target.value); salvar(); }
+  if (e.target.id === "form") { mudarFormacao(G, e.target.value); render(); salvar(); }
   if (e.target.id === "impArq" && e.target.files[0]) {
     // lê primeiro e só depois limpa o campo: no iPhone, limpar antes faz o navegador perder o acesso ao arquivo escolhido
     const campo = e.target, f = campo.files[0];

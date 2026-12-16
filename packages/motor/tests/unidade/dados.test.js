@@ -45,6 +45,6 @@ describe("base fictícia", () => {
   });
   test("nenhum nome real de jogador, clube, estádio ou competição", () => {
     // a lista de nomes proibidos fica só como hashes (scripts/nomes-proibidos.json)
-    expect(procurar(fs.readFileSync(new URL("../../../dados/src/ficticio.js", import.meta.url), "utf8"))).toEqual([]);
+    expect(procurar(fs.readFileSync(new URL("../../../dados/src/ficticio.ts", import.meta.url), "utf8"))).toEqual([]);
   });
 });

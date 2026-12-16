@@ -5,6 +5,7 @@
   "description": "Base fictícia do jogo (clubes, jogadores, estádios, clássicos). Outra base com as mesmas exportações entra no lugar dela pelo alias @dados.",
   "type": "module",
   "exports": {
-    "./ficticio": "./src/ficticio.js"
+    "./ficticio": "./src/ficticio.ts",
+    "./tipos": "./src/tipos.ts"
   }
 }

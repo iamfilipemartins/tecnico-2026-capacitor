@@ -18,7 +18,7 @@ export default defineConfig(async ({mode}) => {
   const artefato = mode === "artefato";
   const r = p => path.resolve(import.meta.dirname, p);
   // DADOS é relativo à pasta onde o comando foi chamado (INIT_CWD: o npm roda o script dentro de apps/web)
-  const ficticio = r("../../packages/dados/src/ficticio.js");
+  const ficticio = r("../../packages/dados/src/ficticio.ts");
   const dados = process.env.DADOS ? path.resolve(process.env.INIT_CWD || process.cwd(), process.env.DADOS) : ficticio;
   if (!fs.existsSync(dados)) throw new Error(`Conjunto de dados não encontrado: ${dados}`);
   const ficticia = dados === ficticio;
