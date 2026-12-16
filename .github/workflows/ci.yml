@@ -26,7 +26,8 @@ jobs:
         run: npm run conferir
       - name: Teste de ponta a ponta (tela de celular)
         run: |
-          npx playwright install --with-deps chromium
+          # se o apt do runner falhar (já aconteceu com um repositório de terceiros), as bibliotecas da imagem bastam
+          npx playwright install --with-deps chromium || npx playwright install chromium
           npm run test:e2e
       - uses: actions/upload-artifact@v5
         with:

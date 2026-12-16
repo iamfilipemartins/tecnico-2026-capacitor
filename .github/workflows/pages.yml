@@ -56,7 +56,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium || npx playwright install chromium
       - name: Testes no site publicado
         run: npm run test:e2e
         env:
