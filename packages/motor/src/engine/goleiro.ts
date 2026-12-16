@@ -105,7 +105,9 @@ export function subsIA(G: Jogo, P: Partida, l: Lado, m: number): void {
 export function idxLado(G: Jogo, L: Escalacao): Indices {
   // L.gol!: sem improvisado no gol, includes(undefined) dá false
   const gol = L.on.includes(L.gol!) ? L.gol! : null, f = L.fora.length;
-  const base: Indices = indices(G, L.on.filter(id => id !== gol).concat(L.fora.map(x => x[2] ?? x[0])), gol, L.en);
+  // sem improvisado no gol e sem ninguém fora, a lista é a própria L.on (indices só a lê): roda a cada minuto, então evita cópias
+  const dentro = gol == null ? L.on : L.on.filter(id => id !== gol);
+  const base: Indices = indices(G, f ? dentro.concat(L.fora.map(x => x[2] ?? x[0])) : dentro, gol, L.en);
   if (!f) return base;
   const semGol = !temGoleiro(G, L);
   return {att: base.att * Math.pow(1 - MOT.penAtq, f), def: base.def * Math.pow(1 - MOT.penDef, f) * (semGol ? 0.85 : 1)};

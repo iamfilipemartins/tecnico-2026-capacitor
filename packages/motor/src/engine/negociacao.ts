@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES} from "../data/base.ts";
-import {idadeEm} from "./nucleo.ts";
+import {idadeEm, mudouElenco} from "./nucleo.ts";
 import {divDe, forcaTime} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {ECO, LIVRE, anoBase, anosContrato, insatisfeito, porte, r1, r5, salMercado, salRenovacao, valorDe} from "./mercado.ts";
@@ -74,7 +74,7 @@ export function transferir(G: Jogo, p: Jogador, para: Sigla, preco: number, sal?
   G.cx[para] = r1((G.cx[para] ?? 0) - preco);
   if (de === G.clube) { G.bal.vend = r1(G.bal.vend + preco); G.esc = G.esc.filter(id => id !== p.id); }
   if (para === G.clube) G.bal.comp = r1(G.bal.comp + preco);
-  p.c = para; p.ct = anoBase(G) - 1 + (anos || anosContrato(G, p)); p.sal = sal || (para === G.clube ? salMercado(G, p) : salClube(G, para, p)); p.am = 0; p.kac = 0;
+  p.c = para; mudouElenco(); p.ct = anoBase(G) - 1 + (anos || anosContrato(G, p)); p.sal = sal || (para === G.clube ? salMercado(G, p) : salClube(G, para, p)); p.am = 0; p.kac = 0;
   // registro: [temporada, rodada (0 na pré-temporada), jogador, de, para, valor]
   G.transf.push([anoBase(G), rodTransf(G), p.id, de, para, preco]);
   G.ofertas = G.ofertas.filter(o => o.id !== p.id);
@@ -87,5 +87,5 @@ export function liberar(G: Jogo, p: Jogador): void {
   if (p.c === G.clube) G.transf.push([anoBase(G), rodTransf(G), p.id, p.c, LIVRE, 0]);  // só as dispensas do seu time ficam no registro
   G.ofertas = G.ofertas.filter(o => o.id !== p.id); G.neg = (G.neg || []).filter(x => x.id !== p.id || x.t === "compra");
   if (G.lst) G.lst = G.lst.filter(id => id !== p.id);
-  p.c = LIVRE; p.ct = null;
+  p.c = LIVRE; mudouElenco(); p.ct = null;
 }

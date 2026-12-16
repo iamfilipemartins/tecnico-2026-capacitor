@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import type {Escalacao, Id, Jogador, Jogo, Lado, Partida, PorId, PorSetor, Setor, Sigla} from "../tipos.ts";
-import {disp, elenco, escalarAuto, fe, idadeEm, rng} from "./nucleo.ts";
+import {disp, doClube, escalarAuto, fe, idadeEm, rng} from "./nucleo.ts";
 import {EST, estInicialIA} from "./estrategia.ts";
 import {escUsuario} from "./rodada.ts";
 import {classicoDe} from "./lances.ts";
@@ -21,7 +21,7 @@ export function novaPartida(G: Jogo, h: Sigla, a: Sigla, neutro?: boolean): Part
     let ids: Id[];
     if (s === G.clube) { const u = escUsuario(G); G.completou = u.completou; ids = u.ids; } else ids = escalarAuto(G, s, "4-4-2");
     // cobradores: os escolhidos pelo técnico; a IA usa o melhor batedor em campo
-    const en: PorId<number> = {}; for (const p of G.P) if (p.c === s && p.dg) en[p.id] = 100 - p.dg;
+    const en: PorId<number> = {}; for (const p of doClube(G, s)) if (p.dg) en[p.id] = 100 - p.dg;
     const cap = s === G.clube && G.cap != null && ids.includes(G.cap) ? G.cap : capitaoAuto(G, ids);
     return {on: [...ids], ini: [...ids], saiu: [], fora: [], sub: 0, par: 0, aberta: false, plano: s === G.clube ? [] : planoSubs(), cob: s === G.clube ? {pen: G.cob?.pen ?? null, fal: G.cob?.fal ?? null} : null, en, cap};
   };
@@ -36,7 +36,7 @@ export const clubeDo = (P: Pick<Partida, "h" | "a">, l: Lado): Sigla => l === "h
 export const intervalo = (m: number): boolean => m === 45;
 export function banco(G: Jogo, P: Partida, l: Lado): Jogador[] {
   const L = P.L[l], usados = new Set([...L.on, ...L.saiu, ...L.fora.map(x => x[0])]);
-  return elenco(G, clubeDo(P, l)).filter(p => disp(p) && !usados.has(p.id));
+  return doClube(G, clubeDo(P, l)).filter(p => disp(p) && !usados.has(p.id));
 }
 export function podeTrocar(P: Partida, l: Lado, m: number): boolean { const L = P.L[l]; return L.sub < SUB.max && (intervalo(m) || L.aberta || L.par < SUB.paradas); }
 // posição de cada um nesta partida: o jogador de linha improvisado no gol passa a contar como goleiro

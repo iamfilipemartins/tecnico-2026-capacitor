@@ -12,3 +12,5 @@ const sorte = criarSorte();
 Math.random = () => sorte.proximo();
 Date.now = () => AGORA;
 globalThis.reiniciarSorte = x => sorte.reiniciar(x);
+// cada consulta ao índice de elencos (engine/nucleo.ts) é conferida contra a varredura de G.P
+globalThis.conferirIndiceElenco = true;

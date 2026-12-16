@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FINAL_COPA, NOMES} from "@dados";
 import {CLUBES} from "../data/base.ts";
-import {MOT, elenco, escalarAuto, versaoBase} from "./nucleo.ts";
+import {MOT, doClube, elenco, escalarAuto, versaoBase} from "./nucleo.ts";
 import {encerrarPartidas, iniciarPerna, iniciarRodada, rodarAte} from "./rodada.ts";
 import {calendario, classificacao, niveis, rolarJoia, zerarTabela} from "./tabela.ts";
 import {decidirAposentadorias, novoCid} from "./entressafra.ts";
@@ -132,7 +132,7 @@ export function fimTemporada(G: Jogo): void {
     campC: G.copa?.campeao || null, copa: copaCampanha(G), premios: premiosTemporada(G), po: G.po ? {conf: G.po.conf, ag: G.po.ag, venc: G.po.venc} : null};
   // artilheiros do seu clube em todas as temporadas (campeonato e Copa)
   G.hc ||= {};
-  for (const p of G.P) if (p.c === G.clube) { const g = (p.g || 0) + (G.copa?.art[p.id] || 0); if (g) { const x = G.hc[p.id] ||= [p.n, 0]; x[0] = p.n; x[1] += g; } }
+  for (const p of doClube(G, G.clube)) { const g = (p.g || 0) + (G.copa?.art[p.id] || 0); if (g) { const x = G.hc[p.id] ||= [p.n, 0]; x[0] = p.n; x[1] += g; } }
   // premiação pela posição (e o bônus de quem sobe); o balanço do seu clube fica no resumo
   tA.forEach((x, i) => pagarPremio(G, x.s, ECO.premioA[i])); tB.forEach((x, i) => pagarPremio(G, x.s, ECO.premioB[i]));
   for (const s of G.resumo.promovidos) pagarPremio(G, s, ECO.acesso);

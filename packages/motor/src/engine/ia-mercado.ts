@@ -1,6 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {CLUBES} from "../data/base.ts";
-import {idadeEm, rng} from "./nucleo.ts";
+import {doClube, idadeEm, rng} from "./nucleo.ts";
 import {divDe, forcaTime} from "./temporada.ts";
 import {SETS, clamp, ultimaTemp} from "./entressafra.ts";
 import {BASE_C, ECO, LIVRE, anoBase, contaSetor, elencoDe, folhaMes, insatisfeito, r1, r5, receitaEst, salMercado, titularDe, valorDe} from "./mercado.ts";
@@ -69,7 +69,7 @@ export function turnoIA(G: Jogo, chance: number): void {
         if (v > nota) { nota = v; melhor = [p, preco]; }
       }
       // sem ninguém que caiba e com o setor no mínimo: o agente livre mais barato que sirva
-      if (!melhor && c[st] <= ECO.minSetor[st]) { const p = G.P.filter(x => x.c === LIVRE && x.s === st && x.ce >= xi - 20).sort((a, b) => salMercado(G, a) - salMercado(G, b))[0]; if (p) melhor = [p, 0]; }
+      if (!melhor && c[st] <= ECO.minSetor[st]) { const p = doClube(G, LIVRE).filter(x => x.s === st && x.ce >= xi - 20).sort((a, b) => salMercado(G, a) - salMercado(G, b))[0]; if (p) melhor = [p, 0]; }
       if (!melhor) break;
       const [p, preco] = melhor;
       transferir(G, p, s, preco, salClube(G, s, p, null, ks)); mov.add(p.id); M = mapaElencos(G);
@@ -92,7 +92,7 @@ export function livresIA(G: Jogo, frac: number): number {
     const ult = frac >= 1, sobra = Math.max(0, (G.cx[s] ?? 0) - rec / 2), teto = (rec * (ult ? 1.05 : 0.9) + sobra * (ult ? 0.5 : 0.3)) * 1000 / 12;
     return {n: el.length, c: contaSetor(G, s), fraco, folha: folhaMes(G, s), teto, tetoBom: (rec * 1.05 + sobra * 0.6) * 1000 / 12, ks: fatorSal(G, s), xi: forcaTime(G, s)};
   })();
-  const livres = G.P.filter(p => p.c === LIVRE && !mov.has(p.id)).sort((a, b) => b.ce - a.ce);
+  const livres = doClube(G, LIVRE).filter(p => !mov.has(p.id)).sort((a, b) => b.ce - a.ce);
   let n = 0;
   for (const p of livres) {
     let melhor: [s: Sigla, sal: number] | null = null, nota = -Infinity;

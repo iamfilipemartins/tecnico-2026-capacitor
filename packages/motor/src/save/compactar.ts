@@ -2,7 +2,7 @@
 import {CHAVES_ANT, F_ANT, HAB_REAL, PICO} from "@dados";
 import {EM} from "../estado.ts";
 import {CLUBES} from "../data/base.ts";
-import {diaProx, idadeEm, versaoBase} from "../engine/nucleo.ts";
+import {diaProx, idadeEm, mudouElenco, versaoBase} from "../engine/nucleo.ts";
 import {niveis, rolarJoia} from "../engine/tabela.ts";
 import {anunciosApo, decidirAposentadorias, novoCid} from "../engine/entressafra.ts";
 import {BASE_C, LIVRE, anoBase, consagrar, iniciarContratos, novoBalanco} from "../engine/mercado.ts";
@@ -43,6 +43,7 @@ export function descompactar(meta: string, jog: string, base: JogadorBase[]): Jo
   }
   if (G.autoEsc === undefined) G.autoEsc = true;
   const ch = G.v === 1 ? CHAVES1 : G.v === 2 ? CHAVES2 : G.v === 5 ? CHAVES : CHAVES4, antigo = G.v < 5;
+  mudouElenco();
   G.P = base.map((b, id) => {
     const o = {...b, id, oc: b.c, on: b.n, ce: b.f, fx: b.f, mx: b.f, am: 0, sus: 0, les: 0, g: 0, j: 0, ca: 0, cv: 0, as: 0}, oi = mapa ? mapa[id] : id;
     if (oi == null) { if (antigo) rolarJoia(o, o.i); return o; }

@@ -1,10 +1,10 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
-import type {CobrancaPen, Escalacao, Id, Jogador, Jogo, Lado, Partida, Penaltis, PorId, Sigla} from "../tipos.ts";
+import type {CobrancaPen, Escalacao, Estrategia, Id, Jogador, Jogo, Lado, Partida, Penaltis, PorId, Sigla} from "../tipos.ts";
 import {CLASSICOS} from "@dados";
 import {temHab} from "../data/base.ts";
 import {MOT, assistente, fe, marcador, rng} from "./nucleo.ts";
 import {clubeDo, papel} from "./partida.ts";
-import {estDe, folegoSetor, meioDe} from "./estrategia.ts";
+import {estDe, folegoSetor, meioDe, nMeias} from "./estrategia.ts";
 
 // ---------- cobradores, pênaltis, chances e estatísticas da partida ----------
 // batedor: quem tem Fin pesa muito; depois atacante, meia e a força. O escolhido pelo técnico bate se estiver em campo
@@ -20,14 +20,17 @@ export function converte(G: Jogo, c: Id, gk: Id | null): number {
   if (improvisado(G, gk)) return Math.max(0.92, Math.min(0.97, base + 0.25));
   return Math.max(0.5, Math.min(0.92, base - (g ? (fe(g) - 75) * 0.004 : -0.15)));
 }
+// quanto cada estratégia puxa a posse de bola
+const POSSE_EST: Record<Estrategia, number> = {posse: 0.06, retranca: -0.05, ataque: 0.02, equilibrado: 0};
+// força média da linha em campo (sem o goleiro)
+function forcaLinha(G: Jogo, L: Escalacao): number { let t = 0, n = 0; for (const id of L.on) if (id !== L.gol && G.P[id].s !== "G") { t += fe(G.P[id]); n++; } return n ? t / n : 50; }
+// meio-campo na disputa pela bola: o cansado perde a bola
+const meioPosse = (G: Jogo, L: Escalacao): number => meioDe(G, L) * (0.85 + 0.15 * (folegoSetor(G, L, "M") ?? 100) / 100);
 // posse de bola no minuto (fração do mandante): meio-campo (força e quantidade), estratégia e quantos em campo
 export function posseMinuto(G: Jogo, P: Partida, m = 45, lh = 1, la = 1): number {
   // a força dos times pesa mais que a estratégia: o time melhor fica mais com a bola mesmo na retranca
-  const E = {posse: 0.06, retranca: -0.05, ataque: 0.02, equilibrado: 0}, nM = (L: Escalacao) => L.on.filter(id => papel(G, L, id) === "M").length;
-  const ov = (l: Lado) => { const L = P.L[l], ids = L.on.filter(id => papel(G, L, id) !== "G"); return ids.length ? ids.reduce((t, id) => t + fe(G.P[id]), 0) / ids.length : 50; };  // força média da linha em campo
-  const meio = (l: Lado) => meioDe(G, P.L[l]) * (0.85 + 0.15 * (folegoSetor(G, P.L[l], "M") ?? 100) / 100);  // meio-campo cansado perde a bola
-  const oh = ov("h"), oa = ov("a");
-  let x = 0.5 + (oh - oa) * 0.01 + (meio("h") - meio("a")) * 0.006 + (nM(P.L.h) - nM(P.L.a)) * 0.02 + (E[estDe(P.L.h)] - E[estDe(P.L.a)]) + (P.L.h.on.length - P.L.a.on.length) * 0.04 + (P.neutro ? 0 : 0.02);
+  const oh = forcaLinha(G, P.L.h), oa = forcaLinha(G, P.L.a);
+  let x = 0.5 + (oh - oa) * 0.01 + (meioPosse(G, P.L.h) - meioPosse(G, P.L.a)) * 0.006 + (nMeias(G, P.L.h) - nMeias(G, P.L.a)) * 0.02 + (POSSE_EST[estDe(P.L.h)] - POSSE_EST[estDe(P.L.a)]) + (P.L.h.on.length - P.L.a.on.length) * 0.04 + (P.neutro ? 0 : 0.02);
   x += (lh - la) / Math.max(0.5, lh + la) * 0.05;  // quem está criando mais fica mais com a bola
   // placar: quem perde empurra e quem ganha recua (cresce com o tempo de jogo); o time bem mais forte, mesmo na frente, segue com a bola
   const d = P.gh - P.ga;

@@ -40,6 +40,10 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   (`comandos.ts`) para tudo o que muda o jogo e cuidam só da tela (aba aberta, redesenho, relógio do jogo ao vivo, salvar).
   O app React Native vai chamar os mesmos comandos. A partida ao vivo (trocas, goleiro expulso, lesões) ainda usa as
   funções de `engine/` direto. O texto de regras que o jogador lê está em `apps/web/src/ui/regras.js`.
+- **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
+  `G.P` inteiro. Quem muda o clube de um jogador (`p.c = ...`) chama `mudouElenco()` logo em seguida; jogador novo
+  em `G.P` e um `G.P` novo já invalidam o índice sozinhos. A lista devolvida é só para leitura (`elenco` devolve
+  uma cópia). Nos testes, cada consulta confere o índice contra um `filter` (`docs/DESEMPENHO.md`).
 - **Nomes.** Liga, Copa, estádio da final e os textos que citam dados (`NOMES`, `FINAL_COPA`) vêm do conjunto
   de dados. Trocar a base troca também esses textos.
 

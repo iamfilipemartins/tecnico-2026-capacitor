@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {FEM} from "@dados";
 import {CLUBES} from "../data/base.ts";
-import {escalarAuto, idadeEm} from "./nucleo.ts";
+import {doClube, escalarAuto, idadeEm} from "./nucleo.ts";
 import {zerarTabela} from "./tabela.ts";
 import {divDe} from "./temporada.ts";
 import {SETS, anunciosApo, decidirAposentadorias, entressafra} from "./entressafra.ts";
@@ -64,7 +64,7 @@ export function completarElencos(G: Jogo): string[] {
   for (const s of G.div.A.concat(G.div.B)) {
     const c = contaSetor(G, s);
     for (const st of SETS) while (c[st] < ECO.minSetor[st]) {
-      const p = G.P.filter(x => x.c === LIVRE && x.s === st).sort((a, b) => b.ce - a.ce)[0]; if (!p) break;
+      const p = doClube(G, LIVRE).filter(x => x.s === st).sort((a, b) => b.ce - a.ce)[0]; if (!p) break;
       transferir(G, p, s, 0); c[st]++; if (s === G.clube) meus.push(p.n);
     }
   }

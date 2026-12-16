@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {ESTADIOS, TORCIDA} from "@dados";
 import {CLUBES} from "../data/base.ts";
-import {idadeEm, rng} from "./nucleo.ts";
+import {doClube, idadeEm, rng} from "./nucleo.ts";
 import {divDe} from "./temporada.ts";
 import {clamp} from "./entressafra.ts";
 import {bilheteriaEst, custoClube, fatorSal, manutMedia, salClube} from "./financas.ts";
@@ -84,7 +84,7 @@ export function consagrar(G: Jogo): void {
     p.ce = clamp(p.ce + b, 20, 97); p.fx += b; p.f = Math.round(clamp(p.fx, 1, 99)); p.mx = Math.max(p.mx ?? p.ce, p.ce); p.pot = Math.max(p.pot, Math.round(p.ce));
   }
 }
-export const elencoDe = (G: Jogo, s: Sigla): Jogador[] => G.P.filter(p => p.c === s);
+export const elencoDe = (G: Jogo, s: Sigla): Jogador[] => doClube(G, s).slice();
 // números de camisa de cada setor, para quem fica sem o preferido
 export const NUM_SETOR: PorSetor<number[]> = {G: [1, 12, 23, 31, 40, 41, 42, 44], D: [2, 3, 4, 6, 13, 14, 16, 22, 24, 26, 34, 36], M: [5, 8, 10, 15, 17, 18, 20, 21, 25, 28, 30, 35], A: [7, 9, 11, 19, 27, 29, 32, 37, 38, 39]};
 export function numerarClube(G: Jogo, s: Sigla, tudo: boolean): void {
@@ -104,14 +104,14 @@ export function numerarClube(G: Jogo, s: Sigla, tudo: boolean): void {
   }
 }
 export const numerarTodos = (G: Jogo, tudo: boolean): void => { for (const s of G.div.A.concat(G.div.B)) numerarClube(G, s, tudo); };
-export const contaSetor = (G: Jogo, s: Sigla): PorSetor => { const c = {G: 0, D: 0, M: 0, A: 0}; for (const p of G.P) if (p.c === s) c[p.s]++; return c; };
-export const folhaMes = (G: Jogo, s: Sigla): number => G.P.reduce((a, p) => a + (p.c === s ? p.sal || 0 : 0), 0);  // R$ mil por mês
+export const contaSetor = (G: Jogo, s: Sigla): PorSetor => { const c = {G: 0, D: 0, M: 0, A: 0}; for (const p of doClube(G, s)) c[p.s]++; return c; };
+export const folhaMes = (G: Jogo, s: Sigla): number => doClube(G, s).reduce((a, p) => a + (p.sal || 0), 0);  // R$ mil por mês
 export const cotaTV = (G: Jogo, s: Sigla): number => ECO.cota[divDe(G, s)][porte(s)];
 // receita esperada por temporada (TV, patrocínio, bilheteria e um pouco de prêmio), já sem os custos do clube e a
 // manutenção média das estruturas: o que sobra para a folha (limite da IA)
 export const receitaEst = (G: Jogo, s: Sigla): number => cotaTV(G, s) + (G.pv?.[s] ?? patBase(G, s)) + bilheteriaEst(G, s) + (divDe(G, s) === "A" ? 15 : 4) - custoClube(G, s) - manutMedia(G, s);
 // titular: entre os melhores do setor no time-base (4-4-2 e um a mais)
 export function titularDe(G: Jogo, p: Jogador): boolean {
-  const q = {G: 1, D: 5, M: 5, A: 3}[p.s], melhores = G.P.filter(x => x.c === p.c && x.s === p.s).sort((a, b) => b.ce - a.ce).slice(0, q);
+  const q = {G: 1, D: 5, M: 5, A: 3}[p.s], melhores = doClube(G, p.c).filter(x => x.s === p.s).sort((a, b) => b.ce - a.ce).slice(0, q);
   return melhores.includes(p);
 }

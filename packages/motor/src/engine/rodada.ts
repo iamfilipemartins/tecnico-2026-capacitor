@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {EM} from "../estado.ts";
 import {MOT, disp, escalarAuto, faixaDe, hoje, lesionado, mandoDe, rng, semanasLesao} from "./nucleo.ts";
-import {clubeDo, novaPartida, papel} from "./partida.ts";
+import {clubeDo, novaPartida} from "./partida.ts";
 import {expulsar, goleiroAuto, idxLado, subsIA, tirarLesionado} from "./goleiro.ts";
 import {EST, GASTO_POS, ajustarIA, estDe, mediasGols, multEst} from "./estrategia.ts";
 import {calendario} from "./tabela.ts";
@@ -13,27 +13,29 @@ import {equilibrarClassico, lancesMinuto, notasDe, posseMinuto} from "./lances.t
 import {diaLiga, diaN, diaPlayoff} from "./copa.ts";
 import type {Id, Jogador, Jogo, JogoFeito, Lado, Partida, PorClube, PorId, Rodada, RodadaFeita, SetorLinha, Sigla} from "../tipos.ts";
 
+const LADOS: readonly Lado[] = ["h", "a"];
 // um minuto de uma partida; manual = o técnico decide as trocas do time dele
 export function minuto(G: Jogo, P: Partida, m: number, manual: boolean): void {
   P.L.h.aberta = P.L.a.aberta = false;  // cada minuto de bola rolando fecha a parada anterior
-  let [lh, la] = mediasGols(idxLado(G, P.L.h), idxLado(G, P.L.a), multEst(G, P.L.h, P.L.a), P.neutro, mandoDe(P.h));
+  const ih = idxLado(G, P.L.h), ia = idxLado(G, P.L.a);
+  let [lh, la] = mediasGols(ih, ia, multEst(G, P.L.h, P.L.a, ih, ia), P.neutro, mandoDe(P.h));
   if (P.cl) [lh, la] = equilibrarClassico(lh, la);  // clássico: mais equilibrado
   // estatísticas: finalizações, no alvo, chances claras, pênaltis e posse (somada minuto a minuto)
   const zero = () => ({fin: 0, alvo: 0, ch: 0, pen: 0, pos: 0});
   P.st ||= {h: zero(), a: zero()};
   const ph = posseMinuto(G, P, m, lh, la); P.st.h.pos += ph; P.st.a.pos += 1 - ph;
   P.st.pr = P.st.pr == null ? ph : P.st.pr * 0.9 + ph * 0.1;  // posse dos últimos minutos (média que esquece devagar)
-  for (const [l, lam] of [["h", lh], ["a", la]] as [Lado, number][]) lancesMinuto(G, P, l, lam, m);
+  lancesMinuto(G, P, "h", lh, m); lancesMinuto(G, P, "a", la, m);
   const kc = P.cl ? MOT.cartClassico : 1, cv = MOT.vermelho / 90 * kc, ca = MOT.amarelo / 90 * kc, c2 = MOT.segundo / 45 * kc, cl = MOT.lesao / 90;
-  for (const l of ["h", "a"] as const) {
-    const L = P.L[l], meu = manual && clubeDo(P, l) === G.clube;
+  for (const l of LADOS) {
+    const L = P.L[l], meu = manual && clubeDo(P, l) === G.clube, les = cl * fLesao(G, P[l]);
     for (const id of [...L.on]) {
       if (!L.on.includes(id)) continue;  // saiu neste mesmo minuto para entrar o goleiro reserva
       const r = rng();
       if (r < cv) { P.ev.push([m, "vm", id, l]); expulsar(G, P, l, id, m, meu); continue; }
       if (P.am.includes(id)) { if (r < cv + c2) { P.ev.push([m, "vm", id, l, 1]); expulsar(G, P, l, id, m, meu); continue; } }
       else if (r < cv + ca) { P.ev.push([m, "am", id, l]); P.am.push(id); }
-      if (rng() < cl * fLesao(G, P[l])) {
+      if (rng() < les) {
         P.ev.push([m, "les", id, l, semanasLesao(G, P[l])]);  // com a previsão de semanas fora (comissão técnica: menos lesões e menos tempo fora)
         if (meu) P.pend.push(id);  // o técnico escolhe quem entra
         else tirarLesionado(G, P, l, id, m);
@@ -42,7 +44,8 @@ export function minuto(G: Jogo, P: Partida, m: number, manual: boolean): void {
     // fôlego: cai a cada minuto (goleiro não cansa); no começo do 2º tempo recupera um pouco do intervalo.
     // Com jogador a menos, cada um corre mais e cansa mais rápido
     const en = L.en ||= {}, gasto = MOT.gasto * EST[estDe(L)].gasto * (1 + MOT.menos * Math.max(0, P.L[l === "h" ? "a" : "h"].on.length - L.on.length)) * fGasto(G, P[l]);
-    for (const id of L.on) if (papel(G, L, id) !== "G") en[id] = Math.max(0, Math.round((Math.min(100, (en[id] ?? 100) + (m === 46 ? MOT.intervalo : 0)) - gasto * GASTO_POS[G.P[id].s as SetorLinha]) * 100) / 100);
+    // (id !== L.gol && s !== "G" é o mesmo que papel(G, L, id) !== "G", escrito direto porque roda para cada jogador a cada minuto)
+    for (const id of L.on) if (id !== L.gol && G.P[id].s !== "G") en[id] = Math.max(0, Math.round((Math.min(100, (en[id] ?? 100) + (m === 46 ? MOT.intervalo : 0)) - gasto * GASTO_POS[G.P[id].s as SetorLinha]) * 100) / 100);
     if (clubeDo(P, l) !== G.clube) ajustarIA(G, P, l, m);  // a estratégia do técnico só muda quando ele quer
     if (!meu && L.plano.includes(m)) subsIA(G, P, l, m);
   }

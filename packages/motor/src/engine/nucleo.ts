@@ -63,7 +63,34 @@ export const semanasFora = (p: Jogador) => Math.max(1, Math.ceil((p.lv! - hoje()
 // lesão: de 1 a 4 semanas; às vezes (1 em 10) mais séria, de 5 a 8
 export const semanasLesao = (G?: Jogo, s?: Sigla | null) => { const w = rng() < 0.1 ? 5 + Math.floor(rng() * 4) : 1 + Math.floor(rng() * 4); return s ? Math.max(1, Math.round(w * fRecup(G!, s))) : w; };
 export const disp = (p: Jogador) => !lesionado(p) && !suspenso(p);
-export const elenco = (G: Jogo, s: Sigla) => G.P.filter(p => p.c === s);
+// ---------- elenco de cada clube ----------
+// Muitas regras pedem o elenco de um clube (folha, banco de reservas, titulares, mercado da IA), e varrer G.P inteiro a
+// cada pedido pesa no celular. O índice guarda os jogadores de cada clube na ordem de G.P; é refeito quando alguém muda
+// de clube (quem muda p.c chama mudouElenco) ou entra jogador em G.P. As listas do índice nunca são alteradas: um índice
+// novo é feito do zero. Nos testes (globalThis.conferirIndiceElenco), cada consulta é comparada com a varredura de G.P.
+let versaoElenco = 0;
+const cacheElenco = new WeakMap<Jogador[], {n: number; v: number; m: Map<Sigla, Jogador[]>}>();
+const NENHUM: readonly Jogador[] = [];
+/** avisa o índice que algum jogador mudou de clube */
+export const mudouElenco = (): void => { versaoElenco++; };
+/** os jogadores do clube, na ordem de G.P. Só para ler: quem for ordenar ou mudar a lista usa elenco */
+export function doClube(G: Jogo, s: Sigla): readonly Jogador[] {
+  let x = cacheElenco.get(G.P);
+  if (!x || x.n !== G.P.length || x.v !== versaoElenco) {
+    const m = new Map<Sigla, Jogador[]>();
+    for (const p of G.P) { const l = m.get(p.c); if (l) l.push(p); else m.set(p.c, [p]); }
+    x = {n: G.P.length, v: versaoElenco, m};
+    cacheElenco.set(G.P, x);
+  }
+  const l = x.m.get(s) ?? NENHUM;
+  if ((globalThis as {conferirIndiceElenco?: boolean}).conferirIndiceElenco) {
+    const f = G.P.filter(p => p.c === s);
+    if (f.length !== l.length || f.some((p, i) => p !== l[i])) throw new Error(`índice de elenco desatualizado: ${s}`);
+  }
+  return l;
+}
+/** os jogadores do clube, na ordem de G.P (lista nova) */
+export const elenco = (G: Jogo, s: Sigla): Jogador[] => doClube(G, s).slice();
 export function poisson(l: number) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return Math.min(9, k - 1); }
 export function escalarAuto(G: Jogo, s: Sigla, form: Formacao, fixos: Id[] = []): Id[] {
   const q = {...(FORM[form] || FORM["4-4-2"])}, xi = [...fixos];

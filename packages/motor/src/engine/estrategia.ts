@@ -1,7 +1,6 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import type {Escalacao, Estrategia, Id, Indices, Jogo, Lado, Partida, PorId, Setor, SetorLinha} from "../tipos.ts";
 import {MOT, fe, indices, lambdas, mandoDe, tetoGols} from "./nucleo.ts";
-import {papel} from "./partida.ts";
 import {idxLado} from "./goleiro.ts";
 import {fGasto} from "./financas.ts";
 
@@ -36,13 +35,18 @@ export const EST: Record<Estrategia, InfoEst> = {equilibrado: {n: "Equilibrado",
 // (L.est!: sem estratégia, EST[undefined] é falso e vale "equilibrado")
 export const estDe = (L: {est?: Estrategia}): Estrategia => EST[L.est!] ? L.est! : "equilibrado";
 // força média do meio-campo em campo (decide quem fica com a bola na posse de bola)
-export function meioDe(G: Jogo, L: TimeEmCampo): number { const ms = L.on.filter(id => papel(G, L, id) === "M"); return ms.length ? ms.reduce((t, id) => t + fe(G.P[id]), 0) / ms.length : 50; }
+// (as contas destas funções rodam a cada minuto de cada jogo: somam num laço, na mesma ordem de antes, sem montar listas;
+// "id !== L.gol && G.P[id].s === s" é papel(G, L, id) === s, para s diferente de "G", sem a chamada)
+export function meioDe(G: Jogo, L: TimeEmCampo): number { let t = 0, n = 0; for (const id of L.on) if (id !== L.gol && G.P[id].s === "M") { t += fe(G.P[id]); n++; } return n ? t / n : 50; }
+// quantos meio-campistas em campo
+export function nMeias(G: Jogo, L: TimeEmCampo): number { let n = 0; for (const id of L.on) if (id !== L.gol && G.P[id].s === "M") n++; return n; }
 // gf multiplica os gols que o time faz, gc os que ele sofre; na posse de bola, o meio-campo melhor ou pior que o do
 // adversário (até 8 pontos de diferença) muda os dois
 // fôlego médio de um setor em campo (sem o goleiro; 100 enquanto ninguém cansou)
 export function folegoSetor(G: Jogo, L: TimeEmCampo, s: Setor): number | null {
-  const ids = L.on.filter(id => id !== L.gol && G.P[id].s === s);
-  return ids.length ? ids.reduce((t, id) => t + (L.en?.[id] ?? 100), 0) / ids.length : null;
+  let t = 0, n = 0;
+  for (const id of L.on) if (id !== L.gol && G.P[id].s === s) { t += L.en?.[id] ?? 100; n++; }
+  return n ? t / n : null;
 }
 // duelo de fôlego entre um setor de um time e um setor do outro (sem atacantes em campo, conta o meio-campo): -0,4 a 0,4
 export function duelo(G: Jogo, L: TimeEmCampo, sa: Setor, Lo: TimeEmCampo, so: Setor): number {
@@ -52,15 +56,17 @@ export function duelo(G: Jogo, L: TimeEmCampo, sa: Setor, Lo: TimeEmCampo, so: S
 // peso do duelo: a vantagem de fôlego conta bastante; a desvantagem, só um pouco (o cansaço já pesa por conta própria)
 export const pesoDuelo = (d: number): number => d * (d > 0 ? MOT.duelo : MOT.dueloContra);
 // força do momento de um lado (média de ataque e defesa, com cansaço e expulsões)
-export const forcaLado = (G: Jogo, L: TimeEmCampo): number => { const i: Indices = L.fora ? idxLado(G, L) : indices(G, L.on); return (i.att + i.def) / 2; };  // na prévia, só a escalação
-export function fatoresEst(G: Jogo, L: TimeEmCampo, Lo: TimeEmCampo): {gf: number; gc: number; gasto?: number} {
+const forcaDe = (i: Indices): number => (i.att + i.def) / 2;
+export const forcaLado = (G: Jogo, L: TimeEmCampo): number => forcaDe(L.fora ? idxLado(G, L) : indices(G, L.on));  // na prévia, só a escalação
+// fL e fLo: forcaLado de L e de Lo, quando quem chama já tem os índices dos dois (na partida, a cada minuto); senão, calcula
+export function fatoresEst(G: Jogo, L: TimeEmCampo, Lo: TimeEmCampo, fL?: number, fLo?: number): {gf: number; gc: number; gasto?: number} {
   const k = estDe(L), e = EST[k];
   if (k === "ataque") {
     // vai para cima: sempre marca mais. Contra um time mais forte a defesa fica mais exposta (com 10 pontos ou mais de
     // diferença, 1,5x gols sofridos). O fôlego pesa: atacantes descansados contra defensores cansados marcam ainda mais
     // (até 40% a mais); atacantes cansados contra defensores inteiros, um pouco menos. Com jogador a mais, sobra alguém
     // na cobertura e o contra-ataque adversário assusta menos
-    const x = Math.max(0, Math.min(1, (forcaLado(G, Lo) - forcaLado(G, L)) / 10)), mais = Math.max(0, L.on.length - Lo.on.length);
+    const x = Math.max(0, Math.min(1, ((fLo ?? forcaLado(G, Lo)) - (fL ?? forcaLado(G, L))) / 10)), mais = Math.max(0, L.on.length - Lo.on.length);
     return {gf: e.gf * (1 + pesoDuelo(duelo(G, L, "A", Lo, "D"))), gc: Math.max(1, e.gc + 0.3 * x - 0.1 * mais), gasto: e.gasto};
   }
   if (k === "retranca") {
@@ -72,8 +78,7 @@ export function fatoresEst(G: Jogo, L: TimeEmCampo, Lo: TimeEmCampo): {gf: numbe
   }
   if (k !== "posse") return e;
   // fica com a bola quem tem o meio-campo melhor, mais meias em campo (0.2 por meia a mais) e o jogador a mais (0,6)
-  const nM = (X: TimeEmCampo) => X.on.filter(id => papel(G, X, id) === "M").length;
-  const d = Math.max(-1, Math.min(1, (meioDe(G, L) - meioDe(G, Lo)) / 8 + 0.2 * (nM(L) - nM(Lo)) + 0.6 * (L.on.length - Lo.on.length)));
+  const d = Math.max(-1, Math.min(1, (meioDe(G, L) - meioDe(G, Lo)) / 8 + 0.2 * (nMeias(G, L) - nMeias(G, Lo)) + 0.6 * (L.on.length - Lo.on.length)));
   return {gf: e.gf + 0.08 * d, gc: e.gc - 0.16 * d};
 }
 // multiplicadores das médias de gols do mandante e do visitante (aplicados depois do teto de gols, para valer igual
@@ -82,7 +87,11 @@ export function tetoJogo(lh: number, la: number): [number, number] { const t = l
 // a estratégia entra depois do teto de cada time: assim o ataque total também rende para o favorito, que já está perto do teto
 // (antes o teto engolia o ganho no ataque e sobrava só o risco atrás); o teto do jogo e o freio dos placares altos continuam
 export function mediasGols(ih: Indices, ia: Indices, mult: [number, number], neutro: boolean, mando = 1): [number, number] { const [lh, la] = lambdas(ih, ia, neutro, mando); return tetoJogo(tetoGols(lh) * mult[0], tetoGols(la) * mult[1]); }
-export function multEst(G: Jogo, Lh: TimeEmCampo, La: TimeEmCampo): [number, number] { const h = fatoresEst(G, Lh, La), a = fatoresEst(G, La, Lh); return [h.gf * a.gc, a.gf * h.gc]; }
+// ih e ia: idxLado de Lh e de La, já calculados por quem chama (só para times de uma partida em andamento: na prévia a força é outra conta)
+export function multEst(G: Jogo, Lh: TimeEmCampo, La: TimeEmCampo, ih?: Indices, ia?: Indices): [number, number] {
+  const fh = ih && forcaDe(ih), fa = ia && forcaDe(ia), h = fatoresEst(G, Lh, La, fh, fa), a = fatoresEst(G, La, Lh, fa, fh);
+  return [h.gf * a.gc, a.gf * h.gc];
+}
 // estratégia inicial da IA: o mais fraco se fecha (mais ainda fora de casa), o bem mais forte em casa vai para cima e
 // quem tem o meio-campo bem melhor toca a bola
 export function estInicialIA(G: Jogo, L: TimeEmCampo, Lo: TimeEmCampo, casa: boolean): Estrategia {
@@ -96,22 +105,31 @@ export function estInicialIA(G: Jogo, L: TimeEmCampo, Lo: TimeEmCampo, casa: boo
 // adversário, e também aos 60', 75' e 85'. Escolhe a que dá mais pontos esperados no tempo que falta, pelo placar, pela força
 // do momento (cansaço e jogadores a mais ou a menos) e pelo fôlego que cada estratégia ainda vai gastar; só muda se o ganho
 // for claro (mais de 0.04 ponto), para não ficar trocando à toa
+// chances de 0 a 8 gols com média l (distribuição de Poisson), escritas em o; PA e PB são reaproveitadas a cada conta
+const PA: number[] = [], PB: number[] = [];
+function poisson9(l: number, o: number[]): number[] { let t = Math.exp(-l); for (let k = 0; k < 9; k++) { o[k] = t; t = t * l / (k + 1); } return o; }
 export function pontosRestantes(a: number, b: number, d: number): number {  // a, b: gols esperados de cada lado no tempo que falta; d: saldo atual
-  const pm = (l: number) => { const o: number[] = []; let t = Math.exp(-l); for (let k = 0; k < 9; k++) { o.push(t); t = t * l / (k + 1); } return o; };
-  const pa = pm(a), pb = pm(b); let v = 0;
+  const pa = poisson9(a, PA), pb = poisson9(b, PB); let v = 0;
   for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const x = d + i - j; v += pa[i] * pb[j] * (x > 0 ? 3 : x === 0 ? 1 : 0); }
   return v;
 }
-export function valorEst(G: Jogo, P: Partida, l: Lado, k: Estrategia, m: number): number {
-  const o = l === "h" ? "a" : "h", R = Math.max(1, 90 - m);
-  // fôlego médio que cada lado ainda terá no tempo que falta, com a estratégia de cada um
-  // (G.P[id].s as SetorLinha: quem não tem papel de goleiro é jogador de linha)
-  const proj = (L: Escalacao, est: Estrategia): Escalacao => { const en: PorId<number> = {}; for (const id of L.on) if (papel(G, L, id) !== "G") en[id] = Math.max(0, (L.en?.[id] ?? 100) - MOT.gasto * EST[est].gasto * GASTO_POS[G.P[id].s as SetorLinha] * fGasto(G, L === P.L.h ? P.h : P.a) * R / 2); return {...L, est, en}; };
-  const Lk = proj(P.L[l], k), Lo = proj(P.L[o], estDe(P.L[o])), Lh = l === "h" ? Lk : Lo, La = l === "h" ? Lo : Lk;
-  const [lh, la] = mediasGols(idxLado(G, Lh), idxLado(G, La), multEst(G, Lh, La), P.neutro, mandoDe(P.h));
-  const [a, b] = l === "h" ? [lh, la] : [la, lh];
-  return pontosRestantes(a * R / 90, b * R / 90, l === "h" ? P.gh - P.ga : P.ga - P.gh);
+// fôlego médio que um lado ainda terá nos R minutos que faltam, jogando com a estratégia "est"
+// (G.P[id].s as SetorLinha: quem não tem papel de goleiro é jogador de linha)
+function projetar(G: Jogo, P: Partida, L: Escalacao, est: Estrategia, R: number): Escalacao {
+  const en: PorId<number> = {}, fg = fGasto(G, L === P.L.h ? P.h : P.a);
+  for (const id of L.on) if (id !== L.gol && G.P[id].s !== "G") en[id] = Math.max(0, (L.en?.[id] ?? 100) - MOT.gasto * EST[est].gasto * GASTO_POS[G.P[id].s as SetorLinha] * fg * R / 2);
+  return {...L, est, en};
 }
+/** o adversário projetado (com a estratégia que ele usa agora) e a força dele: é o mesmo para todas as opções avaliadas */
+interface Rival { L: Escalacao; i: Indices }
+function rival(G: Jogo, P: Partida, l: Lado, R: number): Rival { const Lo = P.L[l === "h" ? "a" : "h"], L = projetar(G, P, Lo, estDe(Lo), R); return {L, i: idxLado(G, L)}; }
+function valorCom(G: Jogo, P: Partida, l: Lado, k: Estrategia, R: number, rv: Rival): number {
+  const Lk = projetar(G, P, P.L[l], k, R), ik = idxLado(G, Lk), casa = l === "h";
+  const ih = casa ? ik : rv.i, ia = casa ? rv.i : ik;
+  const [lh, la] = mediasGols(ih, ia, multEst(G, casa ? Lk : rv.L, casa ? rv.L : Lk, ih, ia), P.neutro, mandoDe(P.h));
+  return pontosRestantes((casa ? lh : la) * R / 90, (casa ? la : lh) * R / 90, casa ? P.gh - P.ga : P.ga - P.gh);
+}
+export function valorEst(G: Jogo, P: Partida, l: Lado, k: Estrategia, m: number): number { const R = Math.max(1, 90 - m); return valorCom(G, P, l, k, R, rival(G, P, l, R)); }
 // o que faz sentido considerar em cada situação (como faria um técnico): ir para o tudo ou nada só atrás no placar no 2º tempo,
 // com um a mais ou sendo bem mais forte; se fechar só na frente do placar no fim, com um a menos ou sendo bem mais fraco
 export function opcoesIA(G: Jogo, P: Partida, l: Lado, m: number): Set<Estrategia> {
@@ -133,8 +151,9 @@ export function ajustarIA(G: Jogo, P: Partida, l: Lado, m: number): void {
   const atual = estDe(L), d = l === "h" ? P.gh - P.ga : P.ga - P.gh;
   // necessário pelo placar: perdendo por 1 ou 2 nos últimos 10 minutos, vai para cima de qualquer jeito
   if (d < 0 && d >= -2 && m >= 80) { if (atual !== "ataque") anotarEst(P, l, m, "ataque"); L.est = "ataque"; return; }
-  let melhor = atual, vMelhor = valorEst(G, P, l, atual, m);
-  for (const k of opcoesIA(G, P, l, m)) if (k !== atual) { const v = valorEst(G, P, l, k, m); if (v > vMelhor + 0.04) { melhor = k; vMelhor = v; } }
+  const R = Math.max(1, 90 - m), rv = rival(G, P, l, R);
+  let melhor = atual, vMelhor = valorCom(G, P, l, atual, R, rv);
+  for (const k of opcoesIA(G, P, l, m)) if (k !== atual) { const v = valorCom(G, P, l, k, R, rv); if (v > vMelhor + 0.04) { melhor = k; vMelhor = v; } }
   if (melhor !== atual) anotarEst(P, l, m, melhor);
   L.est = melhor;  // aparece no placar, embaixo do nome do time
 }
