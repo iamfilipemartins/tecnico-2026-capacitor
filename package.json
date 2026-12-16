@@ -2,7 +2,7 @@
   "name": "tecnico-2026-capacitor",
   "version": "0.1.0",
   "private": true,
-  "description": "Burro ou Gênio: jogo de gerenciamento de futebol, do artefato Técnico 2026 para Android e iOS com Capacitor",
+  "description": "Técnico 2026: jogo de gerenciamento de futebol, do artefato para Android e iOS com Capacitor",
   "type": "module",
   "scripts": {
     "dev": "vite",

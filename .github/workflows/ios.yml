@@ -28,8 +28,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry BurroOuGenio-sem-assinatura.ipa Payload
+          zip -qry Tecnico2026-sem-assinatura.ipa Payload
       - uses: actions/upload-artifact@v5
         with:
-          name: burro-ou-genio-ipa-sem-assinatura
-          path: BurroOuGenio-sem-assinatura.ipa
+          name: tecnico-2026-ipa-sem-assinatura
+          path: Tecnico2026-sem-assinatura.ipa
