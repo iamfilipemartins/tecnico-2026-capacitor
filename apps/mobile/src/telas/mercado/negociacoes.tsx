@@ -96,8 +96,8 @@ function OfertaProp({G, o, k, primeiro}: {G: Jogo; o: Oferta; k: number; primeir
     bt = <>
       <Bt pri tamPri={15} testID={`merc-of-${k}-aceitar`} onPress={() => resp("aceitar")}>Aceitar</Bt>
       {o.st === "nova" ? <>
-        <View style={{width: 150}}>
-          <Seletor rotulo="Quanto pedir" testID={`merc-pm-${k}`} valor={pede} aoMudar={setPede} opcoes={[1.1, 1.2, 1.3, 1.5].map(f => ({v: r1(o.v * f), rot: reais(r1(o.v * f))}))} />
+        <View style={{width: 128}}>
+          <Seletor peq rotulo="Quanto pedir" testID={`merc-pm-${k}`} valor={pede} aoMudar={setPede} opcoes={[1.1, 1.2, 1.3, 1.5].map(f => ({v: r1(o.v * f), rot: reais(r1(o.v * f))}))} />
         </View>
         <Bt testID={`merc-pedir-${k}`} onPress={() => fazer(G => responderOferta(G, k, "pedir", pede))}>Pedir</Bt>
       </> : null}

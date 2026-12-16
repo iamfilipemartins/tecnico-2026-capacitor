@@ -41,7 +41,7 @@ export function Caixa({G, topo}: {G: Jogo; topo: number}) {
       {n > ECO.max ? <T v="peq" tam={14} peso={600} cor={c.loss} style={estilos.negt}>O elenco passou do limite de {ECO.max}: para contratar, venda ou dispense antes.</T> : null}
       <Previsao G={G} />
       <View style={{marginTop: 6}}>
-        <Detalhes resumo="Receitas e despesas da temporada" testID="merc-balanco">
+        <Detalhes mini resumo="Receitas e despesas da temporada" testID="merc-balanco">
           <TabelaBalanco b={G.bal || novoBalanco()} />
           <T v="mini" tam={13} muted style={estilos.miniP}>Cota de TV de {mi(cotaTV(G, G.clube))} por temporada, patrocínio, salários e custos do clube pagos a cada rodada; bilheteria nos jogos em casa. A premiação do campeonato e o bônus do patrocínio por meta são pagos no fim da temporada.</T>
         </Detalhes>
@@ -81,7 +81,7 @@ export function TabelaBalanco({b, cx}: {b: Balanco; cx?: number}) {
 /** custos do clube e as próximas manutenções das estruturas */
 function Custos({G}: {G: Jogo}) {
   return (
-    <Detalhes resumo="Custos do clube e manutenção" testID="merc-custos">
+    <Detalhes mini resumo="Custos do clube e manutenção" testID="merc-custos">
       <T v="mini" tam={13} style={estilos.miniP}>Custos do clube: <B>{mi(custoClube(G, G.clube))}</B> por temporada (funcionários, viagens, concentração, departamento médico), pagos a cada rodada. São {Math.round(ECO.custo[porte(G.clube)] * 100)}% das receitas de TV, patrocínio e bilheteria: quanto maior o clube, maior a estrutura.</T>
       <T v="mini" tam={13} style={estilos.miniP}>Manutenção das estruturas, paga no começo de cada temporada (uma por vez, em rodízio):</T>
       <View style={estilos.manut}>

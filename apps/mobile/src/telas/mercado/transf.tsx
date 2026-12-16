@@ -28,7 +28,7 @@ export function Transferencias({G}: {G: Jogo}) {
         })}
       </View>
       <View style={estilos.det}>
-        <Detalhes resumo={`Todas as movimentações (${xs.length})`} testID="merc-transf-todas">
+        <Detalhes mini resumo={`Todas as movimentações (${xs.length})`} testID="merc-transf-todas">
           <View style={estilos.trf}>
             {xs.slice(0, 60).map(([, r, id, de, para, v, emp], i) => {
               const p = G.P[id], meu = de === eu || para === eu;

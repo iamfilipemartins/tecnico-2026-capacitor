@@ -15,8 +15,8 @@ import {devolverEmprestado, trazerDeVolta} from "@jogo/motor/comandos";
 import {SETORES, conta, mi, negDe, temporadas} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogador, Jogo} from "@jogo/motor/tipos";
-import {Botao, Seletor, T} from "../../componentes";
-import {useCores, useTinta} from "../../tema";
+import {Seletor, T} from "../../componentes";
+import {useCores} from "../../tema";
 import {mudarUi} from "../../ui";
 import {fazer, mudarMv, mv} from "./estado";
 import {B, Bt, BtPerigo, ComCamisa, Ferramentas, Gr, LinhaMerc, Par, Prop, useCoresMerc} from "./comuns";
@@ -71,7 +71,7 @@ export const Pm = ({children, muted, peso, cor, cheio}: {children: ReactNode; mu
 
 /** as ações de um jogador seu */
 function AcoesMeu({G, p}: {G: Jogo; p: Jogador}) {
-  const c = useCores(), x0 = useCoresMerc();
+  const x0 = useCoresMerc();
   const sm = salMercado(G, p), erro = erroElenco(G, p), x = negDe(G, p.id, "renova"), lst = (G.lst || []).includes(p.id);
   const ja = ["fim", "mercado"].includes(G.fase) && (p.ct ?? 0) <= G.temp, pre = mv.pre?.id === p.id ? mv.pre : null;
   const sal = opsSal(G, p, pre?.sal), anos = opsAnos(G, p, true), [vSal, setSal] = useState(sal.sel), [vAnos, setAnos] = useState(anos.sel);

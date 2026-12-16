@@ -58,13 +58,13 @@ export function Contratos({G}: {G: Jogo}) {
   return (
     <Cartao style={{marginTop: 26}} testID="merc-vence">
       <T v="h3" tam={20}>{k === 1 ? "1 contrato termina" : `${k} contratos terminam`} no fim da temporada</T>
-      <T v="peq" muted style={{marginTop: 6, marginBottom: 10}}>Renove ou {k === 1 ? "ele vira agente livre" : "eles viram agentes livres"} quando a temporada acabar. Toque no nome para abrir a renovação.</T>
+      <T muted style={{marginTop: 6, marginBottom: 10}}>Renove ou {k === 1 ? "ele vira agente livre" : "eles viram agentes livres"} quando a temporada acabar. Toque no nome para abrir a renovação.</T>
       <View style={estilos.venceL}>
         {v.map(p => (
           <Botao key={p.id} peq testID={`merc-renov-${p.id}`} style={estilos.venceB} rotulo={`Renovar com ${p.n}`}
             onPress={() => mudarMv(m => { m.aba = "elenco"; m.sel = p.id; m.conf = null; m.pre = null; m.rolar = true; })}>
             <View>
-              <T peso={700} tam={15}>{p.n}</T>
+              <T peso={700}>{p.n}</T>
               <T v="mini" muted>{p.pos} · {Math.round(p.ce)}{env.has(p.id) ? " · proposta enviada" : ""}</T>
             </View>
           </Botao>

@@ -30,7 +30,7 @@ export function Busca({G}: {G: Jogo}) {
   return (
     <View testID="merc-busca-cx">
       <Cartao style={{marginTop: 26}}>
-        <Segmento rotulo="Posição" min={(larg - 12) / 4} valor={mv.nome ? "" : mv.set} aoMudar={s => filtrar(() => { if (s) mv.set = s; mv.nome = ""; })}
+        <Segmento rotulo="Posição" min={(larg - 12) / 4 - 5} valor={mv.nome ? "" : mv.set} aoMudar={s => filtrar(() => { if (s) mv.set = s; mv.nome = ""; })}
           opcoes={SETS.map(([s, n]) => ({v: s, rot: n, testID: `merc-pos-${s}`}))} />
         <View style={estilos.linha}>
           <Par rot="Mostrar"><Seletor rotulo="Mostrar" testID="merc-fil" valor={mv.fil} opcoes={FILS} aoMudar={v => filtrar(() => { mv.fil = v; })} /></Par>
