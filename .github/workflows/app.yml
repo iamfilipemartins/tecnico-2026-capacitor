@@ -1,6 +1,5 @@
 # App React Native (apps/mobile, Expo): tipos, bundle, ponta a ponta no navegador (Playwright, com a paridade de números
-# contra a versão web), APK e o fluxo de ponta a
-# ponta (Maestro) no emulador Android.
+# contra a versão web), APK, o fluxo de ponta a ponta (Maestro) no emulador Android e o IPA sem assinatura (iPhone).
 # Sem conta Expo: o `expo prebuild` gera o projeto Android aqui mesmo e o Gradle monta o APK (assinado com a chave de
 # depuração; baixe em Actions > App > Artifacts). Só x86_64 (emulador) e arm64-v8a (celulares), para a build andar mais rápido.
 name: App
@@ -27,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: npm ci
       - name: Tipos
-        run: npx tsc -p apps/mobile
+        run: npx tsc -p apps/mobile && npx tsc -p apps/mobile/tsconfig.config.json
       - name: Bundle web do app e conferência de nomes reais
         working-directory: apps/mobile
         run: |
@@ -86,3 +85,36 @@ jobs:
         with:
           name: maestro-saida
           path: maestro-saida
+
+  # IPA sem assinatura, para instalar no iPhone com o Sideloadly ou o AltStore (que assinam com o seu Apple ID). O
+  # `expo prebuild` gera o projeto iOS e instala os pods; o nome do projeto sai do nome do app, por isso o workspace é
+  # procurado na pasta.
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Projeto iOS (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios
+      - name: Compilar sem assinatura
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -version
+          WS=$(ls -d *.xcworkspace | head -1)
+          xcodebuild -workspace "$WS" -scheme "${WS%.xcworkspace}" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Empacotar o .ipa
+        run: |
+          mkdir -p Payload
+          cp -R apps/mobile/ios/build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry Tecnico2026-app-sem-assinatura.ipa Payload
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tecnico-2026-app-ipa-sem-assinatura
+          path: Tecnico2026-app-sem-assinatura.ipa

@@ -1,0 +1,6 @@
+{
+  "//": "app.config.ts roda no Node (expo prebuild/export): os tipos do Node ficam só nele, fora do código do app",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"types": ["node"]},
+  "include": ["app.config.ts"]
+}
