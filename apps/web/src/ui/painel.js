@@ -80,7 +80,7 @@ export function golNoPainel() {
   if (!g.rep) vibrar();
   clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, g.ate - performance.now()) + 30);
 }
-// replay do gol: a cena do motor por cima do placar enquanto dura a comemoração. O seu time ataca para cima; o gol do
+// replay do gol: a cena do motor entre o narrador e o placar enquanto dura a comemoração. O seu time ataca para cima; o gol do
 // adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
 let cenaViva = null;
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }

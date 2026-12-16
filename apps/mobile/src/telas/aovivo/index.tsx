@@ -52,6 +52,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
       <View style={estilos.sec}>
         <Narrador n={cartaoNarrador(G, vv, performance.now())} />
+        <Replay G={G} P={P} />
         <SuperficieCtx.Provider value="sumula">
           <View testID="vivoBox" style={[estilos.placar, SOMBRA, {backgroundColor: c.bg}]}>
             <Led P={P} rot={rot} disp={disp} m={m} />
@@ -60,7 +61,6 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
             <Relogio m={m} />
             {P.ev.length ? <Eventos G={G} j={P} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
             {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
-            <Replay G={G} P={P} />
           </View>
         </SuperficieCtx.Provider>
         <View ref={troca} collapsable={false}>{vv.painel ? <PainelTrocas /> : null}</View>

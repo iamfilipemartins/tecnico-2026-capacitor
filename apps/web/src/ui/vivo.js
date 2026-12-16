@@ -77,7 +77,7 @@ export function pAoVivo() {
   abrirAoVivo(G, vv);  // reaberto com uma lesão esperando troca
   const P = minhaPartida(G), d = G.partida.B.includes(P) ? "B" : "A";
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";
-  h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><div class="placar"><button type="button" class="rep" id="vivoRep" hidden></button><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
+  h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><button type="button" class="rep" id="vivoRep" hidden></button><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
   h += `<section class="bloco sec"><h2>Escalações</h2><div id="vivoEsc"></div></section>`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo

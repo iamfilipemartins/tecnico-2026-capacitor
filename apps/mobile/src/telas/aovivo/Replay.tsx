@@ -1,5 +1,5 @@
 // Replay do gol no app: a cena que o motor escreve (@jogo/motor/replay: quem está em cena, por onde cada um passa e o
-// caminho da bola), por cima do placar enquanto dura a comemoração. É a metade do campo vista de cima: o seu time ataca
+// caminho da bola), entre o narrador e o placar enquanto dura a comemoração. É a metade do campo vista de cima: o seu time ataca
 // para cima (como na prancheta da escalação); o gol do adversário, para baixo. O campo é um SVG parado; as camisas, a
 // bola e a câmera são vistas movidas por um valor só (o tempo da cena, de 0 a 1), no driver nativo. Um toque pula.
 // Versão web: replay.js e replayNaTela em painel.js, .rep em 07-jogo.css
@@ -49,7 +49,7 @@ function faixaDe(t: Animated.Value, q: (readonly [number, number])[]) {
   return t.interpolate({inputRange: ts, outputRange: vs, extrapolate: "clamp"});
 }
 
-/** a cena do gol por cima do placar, enquanto dura a comemoração com replay (senão, nada) */
+/** a cena do gol entre o narrador e o placar, enquanto dura a comemoração com replay (senão, nada) */
 export function Replay({G, P}: {G: Jogo; P: Partida}) {
   const rep = festa(vv, performance.now())?.rep;
   return rep && P.ev[rep.rot.i] ? <Cena key={`${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} /> : null;
@@ -152,7 +152,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
 });
 
 const estilos = StyleSheet.create({
-  rep: {position: "absolute", top: 0, left: 0, right: 0, zIndex: 3, backgroundColor: "#0f3b25", borderRadius: 18, overflow: "hidden"},
+  rep: {marginBottom: 16, backgroundColor: "#0f3b25", borderRadius: 18, overflow: "hidden"},
   quadro: {width: "100%", overflow: "hidden"},
   ator: {position: "absolute", left: 0, top: 0},
   num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
