@@ -1,0 +1,90 @@
+// Relógio da partida ao vivo: o setInterval da tela (um minuto de jogo a cada msPorMinuto), a tela ligada enquanto ele
+// anda, a vibração no gol do seu jogo, o salvamento quando o motor pede e o app em segundo plano (o relógio para e o jogo
+// fica pausado). As regras estão em @jogo/motor/aovivo; aqui ficam o timer e o redesenho. Versão web: iniciarRelogio,
+// pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
+import {AppState} from "react-native";
+import {G} from "@jogo/motor/estado";
+import {GOL_MS, abrirAoVivo, abrirTrocas, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, passo, pausar, pularDisputa, pularParaOFim} from "@jogo/motor/aovivo";
+import type {Jogo} from "@jogo/motor/tipos";
+import {avisar, salvar} from "../../jogo";
+import {plataforma} from "../../plataforma";
+import {gravarPendentes} from "../../plataforma/armazem";
+import {vv} from "./estado";
+
+let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined;
+// dedo na barra de controles: segura o relógio até soltar (no máximo 1,5 s), para o botão não mudar embaixo do dedo
+let toque = false, toqueT: ReturnType<typeof setTimeout> | undefined;
+// a casca leva a tela de volta ao placar (continuar, apito final)
+let topo = () => {};
+/** pedido de levar a tela até o painel de trocas (aberto pelo botão Trocas) */
+export const rolarTrocas = {pedido: false};
+
+export const andando = () => timer != null;
+const ligar = () => { timer = setInterval(tick, msPorMinuto(G!)); };
+/** começa o relógio (Jogar, Ver a Copa): bola rolando, painel fechado, tela ligada */
+export function iniciarRelogio() { if (!G?.partida) return; pararRelogio(); plataforma.telaLigada(true); iniciarAoVivo(vv); ligar(); }
+export function pararRelogio() { if (timer) clearInterval(timer); timer = null; plataforma.telaLigada(false); }
+/** um disparo do relógio: o motor anda um minuto (ou uma cobrança da disputa) e a tela reage ao que aconteceu */
+export function tick() {
+  if (!G?.partida) { pararRelogio(); return; }
+  if (toque) return;
+  const r = passo(G, vv, performance.now());
+  if (r.gol) golNoPainel();
+  if (r.o === "nada") return;
+  if (r.o === "fim") { fimNaTela(); return; }
+  if (r.salvar) salvar();
+  avisar();
+}
+// gol no seu jogo: o motor começou a comemoração (o relógio espera); vibra e redesenha o painel quando ela acaba
+function golNoPainel() {
+  plataforma.vibrar();
+  clearTimeout(golT); golT = setTimeout(() => { if (G?.partida) avisar(); }, GOL_MS + 30);
+}
+/** apito final: o motor já fechou os jogos do dia; a tela para o relógio, salva e mostra o resumo da rodada */
+export function fimNaTela() { pararRelogio(); clearTimeout(golT); salvar(); topo(); avisar(); }
+
+// ---------- toques da barra de controles ----------
+export function pausarVivo() { pausar(vv, "manual"); avisar(); }
+/** a bola volta a rolar (não com troca obrigatória pendente) e a tela volta ao placar */
+export function continuar() {
+  if (!G || !continuarNoMotor(G, vv)) return;
+  if (!timer) { ligar(); plataforma.telaLigada(true); }
+  topo(); avisar();
+}
+/** velocidade 1x, 2x e 4x (vale para os próximos jogos também): o relógio passa a andar no intervalo novo */
+export function mudarVel() {
+  if (!G) return;
+  const ms = mudarVelocidade(G);
+  if (timer) { clearInterval(timer); timer = setInterval(tick, ms); }
+  salvar(); avisar();
+}
+/** pular para o fim: o resto dos jogos é simulado na hora (trocas obrigatórias feitas automaticamente) */
+export function pularAoFim() { if (!G?.partida) return; pularParaOFim(G, vv); fimNaTela(); }
+/** pular a disputa de pênaltis: vai direto ao resultado */
+export function pularDisp() { if (G && pularDisputa(G, vv)) fimNaTela(); }
+/** abre o painel de trocas (o jogo para) e leva a tela até ele */
+export function abrirPainel() { abrirTrocas(vv); rolarTrocas.pedido = true; avisar(); }
+export function segurar() { toque = true; clearTimeout(toqueT); toqueT = setTimeout(() => { toque = false; }, 1500); }
+export function soltar() { if (toque) setTimeout(() => { toque = false; }, 60); }
+
+// ---------- a tela ----------
+let visto: Jogo | null = null;
+/** o jogo ao vivo aparece na tela. Um jogo aberto agora (ao abrir o app ou da lista de jogos salvos) começa parado
+ *  ("retomar", com Continuar), como na versão web; com uma lesão do seu time esperando troca, para no painel de trocas */
+export function abrirNaTela(g: Jogo) {
+  if (g !== visto) { visto = g; if (!timer) { vv.pausa = "retomar"; vv.painel = false; vv.sel = null; } }
+  abrirAoVivo(g, vv);
+}
+/** a casca diz como voltar ao topo da tela */
+export function aoVoltarAoTopo(f: () => void) { topo = f; }
+
+// app em segundo plano: o relógio para e o jogo fica pausado (salvo no minuto em que parou); de volta, o seu jogo espera o
+// Continuar e o que você só assiste (Copa, playoff) recomeça sozinho (TelaAssistir)
+AppState.addEventListener("change", s => {
+  if (s === "active") { if (G?.partida) avisar(); return; }
+  if (!timer) return;
+  pararRelogio();
+  if (!vv.pausa) vv.pausa = "retomar";
+  salvar(); void gravarPendentes();
+  avisar();
+});

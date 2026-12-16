@@ -2,31 +2,34 @@
 // ordem, num bloco que abre e fecha. Cada linha é o cartão do narrador: minuto, clube, título, ícone e texto, na cor do
 // clube (o gol, todo pintado). Versão web: eventosNarrados e narraHTML em narrador.js, .nlog/.narra em 07-jogo.css
 import {useState} from "react";
-import {Pressable, StyleSheet, Text, View} from "react-native";
+import {Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle} from "react-native";
 import {txt as tintaSobre} from "@jogo/motor/texto";
 import type {Narracao} from "@jogo/motor/tipos";
 import {SOMBRA, SuperficieCtx, texto, useCores} from "../../tema";
 import {Cartaozinho} from "./Marcas";
 import {desEsc} from "./logica";
 
-/** um comentário do narrador (o mesmo cartão do jogo ao vivo, sem a sombra e o raio) */
-export function LinhaNarra({n}: {n: Narracao}) {
+/** um comentário do narrador (o mesmo cartão do jogo ao vivo, sem a sombra e o raio). No jogo ao vivo: style faz o cartão e
+ * entra (0 a 1) anima a chegada do texto */
+export function LinhaNarra({n, style, entra}: {n: Narracao; style?: StyleProp<ViewStyle>; entra?: Animated.Value}) {
   const c = useCores(), [min, cls, ic, c1, kick, tit, tx] = n, gol = cls === "gol";
+  // o texto chega de cima, aparecendo (no gol, até a opacidade dele)
+  const chega = (k: number) => entra ? {opacity: k === 1 ? entra : Animated.multiply(entra, k), transform: [{translateY: entra.interpolate({inputRange: [0, 1], outputRange: [-6, 0]})}]} : null;
   const tc = c1 || c.pitch, tt = c1 ? tintaSobre(c1) : "#fff", tinta = gol ? tt : c.ink, cinza = gol ? tt : c.muted;
   const icone = /cartao am/.test(ic) ? <Cartaozinho cor="am" larg={12} alt={16} /> : /cartao vm/.test(ic) ? <Cartaozinho cor="vm" larg={12} alt={16} />
     : <Text style={[estilos.ic, {color: tinta}]}>{ic}</Text>;
   return (
     <View accessible accessibilityLabel={`${min} ${kick ? kick + ": " : ""}${desEsc(tit)}. ${desEsc(tx)}`}
-      style={[estilos.narra, {borderTopColor: c.line, backgroundColor: gol ? tc : c.bg}]}>
+      style={[estilos.narra, {borderTopColor: c.line, backgroundColor: gol ? tc : c.bg}, style]}>
       <View style={[estilos.faixa, {backgroundColor: gol ? tt : tc}, gol && {opacity: 0.35}]} />
-      {kick ? <View style={estilos.lin}><View style={estilos.col} /><Text style={[estilos.kk, {color: cinza}, gol && {opacity: 0.92}]}>{kick}</Text></View> : null}
+      {kick ? <View style={estilos.lin}><View style={estilos.col} /><Animated.Text style={[estilos.kk, {color: cinza}, gol && {opacity: 0.92}, chega(gol ? 0.92 : 1)]}>{kick}</Animated.Text></View> : null}
       <View style={[estilos.lin, {alignItems: "center"}]}>
         <View style={estilos.col}><View style={[estilos.mn, {backgroundColor: gol ? tt : "#0f3b25"}]}><Text style={[estilos.mnTxt, {color: gol ? tc : "#fff"}]}>{min}</Text></View></View>
-        <Text style={[estilos.tit, {color: tinta}, gol && estilos.titGol]}>{desEsc(tit)}</Text>
+        <Animated.Text style={[estilos.tit, {color: tinta}, gol && estilos.titGol, chega(1)]}>{desEsc(tit)}</Animated.Text>
       </View>
       <View style={estilos.lin}>
         <View style={[estilos.col, estilos.icBox]}>{icone}</View>
-        <Text style={[estilos.tx, {color: cinza}, gol && {opacity: 0.92}]}>{desEsc(tx)}</Text>
+        <Animated.Text style={[estilos.tx, {color: cinza}, gol && {opacity: 0.92}, chega(gol ? 0.92 : 1)]}>{desEsc(tx)}</Animated.Text>
       </View>
     </View>
   );

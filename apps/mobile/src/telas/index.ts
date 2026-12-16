@@ -5,3 +5,6 @@ export {TelaMercado} from "./mercado";
 export {TelaTabela} from "./tabela";
 export {TelaCarreira, TelaDemissao} from "./carreira";
 export {TelaRodada} from "./rodada";
+export {BarraVivo, TelaAoVivo} from "./aovivo";
+export {aoVoltarAoTopo, iniciarRelogio} from "./aovivo/relogio";
+export {vv} from "./aovivo/estado";

@@ -1,27 +1,27 @@
 // O jogo: cabeçalho do clube, as abas (presas no alto ao rolar), o aviso do jogo, a tela da aba e a barra de baixo com
 // Salvar, o botão principal e o segundo botão (Ver a Copa ou Começar já). Versão web: render.js e acoes.js.
-// Na partida (do Jogar até "Siga para a próxima rodada") não há cabeçalho nem abas, só a tela do jogo.
-// Por enquanto (até a fase 4) os jogos são simulados de uma vez, sem o jogo ao vivo.
-import {useCallback, useMemo, useRef, useState} from "react";
+// Na partida (do Jogar até "Siga para a próxima rodada") não há cabeçalho nem abas, só a tela do jogo: ao vivo enquanto
+// G.partida existe (com a barra de controles do jogo no lugar da barra de baixo) e o resumo da rodada depois.
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {ActivityIndicator, ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance, type ViewInstance} from "react-native";
 import {Redirect, useFocusEffect} from "expo-router";
 import Svg, {Path, Rect} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
 import {numerarClube} from "@jogo/motor/engine/mercado";
-import {assistirCopa, decidirPenaltis, fecharJogos, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, simularAteOFim} from "@jogo/motor/comandos";
+import {assistirCopa, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada} from "@jogo/motor/comandos";
+import {voltarAoVivo} from "@jogo/motor/aovivo";
+import {G as aberto} from "@jogo/motor/estado";
+import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {linhasPainel, textoBotao, textoSegundoBotao} from "@jogo/motor/painel";
 import type {Jogo} from "@jogo/motor/tipos";
-import {agir, depoisDeDesenhar, useJogo} from "../src/jogo";
+import {agir, avisar, depoisDeDesenhar, useJogo} from "../src/jogo";
 import {UI, abaAtual, abaPadrao, abasVisiveis, irPara, limpar, mudarUi, naPartida, temNovidadeMercado, type Aba} from "../src/ui";
 import {RolagemCtx, type Rolagem} from "../src/rolagem";
 import {salvarNaLista} from "../src/salvos";
 import {plataforma} from "../src/plataforma";
 import {Abas, Aviso, Barra, Botao, Cabecalho, Grama, Tela, mostrarToast} from "../src/componentes";
-import {TelaCalendario, TelaCarreira, TelaDemissao, TelaEscalacao, TelaMercado, TelaRodada, TelaTabela} from "../src/telas";
+import {BarraVivo, TelaAoVivo, TelaCalendario, TelaCarreira, TelaDemissao, TelaEscalacao, TelaMercado, TelaRodada, TelaTabela, aoVoltarAoTopo, iniciarRelogio, vv} from "../src/telas";
 import {useCores} from "../src/tema";
-
-/** os jogos do dia até o fim e fechados, como o "pular para o fim" da versão web */
-function jogarTudo(G: Jogo) { simularAteOFim(G); decidirPenaltis(G); fecharJogos(G); }
 
 const TELAS: Record<Aba, () => React.JSX.Element> = {jogo: TelaRodada, esc: TelaEscalacao, cal: TelaCalendario, merc: TelaMercado, tab: TelaTabela, car: TelaCarreira};
 
@@ -43,10 +43,14 @@ export default function TelaJogo() {
       }, () => {});
     }
   }), []);
-  // botão voltar do Android: fecha a ficha do jogador; senão volta para a aba principal
+  // o relógio do jogo ao vivo leva a tela de volta ao placar (continuar, apito final)
+  useEffect(() => aoVoltarAoTopo(rol.topo), [rol]);
+  // botão voltar do Android: fecha a ficha do jogador; no jogo ao vivo, fecha o painel de trocas ou pausa o jogo (assistindo,
+  // não há o que fazer); senão volta para a aba principal
   useFocusEffect(useCallback(() => {
     plataforma.aoVoltar(() => {
       if (UI.ficha != null) { mudarUi(u => { u.ficha = null; u.fichaCmp = null; }); return true; }
+      if (aberto?.partida) { if (!minhaPartida(aberto) || !voltarAoVivo(vv)) return false; avisar(); return true; }
       const padrao = abaPadrao();
       if (UI.aba !== padrao && abasVisiveis().includes(padrao)) { irPara(padrao); rol.topo(); return true; }
       return false;
@@ -57,19 +61,21 @@ export default function TelaJogo() {
   if (CLUBES[G.clube]) numerarClube(G, G.clube, false);  // quem chegou ou subiu da base ganha número
 
   const demitido = !!G.dem && !G.partida && G.modo !== "jogo", partida = naPartida(), aba = abaAtual();
-  const Atual = demitido ? TelaDemissao : TELAS[aba];
+  const Atual = demitido ? TelaDemissao : aba === "jogo" && G.partida ? TelaAoVivo : TELAS[aba];
   if (partida || demitido) abasAlt.current = 0;
   const acao = async (f: (G: Jogo) => void) => { if (ocupado) return; setOcupado(true); await depoisDeDesenhar(() => agir(f)); setOcupado(false); rol.topo(); };
-  // botão principal: começa os jogos (e joga até o fim), volta à preparação ou avança o calendário
+  // botão principal: começa os jogos ao vivo (todos os da rodada andam juntos, minuto a minuto), volta à preparação ou
+  // avança o calendário
   const jogar = () => acao(G => {
     const passo = proximoPasso(G);
-    if (passo === "jogo") { jogarTudo(G); UI.aba = "jogo"; return; }
+    if (passo === "jogo") { UI.aba = "jogo"; iniciarRelogio(); return; }
     if (passo !== "preparacao") limpar("passo");
     UI.aba = abaPadrao();
   });
   const segundo = textoSegundoBotao(G);
   const outra = () => acao(G => {
-    if (podeAssistirCopa(G)) { assistirCopa(G); jogarTudo(G); UI.aba = "jogo"; }
+    // assistir à fase da Copa: os jogos ao vivo, depois os resultados e as manchetes
+    if (podeAssistirCopa(G)) { assistirCopa(G); UI.aba = "jogo"; iniciarRelogio(); }
     else if (podePularPreTemporada(G)) { limpar("passo"); pularPreTemporada(G); UI.aba = "esc"; }
   });
   const salvarRapido = async () => { mostrarToast(await salvarNaLista()); };
@@ -97,7 +103,7 @@ export default function TelaJogo() {
           {filhos}
         </ScrollView>
       </RolagemCtx.Provider>
-      {demitido ? null : (
+      {demitido ? null : G.partida ? <BarraVivo /> : (
         <Barra>
           <Botao testID="salvarRap" rotulo="Salvar jogo" disabled={ocupado} onPress={salvarRapido}>
             <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={c.ink} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">

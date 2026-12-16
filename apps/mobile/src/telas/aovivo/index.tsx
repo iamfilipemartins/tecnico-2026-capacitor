@@ -1,0 +1,123 @@
+// Tela do jogo ao vivo (da aba Jogo, enquanto G.partida existe): o aviso, o card do narrador, o placar de LED, a sua
+// estratégia, a disputa de pênaltis, o relógio, os lances e as estatísticas do seu jogo, o painel de trocas, as
+// escalações e os outros jogos da rodada minuto a minuto. Sem o seu time (fase da Copa, playoff da Série B), a lista de
+// placares ao vivo. Os controles ficam na barra de baixo (Controles.tsx). Versão web: pAoVivo, atualizarVivo, pAssistir e
+// assistirHTML em vivo.js
+import {useEffect, useRef} from "react";
+import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
+import {cartaoNarrador} from "@jogo/motor/aovivo";
+import {minhaPartida} from "@jogo/motor/engine/rodada";
+import {nomeC} from "@jogo/motor/texto";
+import type {Jogo, Partida} from "@jogo/motor/tipos";
+import {Aviso, T} from "../../componentes";
+import {useJogo} from "../../jogo";
+import {useRolagem} from "../../rolagem";
+import {SOMBRA, SuperficieCtx, texto, useCores, useTinta} from "../../tema";
+import {Bloco} from "../rodada/Bloco";
+import {Escalacoes} from "../rodada/Escalacoes";
+import {Estatisticas} from "../rodada/Estatisticas";
+import {Eventos} from "../rodada/Eventos";
+import {Resultados} from "../rodada/Resultados";
+import {vv} from "./estado";
+import {Led} from "./Led";
+import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
+import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
+import {PainelTrocas} from "./Trocas";
+
+export {BarraVivo} from "./Controles";
+
+export function TelaAoVivo() {
+  const G = useJogo()!;  // a casca só abre a tela com o jogo aberto e G.partida
+  return minhaPartida(G) ? <JogoAoVivo G={G} P={minhaPartida(G)!} /> : <Assistir G={G} />;
+}
+
+/** o seu jogo, minuto a minuto */
+function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
+  abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
+  const c = useCores(), rol = useRolagem(), troca = useRef<ViewInstance>(null);
+  const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
+  // painel de trocas aberto pelo botão Trocas: a tela vai até ele
+  useEffect(() => {
+    if (!rolarTrocas.pedido || !vv.painel) return;
+    rolarTrocas.pedido = false;
+    requestAnimationFrame(() => rol.rolarAte(troca, "topo"));
+  });
+  // o rótulo do painel: competição e, na Copa, o agregado; no playoff, o agregado da volta; senão, a série; e o clássico
+  const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(x => x.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po!.conf[kpo][0] : null;
+  const agPo = kpo >= 0 && G.po!.perna === 1 ? ` · agregado ${G.po!.ag[kpo][0] + (P.h === hiPo ? P.gh : P.ga)} × ${G.po!.ag[kpo][1] + (P.h === hiPo ? P.ga : P.gh)}` : "";
+  const rot = `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`;
+  return (
+    <View style={estilos.tela}>
+      {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
+      <View style={estilos.sec}>
+        <Narrador n={cartaoNarrador(G, vv, performance.now())} />
+        <SuperficieCtx.Provider value="sumula">
+          <View testID="vivoBox" style={[estilos.placar, SOMBRA, {backgroundColor: c.bg}]}>
+            <Led P={P} rot={rot} disp={disp} m={m} />
+            <EstVivo G={G} P={P} />
+            {disp ? <Disputa P={P} /> : null}
+            <Relogio m={m} />
+            {P.ev.length ? <Eventos G={G} j={P} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
+            {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
+          </View>
+        </SuperficieCtx.Provider>
+        <View ref={troca} collapsable={false} style={estilos.troca}>{vv.painel ? <PainelTrocas /> : null}</View>
+      </View>
+      <Bloco titulo="Escalações"><Escalacoes G={G} j={P} /></Bloco>
+      {(d === "A" ? ["A", "B"] as const : ["B", "A"] as const).filter(x => V[x].length > (x === d ? 1 : 0)).map(x => (
+        <Bloco key={x} titulo={V.tipo === "copa" ? `Outros jogos da Copa · ${m}'` : `${x === d ? "Outros jogos" : "Jogos"} da Série ${x} · ${m}'`}>
+          <Resultados jogos={V[x].filter(y => y !== P)} clube={G.clube} agora={m} testID={`vivo${x}`} />
+        </Bloco>
+      ))}
+    </View>
+  );
+}
+
+/** jogos sem o seu time (fase da Copa ou playoff da Série B): a lista de placares ao vivo. Ao abrir (ou ao voltar do segundo
+ *  plano), o relógio anda sozinho */
+function Assistir({G}: {G: Jogo}) {
+  const t = useTinta();
+  useEffect(() => { if ((vv.pausa || !andando()) && AppState.currentState === "active") iniciarRelogio(); });
+  const V = G.partida!, m = V.min, forte = {fontFamily: texto(600), color: t.ink};
+  const estado = m === 0 ? "vai começar" : m >= 90 ? "fim" : <><Text style={forte}>{m}'</Text> · ao vivo</>;
+  const titulo = (rot: string) => <Text accessibilityRole="header" style={[estilos.asst, {color: t.muted}]}>{rot} · {estado}</Text>;
+  const nota = (s: string, k?: number) => <T key={k} v="mini" tam={13} muted style={estilos.asstN}>{s}</T>;
+  let corpo;
+  if (V.tipo === "copa") {
+    // Copa sem o seu time: os jogos da fase (empate vai para os pênaltis no fim)
+    corpo = <>
+      {titulo(V.rot)}
+      <Resultados jogos={V.A} clube={G.clube} agora={m} testID="vivoJogos" />
+      {m >= 90 ? null : nota(V.A[0]?.p0 ? "Jogo de ida: ninguém é eliminado hoje, a vaga se decide na volta." : V.A[0]?.pi ? "Embaixo de cada placar, o agregado. Empate no agregado vai para os pênaltis." : "Empate no fim vai para os pênaltis.")}
+    </>;
+  } else {
+    // playoff da Série B: na volta, o agregado de cada confronto
+    const po = G.po!, perna = po.perna === 0 ? "ida" : "volta";
+    const agr = perna === "volta" ? V.B.map((P, i) => {
+      const k = po.conf.findIndex(x => x.includes(P.h)), [hi, lo] = po.conf[k];
+      const aH = po.ag[k][0] + (P.h === hi ? P.gh : P.ga), aL = po.ag[k][1] + (P.h === hi ? P.ga : P.gh);
+      return nota(`No agregado: ${nomeC(hi)} ${aH} × ${aL} ${nomeC(lo)}${aH === aL ? ` · empate classifica o ${nomeC(hi)}, mais bem colocado` : ""}`, i);
+    }) : null;
+    corpo = <>{titulo(`Playoff da Série B · ${perna}`)}<Resultados jogos={V.B} clube={G.clube} agora={m} testID="vivoJogos" />{agr}</>;
+  }
+  return (
+    <View style={estilos.tela}>
+      {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
+      <View style={estilos.sec}>
+        <Relogio m={m} grama />
+        {corpo}
+      </View>
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  // a casca tem 16 em cima; a versão web, 4: cada bloco usa a margem dela
+  tela: {marginTop: -12},
+  sec: {marginTop: 26},
+  placar: {borderRadius: 18, overflow: "hidden"},
+  nada: {paddingVertical: 10, paddingHorizontal: 14},
+  troca: {},
+  asst: {marginTop: 14, marginHorizontal: 4, marginBottom: 8, fontFamily: texto(600), fontSize: 15, lineHeight: 20},
+  asstN: {marginTop: 8, marginHorizontal: 4}
+});
