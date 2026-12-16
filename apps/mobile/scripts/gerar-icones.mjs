@@ -4,8 +4,9 @@
 // Outra marca: TITULO="Outro nome" troca o nome escrito na abertura e PASTA=outra/pasta grava em outro lugar (por
 // exemplo, a pasta expo/ da marca: MARCA=pasta no app.config.ts).
 //  - icone.png: o ícone inteiro (gramado e bola), 1024×1024, sem transparência (iOS e o ícone comum do Android);
-//  - icone-frente.png: só a bola, dentro da área segura do ícone adaptável do Android (o fundo é o verde do app);
-//  - splash.png: a bola e o nome do jogo, sobre fundo transparente (a abertura põe o verde atrás).
+//  - icone-frente.png: só a bola, dentro da área segura do ícone adaptável do Android (o fundo é o verde do app); é
+//    também a imagem da abertura no Android;
+//  - splash.png: a bola e o nome do jogo, sobre fundo transparente (a abertura do iOS, que põe o verde atrás).
 import {chromium} from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";

@@ -89,7 +89,8 @@ DADOS=/caminho/da/base.js MARCA=/caminho/da/marca npx expo prebuild --clean     
 ```
 
 `marca.json` tem `nome` e `appId`. A pasta `expo/`, se existir, tem `icone.png`, `icone-frente.png` e `splash.png`
-(o que faltar vem do padrão).
+(o que faltar vem do padrão). O `splash.png` é a abertura do iOS; no Android a abertura é o `icone-frente.png`, porque
+desde o Android 12 o sistema recorta a imagem num círculo, que cortaria o nome.
 
 ## Trocar a base
 

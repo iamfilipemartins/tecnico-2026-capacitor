@@ -7,6 +7,10 @@
 // sem transparência), expo/icone-frente.png (a frente do ícone adaptável do Android, com transparência) e
 // expo/splash.png (o desenho da abertura, com transparência); scripts/gerar-icones.mjs desenha os três com outro nome
 // (TITULO=, PASTA=). O nome dentro do jogo vem do conjunto de dados (NOMES.jogo, com DADOS=caminho).
+//
+// A abertura: no iOS, o splash.png (o desenho e o nome). No Android, a frente do ícone: desde o Android 12 o sistema
+// recorta a imagem da abertura num círculo (192 de 288 dp), que cortaria o nome; a frente do ícone adaptável já é
+// desenhada para caber num círculo assim.
 import fs from "node:fs";
 import path from "node:path";
 import type {ExpoConfig} from "expo/config";
@@ -42,7 +46,7 @@ const config: ExpoConfig = {
   web: {output: "single", bundler: "metro", name: M.nome},
   plugins: [
     "expo-router",
-    ["expo-splash-screen", {backgroundColor: VERDE, image: M.splash, imageWidth: 300}],
+    ["expo-splash-screen", {backgroundColor: VERDE, image: M.splash, imageWidth: 300, android: {image: M.frente, imageWidth: 288}}],
     ["expo-system-ui", {}]
   ],
   experiments: {typedRoutes: true}
