@@ -37,9 +37,9 @@ npm run android          # app compilado e aberto no emulador ou no Android liga
 
 ## Baixar o app
 
-A CI (`.github/workflows/app.yml`) monta o app a cada push que muda o jogo, sem conta Expo nem da Apple, e roda antes
-os testes no navegador e o fluxo de ponta a ponta (Maestro) num emulador Android. Os arquivos ficam em
-*Actions › App › (execução) › Artifacts*:
+A CI (`.github/workflows/app.yml`) monta o app sob demanda (*Actions › App › Run workflow*, no branch escolhido), sem
+conta Expo nem da Apple, e roda antes os testes no navegador e o fluxo de ponta a ponta (Maestro) num emulador Android.
+Os arquivos ficam em *Actions › App › (execução) › Artifacts*:
 
 - **Android:** `tecnico-2026-app-apk`. Passe o `.apk` para o celular e abra (o Android pede para permitir instalar de
   fontes desconhecidas).
@@ -60,7 +60,7 @@ jogos dele se perdem; guarde antes o código do jogo, em *Carreira*, ou um arqui
 | **IPA da CI + Sideloadly/AltStore** | Windows ou Mac (sem Xcode), Apple ID gratuito | 7 dias, depois é só instalar de novo |
 | **Xcode no Mac** | Mac com Xcode, cabo USB, Apple ID gratuito | 7 dias |
 | **TestFlight** | Conta paga de desenvolvedor da Apple (US$ 99/ano) | 90 dias por build, instala pelo app TestFlight |
-| **Versão web (GitHub Pages)** | Só o iPhone | Sempre: atualiza sozinha a cada push |
+| **Versão web (GitHub Pages)** | Só o iPhone | Sempre: atualiza quando o workflow *Pages* roda |
 
 **Com Mac:** instale o Xcode e entre com o seu Apple ID em *Xcode › Settings › Accounts*; ative o Modo de
 Desenvolvedor no iPhone (a opção só aparece depois de ligar o iPhone ao Mac com o Xcode aberto uma vez). Neste
@@ -70,8 +70,8 @@ depois disso o app não abre até ser instalado de novo, e os jogos salvos conti
 
 ## Versão web (GitHub Pages)
 
-`.github/workflows/pages.yml` publica a versão web (`apps/web/dist/`) a cada push na `main`. Antes de publicar, ele confere
-que nenhum nome real (clube, estádio, jogador, competição) foi parar na build.
+`.github/workflows/pages.yml` publica a versão web (`apps/web/dist/`) da `main` sob demanda (*Actions › Pages › Run
+workflow*). Antes de publicar, ele confere que nenhum nome real (clube, estádio, jogador, competição) foi parar na build.
 
 **No iPhone:** abra o link no **Safari**, toque em *Compartilhar* › *Adicionar à Tela de Início*. O jogo abre em tela
 cheia, como um app, e funciona sem internet depois da primeira visita. No Android (Chrome): menu › *Instalar app*.
@@ -82,8 +82,8 @@ cheia, como um app, e funciona sem internet depois da primeira visita. No Androi
   quando.
 - Com internet, o jogo sempre abre na versão mais recente publicada. Sem internet, abre a última que baixou.
 
-**Ativar (uma vez):** *Settings › Pages › Build and deployment › Source: GitHub Actions*. Depois, rode de novo o
-workflow *Pages* (*Actions › Pages › Re-run*). Em repositório privado, o GitHub Pages pede o plano GitHub Pro. O site
+**Ativar (uma vez):** *Settings › Pages › Build and deployment › Source: GitHub Actions*. Depois, rode o workflow
+*Pages* (*Actions › Pages › Run workflow*). Em repositório privado, o GitHub Pages pede o plano GitHub Pro. O site
 publicado é sempre público, mas só leva a base fictícia.
 
 ## Estrutura

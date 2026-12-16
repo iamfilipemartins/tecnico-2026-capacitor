@@ -4,10 +4,7 @@
 # depuração; baixe em Actions > App > Artifacts). Só x86_64 (emulador) e arm64-v8a (celulares), para a build andar mais rápido.
 name: App
 on:
-  # em qualquer branch, quando muda algo que entra no app
-  push:
-    # (apps/web entra pelo teste de paridade, que abre o mesmo jogo salvo nas duas versões)
-    paths: ["apps/mobile/**", "apps/web/**", "packages/**", "package-lock.json", ".github/workflows/app.yml"]
+  # só sob demanda: Actions > App > Run workflow, no branch escolhido
   workflow_dispatch:
 
 jobs:

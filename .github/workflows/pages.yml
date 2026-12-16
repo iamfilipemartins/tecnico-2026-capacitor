@@ -2,8 +2,7 @@
 # primeira visita e pode ser adicionada à Tela de Início do iPhone.
 name: Pages
 on:
-  push:
-    branches: [main]
+  # só sob demanda: Actions > Pages > Run workflow, na main
   workflow_dispatch:
 
 permissions:
