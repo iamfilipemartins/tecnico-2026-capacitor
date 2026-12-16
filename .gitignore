@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-artefato/
+dist-outra-base/
+dist-artefato-outra-base/
 test-results/
 playwright-report/
 *.log

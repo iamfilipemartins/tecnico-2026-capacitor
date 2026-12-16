@@ -35,6 +35,18 @@ incompatível.
 nas builds. A lista fica em `scripts/nomes-proibidos.json` só como hashes: o repositório não guarda os nomes. A
 conferência quebra o texto em palavras e compara o hash de cada sequência de palavras com a lista.
 
+## Outra base, fora do repositório
+
+Uma versão pessoal com outra base (por exemplo, com nomes reais) não vai para este repositório. Gere o módulo da base
+fora dele e aponte a build para ele:
+
+```sh
+DADOS=/caminho/para/minha-base.js npm run build:artefato   # → dist-artefato-outra-base/index.html
+DADOS=/caminho/para/minha-base.js npm run build            # → dist-outra-base/ (app)
+```
+
+Use um `NOMES.id` diferente de `t26f` para os jogos salvos não se misturarem com os da base fictícia.
+
 ## Trocar a base
 
 Basta outro módulo com as mesmas exportações. Aponte `@dados` para ele em `vite.config.js`, ou edite o gerador. Dentro

@@ -9,10 +9,13 @@ import crypto from "node:crypto";
 //  - app (padrão): pasta dist/, usada pelo Capacitor; plataforma nativa e fontes empacotadas;
 //  - artefato (--mode artefato): um único index.html em dist-artefato/, para publicar como artefato do Claude;
 //    plataforma web (window.claude) e fontes do Google Fonts, como no artefato.
-// Conjunto de dados: a base fictícia (src/data/ficticio.js), no alias @dados.
+// Conjunto de dados (alias @dados): a base fictícia (src/data/ficticio.js). Com DADOS=caminho, usa outra base com as
+// mesmas exportações (docs/DADOS.md), guardada fora do repositório: por exemplo, uma versão pessoal com nomes reais.
 export default defineConfig(async ({mode}) => {
   const artefato = mode === "artefato";
-  const dados = path.resolve("src/data/ficticio.js");
+  const dados = path.resolve(process.env.DADOS || "src/data/ficticio.js");
+  if (!fs.existsSync(dados)) throw new Error(`Conjunto de dados não encontrado: ${dados}`);
+  const ficticia = dados === path.resolve("src/data/ficticio.js");
   const {NOMES} = await import(pathToFileURL(dados).href);
   const r = p => path.resolve(import.meta.dirname, p);
   return {
@@ -29,8 +32,9 @@ export default defineConfig(async ({mode}) => {
     plugins: [
       {
         name: "cabecalho",
-        // o artefato leva "base fictícia" no título, para não ser confundido com o artefato que tinha os dados reais
-        transformIndexHtml: html => html.replace("<title>Técnico 2026</title>", artefato ? "<title>Técnico 2026 · base fictícia</title>" : "$&")
+        // o artefato da base fictícia leva isso no título, para não ser confundido com uma versão com outra base
+        // (uma outra base pode trazer o próprio título em NOMES.titulo)
+        transformIndexHtml: html => html.replace("<title>Técnico 2026</title>", artefato && (NOMES.titulo || ficticia) ? `<title>${NOMES.titulo || "Técnico 2026 · base fictícia"}</title>` : "$&")
           .replace("<!--CABECALHO-->", artefato ? [
           `<meta name="claude:search" content="${NOMES.txt.sobre}">`,
           `<link rel="preconnect" href="https://fonts.googleapis.com">`,
@@ -63,7 +67,8 @@ export default defineConfig(async ({mode}) => {
       artefato && viteSingleFile({removeViteModuleLoader: true})
     ].filter(Boolean),
     build: {
-      outDir: artefato ? "dist-artefato" : "dist",
+      // outra base: pasta própria, para não misturar com as builds da base fictícia
+      outDir: (artefato ? "dist-artefato" : "dist") + (ficticia ? "" : "-outra-base"),
       emptyOutDir: true,
       target: "es2022",
       // CSS sem minificar: o minificador juntava "font" com "font-stretch: 92%" numa declaração inválida (o texto caía na
