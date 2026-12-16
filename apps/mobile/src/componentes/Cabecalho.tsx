@@ -30,7 +30,7 @@ export function Cabecalho({clube, nome, linhas}: {clube: Sigla | null; nome: str
           {clube ? <Camisa s={clube} tam={56} /> : <Bola tam={56} />}
           <View style={{flex: 1}}>
             <Text style={estilos.nome} numberOfLines={2}>{nome}</Text>
-            {linhas.filter(Boolean).map((l, i) => <Text key={i} style={estilos.sub}>{l}</Text>)}
+            <View testID="topo-sub">{linhas.filter(Boolean).map((l, i) => <Text key={i} style={estilos.sub}>{l}</Text>)}</View>
           </View>
         </View>
       </View>

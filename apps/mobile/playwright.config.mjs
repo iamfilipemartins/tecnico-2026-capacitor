@@ -14,5 +14,9 @@ export default defineConfig({
   use: {baseURL: "http://localhost:4180", trace: "off", launchOptions},
   projects: [{name: "android", use: {...devices["Pixel 7"], browserName: "chromium", launchOptions}}],
   // SEM_EXPORT=1: usa o dist-web que já existe (o CI monta antes, para conferir os nomes)
-  webServer: {command: `${process.env.SEM_EXPORT ? "" : "npx expo export --platform web --output-dir dist-web && "}node e2e/servir.mjs dist-web 4180`, url: "http://localhost:4180", reuseExistingServer: !process.env.CI, timeout: 300_000}
+  webServer: [
+    {command: `${process.env.SEM_EXPORT ? "" : "npx expo export --platform web --output-dir dist-web && "}node e2e/servir.mjs dist-web 4180`, url: "http://localhost:4180", reuseExistingServer: !process.env.CI, timeout: 300_000},
+    // a build web (apps/web), para o teste de paridade (e2e/paridade.spec.js)
+    {command: "npx vite build && npx vite preview --port 4173 --strictPort", cwd: "../web", url: "http://localhost:4173", reuseExistingServer: !process.env.CI, timeout: 120_000}
+  ]
 });
