@@ -41,6 +41,7 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app Re
 ├─ src/componentes/      o kit das telas: texto, súmula, seção, aviso, botões, seletor, segmentos, placar, camisa…
 ├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes
 ├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)
+├─ e2e/                  Playwright no export web do app: uma carreira do começo e a paridade com a versão web
 └─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
 
@@ -110,3 +111,8 @@ usadas no topo de outros módulos (`$`) são declarações `function`, que já e
   longo de uma temporada e da virada, com uma cópia do código que estava em `acoes.js`).
 - `apps/web/e2e/`: Playwright numa tela de iPhone. Escolhe o clube, joga a rodada 1, recarrega e confere que o jogo continua.
   `E2E_URL=http://… npm run test:e2e` roda os mesmos testes em outra build (por exemplo, a do artefato).
+- `apps/mobile/e2e/`: Playwright no export web do app, numa tela de Android. Uma carreira do começo (escolher o clube,
+  jogar a rodada, passar pelas abas, recarregar) e a **paridade**: `estado-ref.mjs` gera um jogo salvo no meio da
+  temporada direto no motor (o Node 24 lê o TypeScript sem compilar), o teste abre esse jogo na build web e no app, e o
+  topo, as chances do próximo jogo, a classificação, o caixa e a folha salarial têm de ser iguais. `MOSTRAR=1` imprime o
+  que foi comparado.
