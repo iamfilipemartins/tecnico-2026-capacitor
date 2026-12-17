@@ -60,8 +60,6 @@ export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null;
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
   const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
-  // durante a cena, a tela mostra só o narrador e o replay (.emrep esconde o resto)
-  $("painel").classList.toggle("emrep", !!r);
   if (!r) { if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
   const chave = `${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
   pararReplay();

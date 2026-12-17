@@ -6,7 +6,7 @@
 import {useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
 import {ESTADIOS, FINAL_COPA} from "@dados";
-import {cartaoNarrador, festa} from "@jogo/motor/aovivo";
+import {cartaoNarrador} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
@@ -63,21 +63,12 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   // o tempo e o minuto, à direita do rótulo do placar; na disputa, o placar das cobranças
   const np = disp ? placarDisputa(P) : null, st = np ? `pênaltis ${np.h} × ${np.a}` : m === 0 ? "vai começar" : vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo";
   const estado = np || m === 0 ? st : `${st} · ${m}'`;
-  // durante o replay do gol, a tela mostra só o narrador e a cena
-  const rep = festa(vv, performance.now())?.rep;
-  if (rep && P.ev[rep.rot.i]) return (
-    <View style={estilos.tela}>
-      <View style={estilos.sec}>
-        <Narrador n={cartaoNarrador(G, vv, performance.now())} />
-        <Replay G={G} P={P} />
-      </View>
-    </View>
-  );
   return (
     <View style={estilos.tela}>
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
       <View style={estilos.sec}>
         <Narrador n={cartaoNarrador(G, vv, performance.now())} />
+        <Replay G={G} P={P} />
         <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />
             <EstVivo G={G} P={P} />
