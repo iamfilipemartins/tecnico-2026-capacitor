@@ -517,7 +517,7 @@ span.rs small{display:block;font-size:11px;line-height:1.1;text-align:center;whi
 @media (prefers-reduced-motion:reduce){.pisca{animation:none}}
 .lest{display:flex;justify-content:space-between;gap:8px;padding-top:7px;font-size:12.5px;line-height:1.2;color:#a9cdb6}
 
-.estd{display:flex;justify-content:space-between;gap:10px;margin:0;padding:0 14px 8px;font-size:12.5px;line-height:1.25;color:var(--muted)}
+.estd{display:flex;justify-content:space-between;gap:10px;margin:0;padding:10px 14px 2px;font-size:12.5px;line-height:1.25;color:var(--muted)}
 .estd span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .estd b{color:var(--ink);font-variant-numeric:tabular-nums}
 .lest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding:10px 10px 12px}
