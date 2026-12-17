@@ -28,6 +28,7 @@ export function abasVisiveis() {
 }
 export const abaPadrao = () => naPartida() ? "jogo" : G.fase === "mercado" ? "merc" : G.fase === "fim" ? "tab" : "esc";
 export function render() {
+  $("painel").classList.remove("emrep");  // a tela do replay (só narrador e cena) acaba quando a tela é refeita
   if (G && G.clube && CLUBES[G.clube]) numerarClube(G, G.clube, false);  // quem chegou ou subiu da base ganha número
   const on = !!G && !S.trocando;
   if (fv.id != null && (!on || S.aba !== "merc" || G.partida)) { fv.id = null; desenharFicha(); }

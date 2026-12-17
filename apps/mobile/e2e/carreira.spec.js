@@ -17,7 +17,7 @@ test("escolher clube, jogar a rodada 1, abrir as abas e retomar depois de recarr
   await expect(page.getByTestId("jogar")).toContainText("rodada 1");
 
   await page.getByTestId("jogar").click();                 // a rodada começa ao vivo
-  await expect(page.getByTestId("vivoLed")).toBeVisible();
+  await expect(page.getByTestId("vivoPlacar")).toBeVisible();
   await page.getByTestId("vivoPular").click();             // pula para o fim: o resto é simulado na hora
   await expect(page.getByTestId("jogar")).toHaveText("Siga para a próxima rodada");
   await expect(page.getByTestId("resultados")).toBeVisible();

@@ -4,6 +4,7 @@
 // quando a situação muda (a chave de cada um), e o dedo na barra segura o relógio, para o toque não cair em outro botão.
 // Versão web: atualizarVivo em vivo.js e os toques em acoes.js
 import {StyleSheet, Text, View} from "react-native";
+import {festa} from "@jogo/motor/aovivo";
 import {SUB} from "@jogo/motor/engine/partida";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {Barra, Botao} from "../../componentes";
@@ -21,6 +22,7 @@ export function BarraVivo() {
     <View style={estilos.linha} onStartShouldSetResponderCapture={() => { segurar(); return false; }} onTouchEnd={soltar} onTouchCancel={soltar}>{filhos}</View>
   );
   if (!P) return <Barra>{linha(<Botao pri flex={1} testID="vivoPular" onPress={com(pularAoFim)}>{V.tipo === "copa" ? "Pular para o fim da fase" : "Pular para o fim do playoff"}</Botao>)}</Barra>;
+  if (festa(vv, performance.now())?.rep) return null;  // no replay do gol, só o narrador e a cena
   const m = V.min, L = P.L[ladoDe(P, G.clube)], vel = G.vel || 1, disp = P.penK != null && !!P.pen;
   const bt = {peq: true, style: estilos.bt};
   const velB = (

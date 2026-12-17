@@ -15,7 +15,7 @@ import {jogosTemp} from "@jogo/motor/engine/financas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
-import {previa, psHTML} from "./render.js";
+import {placar, previa, psHTML} from "./render.js";
 import {festa, pularFesta} from "@jogo/motor/aovivo";
 import {animarCena, cenaSVG} from "./replay.js";
 import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
@@ -28,9 +28,6 @@ import {conta, corPeito, desenhoCamisa, nomeCurto, temporadaTela, textoSerieC} f
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
 export const MOT_PUB = {briga: "time brigando na tabela", nada: "time sem nada em jogo na tabela", copa: "jogo de Copa", playoff: "playoff de acesso"};
 // durante o jogo: estádio e público presente (o público é definido quando o jogo começa)
-// placar eletrônico do jogo ao vivo: rodada e estádio em cima; no painel de LED, o tempo, os dois times com os gols
-// (a barrinha tem as cores do clube) e, a cada gol do jogo, o "GOOOL!" piscando com o time que marcou (por GOL_MS, do
-// motor); as estratégias embaixo
 // as estratégias embaixo do painel: o nome de cada time em cima; no seu lado, a seleção; no do adversário, a estratégia dele
 // (fica fora do painel, que é redesenhado a cada minuto: assim a seleção não fecha no meio da escolha)
 export function estVivoHTML(P) {
@@ -41,37 +38,13 @@ export function estVivoHTML(P) {
   return `<div class="lest">${lado("h")}${lado("a")}<span id="estFol"></span></div>`;
 }
 export const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-// os nomes no painel ficam do mesmo tamanho e diminuem até caber (com a fonte carregada ou não)
-export const LED_LONGOS = () => Object.values(CLUBES).map(c => c.n.toUpperCase()).sort((a, b) => b.length - a.length).slice(0, 8);
-export function ajustarLed() {
-  const sc = document.querySelector("#vivoPl .led"), lt = sc && sc.querySelector(".lrow:not(.lgol)"); if (!lt) return;
-  const colW = lt.clientWidth - lt.querySelector(".lgl").offsetWidth - 12;
-  const k = `${Math.round(colW)}|${document.fonts ? document.fonts.status : ""}`;
-  if (vv.ledK !== k) {
-    const pr = document.createElement("span");
-    pr.className = "ltx lnm"; pr.style.cssText = "position:absolute;visibility:hidden;max-width:none;font-size:20px";
-    lt.appendChild(pr);
-    let w = 1; for (const n of LED_LONGOS()) { pr.textContent = n; w = Math.max(w, pr.scrollWidth); }
-    pr.remove();
-    vv.ledK = k; vv.ledF = Math.max(12, Math.min(28, Math.floor(20 * (colW - 2) / w * 2) / 2));
-  }
-  for (const el of sc.querySelectorAll(".lnm")) el.style.fontSize = vv.ledF + "px";
-}
-export function painelLed(P, rot, disp, m) {
-  const g = festa(vv, performance.now());
-  const linha = l => `<div class="lrow"><span class="ltx lnm">${esc(nomeC(P[l]).toUpperCase())}</span><span class="ltx lgl">${l === "h" ? P.gh : P.ga}</span></div>`;
-  let st, rl;
-  if (disp) { const n = placarDisputa(P); st = "PÊNALTIS"; rl = `${n.h}-${n.a}`; }
-  else { st = m === 0 ? "VAI COMEÇAR" : vv.pausa === "intervalo" ? "INTERVALO" : vv.pausa ? "PAUSADO" : m <= 45 ? "1º TEMPO" : "2º TEMPO"; rl = `${m}'`; }
-  let corpo, cor = "";
-  if (g) {
-    // comemoração: só o GOOOL! piscando no lugar dos dois times, com o time que marcou em cima, junto do minuto;
-    // o atraso negativo mantém o pisca no mesmo ritmo quando o painel é redesenhado no meio da comemoração
-    st = nomeC(P[g.l]).toUpperCase();
-    corpo = `<div class="lrow lgol"><span class="ltx pisca" style="animation-delay:-${Math.round(performance.now() % 600)}ms">GOOOL!</span></div>`;
-  } else corpo = linha("h") + linha("a");
-  return `<div class="lbl"><span>${esc(rot)}</span></div>${estadioVivo(P)}<div class="ledbx"><div class="led${g ? " comemora" : ""}"${cor} role="img" aria-label="${esc(nomeC(P.h))} ${P.gh}, ${esc(nomeC(P.a))} ${P.ga} · ${esc(st.toLowerCase())}${disp ? " " + rl : ", " + m + " minutos"}">` +
-    `<div class="ltop ltx"><span>${esc(st)}</span><span>${rl}</span></div>${corpo}</div></div>`;
+// placar do jogo ao vivo: o mesmo do fim do jogo (as placas dos dois times nas cores deles e os gols no meio), com o tempo
+// e o minuto à direita do rótulo; embaixo, o estádio e o público
+export function painelVivo(P, rot, disp, m) {
+  let estado;
+  if (disp) { const n = placarDisputa(P); estado = `pênaltis ${n.h} × ${n.a}`; }
+  else estado = m === 0 ? "vai começar" : `${vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo"} · ${m}'`;
+  return placar(P.h, P.a, rot, P.gh, P.ga, estado) + estadioVivo(P);
 }
 // gol no seu jogo: o motor começou a comemoração (o relógio espera); a tela vibra (com replay, só quando a bola entra) e
 // redesenha o painel quando ela acaba
@@ -87,6 +60,8 @@ export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null;
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
   const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
+  // durante a cena, a tela mostra só o narrador e o replay (.emrep esconde o resto)
+  $("painel").classList.toggle("emrep", !!r);
   if (!r) { if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
   const chave = `${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
   pararReplay();

@@ -20,6 +20,9 @@ interface Props {
   est?: [Estrategia, Estrategia];
   children?: ReactNode;
   testID?: string;
+  /** leitura de tela do placar (padrão: o rótulo e os dois times com os gols) e o testID do miolo */
+  leitura?: string;
+  idMiolo?: string;
 }
 // o placar tem as colunas fixas dos dois times e dos gols: as letras crescem até 1,3x com a fonte do sistema
 const MAX = 1.3;
@@ -34,7 +37,7 @@ function Placa({s, lado, est}: {s: Sigla; lado: "h" | "a"; est?: Estrategia}) {
     </View>
   );
 }
-export function Placar({h, a, rot, gh, ga, estado, est, children, testID}: Props) {
+export function Placar({h, a, rot, gh, ga, estado, est, children, testID, leitura: lida, idMiolo}: Props) {
   const c = useCores(), feito = gh != null && ga != null, w = useWindowDimensions().width;
   // gols como clamp(40px, 10vw, 60px) da versão web
   const g = Math.round(Math.min(60, Math.max(40, w * 0.1))), gols = {fontSize: g, lineHeight: Math.round(g * 1.08)};
@@ -42,7 +45,7 @@ export function Placar({h, a, rot, gh, ga, estado, est, children, testID}: Props
   return (
     <SuperficieCtx.Provider value="sumula">
       <View testID={testID} style={[estilos.placar, SOMBRA, {backgroundColor: c.bg}]}>
-        <View accessible accessibilityLabel={leitura}>
+        <View testID={idMiolo} accessible accessibilityLabel={lida ?? leitura}>
           <View style={estilos.lbl}>
             <Text style={estilos.lblTxt} numberOfLines={2} maxFontSizeMultiplier={MAX}>{rot}</Text>
             <Text style={estilos.lblTxt} maxFontSizeMultiplier={MAX}>{estado ?? (feito ? "final" : "próximo jogo")}</Text>

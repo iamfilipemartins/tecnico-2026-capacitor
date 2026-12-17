@@ -41,7 +41,7 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app de
 ├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar
 ├─ src/ui.ts             estado da tela que passa de uma aba a outra (aba aberta, série da Tabela, ficha do jogador)
 ├─ src/telas/            uma pasta por aba (escalacao, calendario, mercado, tabela, carreira, rodada) e as regras
-├─ src/telas/aovivo/     a partida ao vivo: relógio (relogio.ts chama passo() do motor), painel de LED, narrador,
+├─ src/telas/aovivo/     a partida ao vivo: relógio (relogio.ts chama passo() do motor), placar, narrador,
 │                        barra de controles e painel de trocas; o estado da tela (vv) fica em estado.ts
 ├─ src/componentes/      o kit das telas: texto, súmula, seção, aviso, botões, seletor, segmentos, placar, camisa…
 ├─ src/tema.ts           cores (claro e escuro) da camada de jogo da versão web, superfícies (grama e súmula), fontes;
@@ -80,7 +80,7 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   entrar, quem pode ir para o gol e por que não dá para trocar). O narrador (`narrador.ts`) escreve os comentários: o
   card no alto do jogo (`cartaoNarrador`) e o registro do seu jogo (`P.narr`, até onde já foi em `P.nst`), que aparece
   nos eventos depois do jogo. Na web, `ui/vivo.js` desenha e guarda os timers, `ui/narrador.js` transforma o
-  comentário em HTML, `ui/painel.js` desenha o painel de LED e `acoes.js` liga os botões às funções do motor.
+  comentário em HTML, `ui/painel.js` desenha o placar do jogo e `acoes.js` liga os botões às funções do motor.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
   `G.P` inteiro. Quem muda o clube de um jogador (`p.c = ...`) chama `mudouElenco()` logo em seguida; jogador novo
   em `G.P` e um `G.P` novo já invalidam o índice sozinhos. A lista devolvida é só para leitura (`elenco` devolve

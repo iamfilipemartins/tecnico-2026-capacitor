@@ -42,7 +42,7 @@ test("as telas passam no axe: nomes, papéis, estados e atributos ARIA", async (
 
   // a partida ao vivo, pausada logo no começo, e o painel de trocas
   await page.getByTestId("jogar").click();
-  await expect(page.getByTestId("vivoLed")).toBeVisible();
+  await expect(page.getByTestId("vivoPlacar")).toBeVisible();
   if (await page.getByTestId("vivoPausa").count()) await page.getByTestId("vivoPausa").click();
   await expect(page.getByTestId("vivoTrocas")).toBeVisible();
   await conferir(page, "partida ao vivo", falhas);

@@ -12,14 +12,14 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {ajustarLed, estVivoHTML, golNoPainel, painelLed, pararReplay, replayNaTela} from "./painel.js";
+import {estVivoHTML, golNoPainel, painelVivo, pararReplay, replayNaTela} from "./painel.js";
 import {salvar} from "../save/persistencia.js";
 
 // ---------- partida ao vivo: cada minuto em 0,25 s, todos os jogos da A e da B ao mesmo tempo ----------
 // As regras (relógio, pausas, festa do gol, disputa de pênaltis, apito final, trocas) estão no motor (@jogo/motor/aovivo);
 // aqui ficam o desenho e os timers.
 // estado da tela: o do motor (pausa, painel de trocas, selecionado, festa do gol, intervalo pendente) e o que é só desta
-// tela: o relógio (timer), o dedo na barra de controles (toque) e o tamanho das letras do painel (ledK, ledF)
+// tela: o relógio (timer) e o dedo na barra de controles (toque)
 export const vv = Object.assign(novoAoVivo(), {timer: 0});
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); }
 export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); }
@@ -102,7 +102,7 @@ export function atualizarVivo() {
   if ($("estAdv")) $("estAdv").textContent = EST[estDe(P.L[ladoDe(P, G.clube) === "h" ? "a" : "h"])].n;
   const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(c => c.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po.conf[kpo][0] : null;
   const agPo = kpo >= 0 && G.po.perna === 1 ? ` · agregado ${G.po.ag[kpo][0] + (P.h === hiPo ? P.gh : P.ga)} × ${G.po.ag[kpo][1] + (P.h === hiPo ? P.ga : P.gh)}` : "";
-  $("vivoPl").innerHTML = painelLed(P, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m); ajustarLed();
+  $("vivoPl").innerHTML = painelVivo(P, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m);
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
   replayNaTela(P);

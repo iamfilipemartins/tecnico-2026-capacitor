@@ -3,9 +3,9 @@
 // chegar ao intervalo, começar o 2º tempo e ouvir o apito final. Lesões e goleiro expulso, se acontecerem, são resolvidos no painel de trocas. Nenhum erro no console.
 import {expect, test} from "@playwright/test";
 
-/** o minuto e a situação do painel de LED ("Tempestade 0, Minuano 1 · pausado, 12 minutos") */
+/** o minuto e a situação do placar ("Tempestade 0, Minuano 1 · pausado, 12 minutos") */
 async function painel(page) {
-  const r = await page.getByTestId("vivoLed").getAttribute("aria-label");
+  const r = await page.getByTestId("vivoPlacar").getAttribute("aria-label");
   return {r, m: Number(/, (\d+) minutos$/.exec(r)?.[1] ?? NaN)};
 }
 /** o texto de um botão que pode não estar na tela ("" se não está) */

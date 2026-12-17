@@ -1,25 +1,27 @@
-// Tela do jogo ao vivo (da aba Jogo, enquanto G.partida existe): o aviso, o card do narrador, o placar de LED, a sua
+// Tela do jogo ao vivo (da aba Jogo, enquanto G.partida existe): o aviso, o card do narrador, o placar (o do fim do jogo), a sua
 // estratégia, a disputa de pênaltis, o relógio, os lances e as estatísticas do seu jogo, o painel de trocas, as
 // escalações e os outros jogos da rodada minuto a minuto. Sem o seu time (fase da Copa, playoff da Série B), a lista de
 // placares ao vivo. Os controles ficam na barra de baixo (Controles.tsx). Versão web: pAoVivo, atualizarVivo, pAssistir e
 // assistirHTML em vivo.js
 import {useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
-import {cartaoNarrador} from "@jogo/motor/aovivo";
+import {ESTADIOS, FINAL_COPA} from "@dados";
+import {cartaoNarrador, festa} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
+import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
-import {Aviso, T} from "../../componentes";
+import {Aviso, Placar, T} from "../../componentes";
 import {useJogo} from "../../jogo";
 import {useRolagem} from "../../rolagem";
-import {SOMBRA, SuperficieCtx, texto, useCores, useTinta} from "../../tema";
+import {texto, useTinta} from "../../tema";
 import {Bloco} from "../rodada/Bloco";
 import {Escalacoes} from "../rodada/Escalacoes";
 import {Estatisticas} from "../rodada/Estatisticas";
 import {Eventos} from "../rodada/Eventos";
 import {Resultados} from "../rodada/Resultados";
+import {mil} from "../rodada/logica";
 import {vv} from "./estado";
-import {Led} from "./Led";
 import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
 import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
@@ -32,10 +34,21 @@ export function TelaAoVivo() {
   return minhaPartida(G) ? <JogoAoVivo G={G} P={minhaPartida(G)!} /> : <Assistir G={G} />;
 }
 
+/** o estádio e o público presente, embaixo das placas */
+function Estadio({P}: {P: Partida}) {
+  const t = useTinta();
+  if (!P.pub) return null;
+  return (
+    <View style={estilos.estd}>
+      <Text numberOfLines={1} style={[estilos.estdTxt, {color: t.muted, flexShrink: 1}]}>{P.neutro ? FINAL_COPA[0] : ESTADIOS[P.h]?.[0] || ""}</Text>
+      <Text style={[estilos.estdTxt, {color: t.muted}]}><Text style={{fontFamily: texto(700), color: t.ink, fontVariant: ["tabular-nums"]}}>{mil(P.pub)}</Text> torcedores</Text>
+    </View>
+  );
+}
 /** o seu jogo, minuto a minuto */
 function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
-  const c = useCores(), rol = useRolagem(), troca = useRef<ViewInstance>(null);
+  const rol = useRolagem(), troca = useRef<ViewInstance>(null);
   const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
   // painel de trocas aberto pelo botão Trocas: a tela vai até ele
   useEffect(() => {
@@ -47,22 +60,32 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(x => x.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po!.conf[kpo][0] : null;
   const agPo = kpo >= 0 && G.po!.perna === 1 ? ` · agregado ${G.po!.ag[kpo][0] + (P.h === hiPo ? P.gh : P.ga)} × ${G.po!.ag[kpo][1] + (P.h === hiPo ? P.ga : P.gh)}` : "";
   const rot = `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`;
+  // o tempo e o minuto, à direita do rótulo do placar; na disputa, o placar das cobranças
+  const np = disp ? placarDisputa(P) : null, st = np ? `pênaltis ${np.h} × ${np.a}` : m === 0 ? "vai começar" : vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo";
+  const estado = np || m === 0 ? st : `${st} · ${m}'`;
+  // durante o replay do gol, a tela mostra só o narrador e a cena
+  const rep = festa(vv, performance.now())?.rep;
+  if (rep && P.ev[rep.rot.i]) return (
+    <View style={estilos.tela}>
+      <View style={estilos.sec}>
+        <Narrador n={cartaoNarrador(G, vv, performance.now())} />
+        <Replay G={G} P={P} />
+      </View>
+    </View>
+  );
   return (
     <View style={estilos.tela}>
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
       <View style={estilos.sec}>
         <Narrador n={cartaoNarrador(G, vv, performance.now())} />
-        <Replay G={G} P={P} />
-        <SuperficieCtx.Provider value="sumula">
-          <View testID="vivoBox" style={[estilos.placar, SOMBRA, {backgroundColor: c.bg}]}>
-            <Led P={P} rot={rot} disp={disp} m={m} />
+        <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
+            <Estadio P={P} />
             <EstVivo G={G} P={P} />
             {disp ? <Disputa P={P} /> : null}
             <Relogio m={m} />
             {P.ev.length ? <Eventos G={G} j={P} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
             {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
-          </View>
-        </SuperficieCtx.Provider>
+        </Placar>
         <View ref={troca} collapsable={false}>{vv.painel ? <PainelTrocas /> : null}</View>
       </View>
       <Bloco titulo="Escalações"><Escalacoes G={G} j={P} /></Bloco>
@@ -117,7 +140,8 @@ const estilos = StyleSheet.create({
   // a casca tem 16 em cima; a versão web, 4: cada bloco usa a margem dela
   tela: {marginTop: -12},
   sec: {marginTop: 26},
-  placar: {borderRadius: 18, overflow: "hidden"},
+  estd: {flexDirection: "row", justifyContent: "space-between", gap: 10, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2},
+  estdTxt: {fontFamily: texto(400), fontSize: 12.5, lineHeight: 16},
   nada: {paddingVertical: 10, paddingHorizontal: 14},
   asst: {marginTop: 14, marginHorizontal: 4, marginBottom: 8, fontFamily: texto(600), fontSize: 15, lineHeight: 20},
   asstN: {marginTop: 8, marginHorizontal: 4}
