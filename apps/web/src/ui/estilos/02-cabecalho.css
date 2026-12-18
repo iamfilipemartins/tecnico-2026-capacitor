@@ -18,7 +18,7 @@ body > main{flex:1 0 auto;width:100%}
 .acoes .pri{flex:1;min-height:52px;font-size:17px;touch-action:manipulation}
 .acoes button:not(.pri){min-height:52px;padding:0 14px;touch-action:manipulation}
 .acoes button[hidden]{display:none}
-.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding-inline:max(0px,calc((100% - 960px) / 2))}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding-inline:max(0px,calc((100% - var(--larg)) / 2))}
 .tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:50px;font-size:16px;font-weight:600;border-bottom:3px solid transparent}
 .tabs button:hover{background:var(--panel)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pitch)}

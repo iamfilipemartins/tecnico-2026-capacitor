@@ -77,11 +77,14 @@ export function pAoVivo() {
   abrirAoVivo(G, vv);  // reaberto com uma lesão esperando troca
   const P = minhaPartida(G), d = G.partida.B.includes(P) ? "B" : "A";
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";
+  // tela grande (09-telas-grandes.css): uma escalação de cada lado e o jogo no meio; no celular as laterais somem e fica
+  // o bloco Escalações de sempre
+  h += `<div class="vgrade"><aside class="vlado" id="vivoEscH"></aside><div class="vmeio">`;
   h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><button type="button" class="rep" id="vivoRep" hidden></button><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
-  h += `<section class="bloco sec"><h2>Escalações</h2><div id="vivoEsc"></div></section>`;
+  h += `<section class="bloco sec vesc"><h2>Escalações</h2><div id="vivoEsc"></div></section></div><aside class="vlado" id="vivoEscA"></aside></div><div class="voutros">`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo
-  h += `<div class="barra vivobar" id="vivoTools"></div>`;
+  h += `</div><div class="barra vivobar" id="vivoTools"></div>`;
   $("painel").innerHTML = h;
   atualizarVivo();
 }
@@ -129,6 +132,7 @@ export function atualizarVivo() {
   }
   $("vivoTroca").innerHTML = vv.painel ? trocaHTML() : "";
   $("vivoEsc").innerHTML = escalacoesHTML(P);
+  $("vivoEscH").innerHTML = escalacoesHTML(P, "h"); $("vivoEscA").innerHTML = escalacoesHTML(P, "a");
   for (const x of ["A", "B"]) if ($("vivo" + x)) { $("vivoT" + x).textContent = V.tipo === "copa" ? `Outros jogos da Copa · ${m}'` : `${x === d ? "Outros jogos" : "Jogos"} da Série ${x} · ${m}'`; $("vivo" + x).innerHTML = listaRes(V[x].filter(y => y !== P), m); }
 }
 // painel de substituição do técnico: entra jogador de qualquer posição, desde que o time mantenha o mínimo em campo

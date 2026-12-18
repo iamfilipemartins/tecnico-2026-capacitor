@@ -1,0 +1,55 @@
+/* Tela grande (computador): a coluna única do celular vira colunas lado a lado. Abaixo de 1100px nada daqui vale.
+   As telas marcam o painel com data-tela (render.js) e separam o conteúdo em .colA e .colB; a partida usa .vgrade
+   (escalação do mandante, o jogo, escalação do visitante). */
+.vlado{display:none}
+@media (min-width:1100px){
+  :root{--larg:1280px}
+  /* botões das barras de baixo: largura de botão, no meio, e não a janela inteira */
+  .acoes .wrap{justify-content:center}
+  .acoes .pri{flex:0 1 460px}
+  .barra{justify-content:center}
+  .barra .pri{flex:0 1 460px}
+  .barra.vivobar{padding-inline:max(calc(50vw - 50%),calc(50vw - 380px))}
+  .aviso,.regras,.estdesc{max-width:none}
+
+  /* duas colunas: escalação, mercado e tabela */
+  #painel[data-tela=esc],#painel[data-tela=merc],#painel[data-tela=tab]{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;align-items:start}
+  #painel[data-tela=tab]{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  #painel[data-tela=esc]>*,#painel[data-tela=merc]>*,#painel[data-tela=tab]>*{grid-column:1/-1}
+  #painel>.colA{grid-column:1!important}
+  #painel>.colB{grid-column:2!important}
+  /* o elenco: a partir de 1300px, em duas colunas (goleiros e defensores; meio e ataque) */
+  #painel[data-tela=esc]>.colB>.gr{break-inside:avoid}
+  #painel[data-tela=esc]>.colB>.gr:first-child{margin-top:0}
+  .campinho{max-width:520px}
+
+  /* calendário: os meses em grade, na ordem de leitura (março | abril, maio | junho...) */
+  #painel[data-tela=cal]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+  #painel[data-tela=cal]>*{grid-column:1/-1}
+  #painel[data-tela=cal]>.mes{grid-column:auto}
+  /* carreira: os blocos em duas colunas (as regras, que são longas, na largura toda) */
+  #painel[data-tela=car]{columns:2;column-gap:24px}
+  #painel[data-tela=car]>*{break-inside:avoid;margin-top:0;margin-bottom:24px}
+  #painel[data-tela=car]>.aviso,#painel[data-tela=car]>.regrasd{column-span:all}
+  #painel[data-tela=car]>.aviso{margin-top:18px}
+
+  /* partida ao vivo e pós-jogo: uma escalação de cada lado, o jogo no meio */
+  .vgrade{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,300px);gap:0 20px;align-items:start}
+  .vgrade>.vmeio:only-child{grid-column:1/-1}
+  .vlado{display:block;position:sticky;top:12px;margin-top:24px}
+  .vesc{display:none}
+  .times.um{grid-template-columns:minmax(0,1fr)}
+  /* os outros jogos (Série A e Série B) lado a lado */
+  .voutros{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:0 24px;align-items:start}
+}
+@media (min-width:1300px){
+  #painel[data-tela=esc]>.colB{columns:2;column-gap:16px}
+}
+@media (min-width:1500px){
+  :root{--larg:1520px}
+  .vgrade{grid-template-columns:minmax(0,360px) minmax(0,1fr) minmax(0,360px);gap:0 28px}
+  #painel[data-tela=cal]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #painel[data-tela=merc]>.colB{columns:2;column-gap:16px}
+  #painel[data-tela=merc]>.colB>*{break-inside:avoid}
+  #painel[data-tela=merc]>.colB>.tools,#painel[data-tela=merc]>.colB>.mres,#painel[data-tela=merc]>.colB>section{column-span:all}
+}

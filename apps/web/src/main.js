@@ -8,6 +8,7 @@ import "./ui/estilos/05-tabela.css";
 import "./ui/estilos/06-carreira.css";
 import "./ui/estilos/07-jogo.css";
 import "./ui/estilos/08-app.css";
+import "./ui/estilos/09-telas-grandes.css";
 import "@fontes";
 
 import "@jogo/motor/data/base";

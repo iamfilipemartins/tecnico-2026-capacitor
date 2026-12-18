@@ -29,5 +29,5 @@ textarea{width:100%;min-height:140px;font:13px/1.45 ui-monospace,Menlo,monospace
 .regra li{position:relative;padding:8px 0 8px 18px;border-top:1px solid var(--line);line-height:1.45}
 .regra li::before{content:"";position:absolute;left:3px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--muted)}
 /* barra de ação presa embaixo da tela (escolha do clube e regras) */
-.barra{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;gap:10px;margin:24px calc(-1 * max(16px,3vw)) 0;padding:12px max(16px,3vw) calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.barra{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;gap:10px;margin:24px calc(50% - 50vw) 0;padding:12px calc(50vw - 50%) calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .barra .pri{flex:1 1 220px;min-height:52px;font-size:17px}

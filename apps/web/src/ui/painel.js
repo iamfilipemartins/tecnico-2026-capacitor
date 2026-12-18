@@ -126,8 +126,10 @@ export function pEsc() {
   const el = elenco(G, G.clube), sel = new Set(G.esc), n = G.esc.length, px = proximoJogo(G);
   const faltas = faltaTxt(G.esc), ok = n === 11 && G.esc.filter(id => G.P[id].s === "G").length === 1 && !faltas;
   const stTxt = S.avisoEsc || `${n} de 11 · ${n ? formacaoDe(G.esc) : "–"}${faltas ? ` · ainda precisa de ${faltas}` : ""}`; S.avisoEsc = "";
-  let h = px ? previa(px) : "";
+  // colA (próximo jogo, tática e campinho) e colB (o elenco): lado a lado em tela grande (09-telas-grandes.css)
+  let h = `<div class="colA">${px ? previa(px) : ""}`;
   h += `<section class="pn tatica sec"><div class="tat-sel"><span class="par"><label for="form">Formação</label><select id="form">${Object.keys(FORM).map(f => `<option${f === G.form ? " selected" : ""}>${f}</option>`).join("")}</select></span><span class="par"><label for="est">Estratégia</label><select id="est">${opcoesEst(estDe({est: G.est}))}</select></span></div><p class="estdesc">${esc(DESC_EST[estDe({est: G.est})])}</p>${cobradoresHTML()}${campinhoHTML(G.esc)}<div class="tools"><button type="button" id="auto">Escalar melhores</button><button type="button" id="autoTog" aria-pressed="${G.autoEsc !== false}">Automática: ${G.autoEsc !== false ? "ligada" : "desligada"}</button><span class="st${ok ? "" : " bad"}" role="status">${esc(stTxt)}</span></div><p class="muted nota">${G.autoEsc !== false ? "A escalação automática escolhe os melhores disponíveis antes de cada rodada (fora suspensos e lesionados). Toque num jogador para assumir o controle." : "Você escala manualmente: suspensos e lesionados ficam de fora sozinhos."}</p></section>`;
+  h += `</div><div class="colB">`;
   for (const [s, nome] of SETORES) {
     const ps = el.filter(p => p.s === s).sort((a, b) => sel.has(b.id) - sel.has(a.id) || b.f - a.f);
     h += `<div class="gr g-${s}"><h3>${nome}<span class="cols" aria-hidden="true"><span class="c-fo">${s === "G" ? "" : "fôlego"}</span><span class="c-f">força</span></span></h3>${ps.map(p => {
@@ -139,13 +141,14 @@ export function pEsc() {
       return `<button type="button" class="pr pe${sel.has(p.id) ? " on" : ""}${disp(p) ? "" : " off"}" data-id="${p.id}" aria-pressed="${sel.has(p.id)}"${disp(p) ? "" : " disabled"}><span class="ck">${sel.has(p.id) ? "✓" : ""}</span><span class="psn">${psHTML(p)}${p.cam ? `<b class="num" title="número da camisa">${p.cam}</b>` : ""}</span><span class="nm"><b>${esc(p.n)}${p.f >= 88 ? ' <span class="star">★</span>' : ""}</b><small>${esc(info)}</small></span>${folegoHTML(p)}<span class="f"><span>${selo(p.f)}</span><small title="faixa da forma${seta ? (p.fx > p.ce ? ", em alta" : ", em baixa") : ""}">${seta}${lo}–${hi}</small></span>${statsLinha(p)}</button>`;
     }).join("")}</div>`;
   }
+  h += "</div>";
   $("painel").innerHTML = h;
 }
 export function pTab() {
   const seg = `<div class="tools"><div class="seg" role="group" aria-label="Competição"><button type="button" data-d="A" aria-pressed="${S.divTab === "A"}">Série A</button><button type="button" data-d="B" aria-pressed="${S.divTab === "B"}">Série B</button><button type="button" data-d="C" aria-pressed="${S.divTab === "C"}">Copa</button></div></div>`;
   if (S.divTab === "C") { $("painel").innerHTML = (G.fase === "fim" && G.resumo ? resumoHTML() : "") + seg + copaHTML(); return; }
   const t = G.fase === "mercado" && G.final ? G.final[S.divTab] : classificacao(G, S.divTab), z = i => S.divTab === "A" ? (i >= 16 ? "z-dn" : "") : (i < 2 ? "z-up" : i < 6 ? "z-po" : i >= 16 ? "z-dn" : "");
-  let h = seg;
+  let h = seg + `<div class="colA">`;
   const fim = G.fase === "mercado" && G.final, jog = t[0]?.j || 0, minha = S.divTab === divDe(G, G.clube);
   const estado = fim ? `classificação final de ${G.temp}` : G.fase === "playoff" ? "fase de pontos encerrada · playoff de acesso" : G.fase === "fim" || G.fase === "final" || jog >= 38 ? "classificação final" : jog ? `${jog} de 38 rodadas` : "antes da 1ª rodada";
   h += `<div class="tb-cab"><h2>Série ${S.divTab} ${temporadaTela(G)}</h2><span>${estado}</span></div>`;
@@ -157,6 +160,7 @@ export function pTab() {
   h += `<div class="leg">${S.divTab === "A" ? '<span><i style="background:var(--loss)"></i>rebaixamento</span>' : '<span><i style="background:var(--win)"></i>acesso direto</span><span><i style="background:#e0b000"></i>playoff</span><span><i style="background:var(--loss)"></i>rebaixamento para a C</span>'}` +
     `<span class="lf"><i class="f-V"></i>vitória</span><span class="lf"><i class="f-E"></i>empate</span><span class="lf"><i class="f-D"></i>derrota</span>${adv ? '<span><i class="ladv"></i>próximo adversário</span>' : ""}</div>`;
   if (S.divTab === "B" && textoSerieC(G)) h += `<p class="muted serie-c">${esc(textoSerieC(G))}</p>`;
+  h += `</div><div class="colB">`;
   const daTab = new Set(t.map(x => x.s)), art = G.P.filter(p => daTab.has(p.c) && p.g > 0).sort((a, b) => b.g - a.g || a.j - b.j).slice(0, 10);
   h += `<h3 class="sec">Artilharia da Série ${S.divTab}</h3>${art.length ? `<div class="tw"><table><tbody>${art.map((p, i) => `<tr class="${p.c === G.clube ? "eu" : ""}"><td class="n pos">${i + 1}</td><td>${esc(p.n)}<br><span class="muted" style="font-size:13px">${sw(p.c)}${esc(nomeC(p.c))}</span></td><td class="n"><b>${p.g}</b> gols</td><td class="n muted">${p.j} J</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Ainda sem gols.</p>'}`;
   const gar = G.P.filter(p => daTab.has(p.c) && p.as > 0).sort((a, b) => b.as - a.as || a.j - b.j).slice(0, 10);
@@ -166,7 +170,7 @@ export function pTab() {
   h += `<h3 class="sec">Cartões da Série ${S.divTab}</h3>${car.length ? `<div class="tw"><table><tbody>${car.map((p, i) => lin(p, i, `<b>${p.ca || 0}</b><i class="cartao am"></i> <b>${p.cv || 0}</b><i class="cartao vm"></i>`)).join("")}</tbody></table></div>` : '<p class="muted">Ninguém levou cartão ainda.</p>'}`;
   const med = G.P.filter(p => daTab.has(p.c) && (G.nt?.[p.id]?.[1] || 0) >= Math.max(3, Math.floor(G.rod / 3))).sort((a, b) => mediaNota(b) - mediaNota(a)).slice(0, 10);
   h += `<h3 class="sec">Melhores notas da Série ${S.divTab}</h3>${med.length ? `<div class="tw"><table><tbody>${med.map((p, i) => lin(p, i, notaHTML(Math.round(mediaNota(p) * 10) / 10))).join("")}</tbody></table></div><p class="muted" style="font-size:13px">Média das notas no campeonato, com pelo menos um terço dos jogos.</p>` : '<p class="muted">As notas aparecem depois das primeiras rodadas.</p>'}`;
-  $("painel").innerHTML = (G.fase === "fim" && G.resumo ? resumoHTML() : "") + h;
+  $("painel").innerHTML = (G.fase === "fim" && G.resumo ? resumoHTML() : "") + h + "</div>";
 }
 // abrir o arquivo do jogo (o campo de arquivo fica escondido atrás de um botão) e colar um código
 export const botaoAbrir = `<label class="botao" for="impArq">Abrir arquivo do jogo</label><input class="arq" type="file" id="impArq" accept=".json,application/json,.txt,text/plain">`;

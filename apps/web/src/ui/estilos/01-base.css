@@ -3,8 +3,9 @@
    PICTURE the club's shirt on a striped-grass header; the scoreboard with club-colour plates; player rows like a team sheet
    COLOUR white ground, mowed-grass greens, club colours on shirts and plates, yellow only for the main action
    TYPE Big Shoulders Display 700 for names, scores and titles + Archivo for text
-   LAYOUT phone first: pitch header, light tabs, one column; laptop centred at 960px, same order */
-:root{--linha:34px;color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#13201a,#e9f1ec);--muted:light-dark(#5f7067,#9bb0a4);--line:light-dark(#e2e9e5,#213129);--panel:light-dark(#f2f6f3,#131e18);--pitch:light-dark(#1d7a42,#3fae6a);--g1:light-dark(#2e8b4c,#1b5a33);--g2:light-dark(#287f45,#17502d);--chalk:#f4f8f2;--acc:#ffd400;--win:light-dark(#0b7a43,#3fbf7a);--draw:light-dark(#9aa6a0,#6d7a73);--loss:light-dark(#c2331f,#ff7a63);--jline:light-dark(rgba(0,0,0,.42),rgba(255,255,255,.5));--gG:light-dark(#b06a00,#f2a93b);--gD:light-dark(#2459c4,#82acff);--gM:light-dark(#157a44,#55d08d);--gA:light-dark(#c23636,#ff8484);--sel:light-dark(#ecf6ef,#11251a)}
+   LAYOUT phone first: pitch header, light tabs, one column; up to 1100px centred at 960px, same order; wider screens
+   use side-by-side columns (09-telas-grandes.css) */
+:root{--larg:960px;--linha:34px;color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#13201a,#e9f1ec);--muted:light-dark(#5f7067,#9bb0a4);--line:light-dark(#e2e9e5,#213129);--panel:light-dark(#f2f6f3,#131e18);--pitch:light-dark(#1d7a42,#3fae6a);--g1:light-dark(#2e8b4c,#1b5a33);--g2:light-dark(#287f45,#17502d);--chalk:#f4f8f2;--acc:#ffd400;--win:light-dark(#0b7a43,#3fbf7a);--draw:light-dark(#9aa6a0,#6d7a73);--loss:light-dark(#c2331f,#ff7a63);--jline:light-dark(rgba(0,0,0,.42),rgba(255,255,255,.5));--gG:light-dark(#b06a00,#f2a93b);--gD:light-dark(#2459c4,#82acff);--gM:light-dark(#157a44,#55d08d);--gA:light-dark(#c23636,#ff8484);--sel:light-dark(#ecf6ef,#11251a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -12,7 +13,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-
 h1,h2,h3,.big{font-family:"Big Shoulders Display",Archivo,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.005em;margin:0}
 h2{font-size:26px}
 h3{font-size:20px}
-.wrap{max-width:960px;margin:0 auto;padding-inline:max(16px,3vw)}
+.wrap{max-width:var(--larg);margin:0 auto;padding-inline:max(16px,3vw)}
 button,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 button:hover{background:var(--panel)}

@@ -26,9 +26,9 @@ export function pCal() {
   if (les.length) h += `<section class="card sec desg"><h3>Lesionados</h3><p>A lesão conta em semanas: numa semana com Copa e campeonato, o jogador perde os dois jogos.</p><ul>${les.map(p => { const n = semanasFora(p); return `<li>${esc(nomeCurto(p.n))} · ${n} semana${n > 1 ? "s" : ""} · volta a partir de ${dd(p.lv)}</li>`; }).join("")}</ul></section>`;
   let mes = -1;
   for (const x of xs) {
-    if (x.dt.getMonth() !== mes) { if (mes >= 0) h += `</ul></section>`; mes = x.dt.getMonth(); h += `<h3 class="cal-mes">${MESES_L[mes]} de ${x.dt.getFullYear()}</h3><section class="gr sec"><ul class="cal">`; }
+    if (x.dt.getMonth() !== mes) { if (mes >= 0) h += `</ul></section></div>`; mes = x.dt.getMonth(); h += `<div class="mes"><h3 class="cal-mes">${MESES_L[mes]} de ${x.dt.getFullYear()}</h3><section class="gr sec"><ul class="cal">`; }
     h += linhaCal(x, x === prox);
   }
-  if (mes >= 0) h += `</ul></section>`;
+  if (mes >= 0) h += `</ul></section></div>`;
   $("painel").innerHTML = h;
 }

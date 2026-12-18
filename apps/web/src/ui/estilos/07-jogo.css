@@ -608,7 +608,7 @@ main:has(> .barra) > :nth-last-child(2){margin-bottom:24px}
 .tb-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:16px 2px 0;flex-wrap:wrap}
 .tb-cab h2{margin:0;font-size:24px;line-height:1.1}
 .tb-cab span{font-size:14px;color:var(--muted)}
-.tb-prox{display:flex;flex-direction:column;gap:2px;margin:10px 0 0;padding:10px 14px;border-radius:14px;background:var(--bg);font-size:15px}
+.tb-prox{--ink:var(--tinta);--muted:var(--cinza);color:var(--ink);display:flex;flex-direction:column;gap:2px;margin:10px 0 0;padding:10px 14px;border-radius:14px;background:var(--bg);font-size:15px}
 .tb-prox .muted{font-size:13px}
 .tb-prox .sw{margin-right:4px}
 .tw.tb table{width:100%}

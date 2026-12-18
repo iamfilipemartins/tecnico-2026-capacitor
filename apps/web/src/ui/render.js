@@ -34,6 +34,8 @@ export function render() {
   $("topo").hidden = on && naPartida();  // na partida e no fim da rodada, o placar já diz tudo (no fim, os eventos do jogo ficam no topo)
   $("tabs").hidden = !on || naPartida();  // na partida, nem a barra de abas aparece
   $("acoes").hidden = !on || !!G.partida;  // a partida ao vivo tem a própria barra (Pausar, Trocas, Pular ao fim)
+  // a tela atual, para o arranjo em tela grande (09-telas-grandes.css)
+  $("painel").dataset.tela = !on ? "inicio" : S.aba !== "jogo" ? S.aba : G.partida ? "vivo" : "pos";
   if (!on) { topo(null); if (S.regrasDe) { topoPrevia(S.regrasDe); telaRegras(); } else inicio(); return; }
   if (G.dem && !G.partida && G.modo !== "jogo") { topo(G.clube); $("tabs").hidden = true; $("acoes").hidden = true; pDem(); return; }
   const vis = abasVisiveis();

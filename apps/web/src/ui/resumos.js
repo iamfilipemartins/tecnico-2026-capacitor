@@ -164,7 +164,8 @@ export function resumoHTML() {
     ${R.campC ? `<p>Campeão da ${NOMES.copa}: ${sw(R.campC)}<b>${esc(nomeC(R.campC))}</b>${R.copa ? ` · ${esc(nomeC(rc))} na Copa: ${esc(R.copa.toLowerCase())}` : ""}</p>` : ""}${dirResumoHTML(R)}${finHTML(R)}${premiosHTML(R)}<p class="muted">Antes da próxima temporada: as promessas crescem, a faixa de cada jogador se aproxima do nível do time, quem sobe ganha um pouco de força e quem cai perde um pouco, quem fez 40 anos renasce como jovem e abre a pré-temporada, com 10 dias de janela de transferências. Cartões e lesões zeram.</p></section>`;
 }
 // escalações dos dois times lado a lado: titulares, quem entrou, gols, cartões, lesões e trocas
-export function escalacoesHTML(j) {
+// so ("h" ou "a"): só aquele time, para as colunas laterais da tela grande
+export function escalacoesHTML(j, so) {
   if (!j.L) return "";
   const ordem = {G: 0, D: 1, M: 2, A: 3}, ev = j.ev, cq = craqueDe(j);
   const lado = l => {
@@ -196,7 +197,7 @@ export function escalacoesHTML(j) {
     return `<div class="time ${l}"><h3>${sw(s)}<span>${esc(nomeC(s))}</span></h3><ul>${ini.map(id => li(id)).join("")}</ul>` +
       (entrou.length ? `<div class="bx">Entraram</div><ul>${entrou.map(e => li(e[2], e[0])).join("")}</ul>` : "") + `</div>`;
   };
-  return `<div class="times">${lado("h")}${lado("a")}</div>`;
+  return so ? `<div class="times um">${lado(so)}</div>` : `<div class="times">${lado("h")}${lado("a")}</div>`;
 }
 // aba Jogo depois do apito final: o seu jogo, as escalações e as rodadas da A e da B
 export function pJogo() {
@@ -206,16 +207,18 @@ export function pJogo() {
   if (meu) h += eventosNarrados(meu);
   if (G.fase === "fim" && G.resumo) h += resumoHTML();
   if (meu) {
-    h += `<section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${eventos(meu)}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section>`;
+    h += `<div class="vgrade">${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "h")}</aside>` : ""}<div class="vmeio"><section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${eventos(meu)}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section></div>${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "a")}</aside>` : ""}</div>`;
   }
   h += poHTML();
-  if (meu && meu.L) h += `<section class="bloco sec"><h2>Escalações</h2>${escalacoesHTML(meu)}</section>`;
+  if (meu && meu.L) h += `<section class="bloco sec vesc"><h2>Escalações</h2>${escalacoesHTML(meu)}</section>`;
   h += manchetesHTML();
   if (G.ult) {
     const d = divDe(G, G.clube), ordem = d === "A" ? ["A", "B"] : ["B", "A"];
+    h += `<div class="voutros">`;
     if (G.ult.tipo === "copa") h += `<section class="bloco sec"><h2>${esc(G.ult.rot)}</h2>${listaRes(G.ult.A)}</section>`;
     else for (const x of ordem) if (G.ult[x].length) h += `<section class="bloco sec"><h2>${esc(G.ult.rot)} · Série ${x}</h2>${listaRes(G.ult[x])}</section>`;
     if (G.ult.copa) h += `<section class="bloco sec"><h2>${esc(G.ult.copa.rot)}</h2>${listaRes(G.ult.copa.jogos)}</section>`;
+    h += `</div>`;
   }
   $("painel").innerHTML = h;
 }
