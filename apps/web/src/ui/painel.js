@@ -128,7 +128,8 @@ export function pEsc() {
   const stTxt = S.avisoEsc || `${n} de 11 · ${n ? formacaoDe(G.esc) : "–"}${faltas ? ` · ainda precisa de ${faltas}` : ""}`; S.avisoEsc = "";
   // tela grande (09-telas-grandes.css): primeiro a faixa da partida (colA: próximo jogo e a tática em quatro partes),
   // depois a do elenco (colB), com os setores em colunas: duas pilhas (goleiros e defensores; meio e ataque) ou quatro
-  let h = `<div class="colA">${px ? previa(px) : ""}`;
+  // o espaço entre as abas e o próximo jogo vem de um recuo (padding) do bloco, que não some por colapso de margem
+  let h = `<div class="colA${px ? " comprox" : ""}">${px ? previa(px) : ""}`;
   h += `<section class="pn tatica sec"><div class="tat-a"><div class="tat-sel"><span class="par"><label for="form">Formação</label><select id="form">${Object.keys(FORM).map(f => `<option${f === G.form ? " selected" : ""}>${f}</option>`).join("")}</select></span><span class="par"><label for="est">Estratégia</label><select id="est">${opcoesEst(estDe({est: G.est}))}</select></span></div><p class="estdesc">${esc(DESC_EST[estDe({est: G.est})])}</p></div><div class="tat-b">${cobradoresHTML()}</div><div class="tat-c">${campinhoHTML(G.esc)}</div><div class="tat-d"><div class="tools"><button type="button" id="auto">Escalar melhores</button><button type="button" id="autoTog" aria-pressed="${G.autoEsc !== false}">Automática: ${G.autoEsc !== false ? "ligada" : "desligada"}</button><span class="st${ok ? "" : " bad"}" role="status">${esc(stTxt)}</span></div><p class="muted nota">${G.autoEsc !== false ? "A escalação automática escolhe os melhores disponíveis antes de cada rodada (fora suspensos e lesionados). Toque num jogador para assumir o controle." : "Você escala manualmente: suspensos e lesionados ficam de fora sozinhos."}</p></div></section>`;
   h += `</div><div class="colB"><div class="pilha">`;
   for (const [s, nome] of SETORES) {

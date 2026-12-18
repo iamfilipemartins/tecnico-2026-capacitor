@@ -46,6 +46,7 @@
      a tática deixa de ser um cartão só: cada parte vira um cartão, na sua coluna */
   #painel[data-tela=esc]>.colA{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto 1fr;gap:var(--calha);align-items:stretch}
   #painel[data-tela=esc]>.colA>*,.tatica>*{margin:0;min-width:0}
+  .colA.comprox{padding-top:0}
   #painel[data-tela=esc]>.colA>:not(.tatica){grid-column:1/4;grid-row:1}
   .tatica{display:contents}
   .tat-a,.tat-b,.tat-c,.tat-d{background:var(--bg);border-radius:18px;padding:14px 12px 12px;box-shadow:0 2px 0 rgba(0,0,0,.14)}

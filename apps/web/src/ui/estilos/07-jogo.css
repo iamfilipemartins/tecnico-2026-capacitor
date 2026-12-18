@@ -335,8 +335,8 @@ table.bal tr.pos td.n{color:var(--win)}table.bal tr.neg td.n{color:var(--loss)}
 .tabs button span{white-space:nowrap}
 .tk .tn .cap{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:3px;border-radius:4px;background:var(--acc);color:#1d1600;font:800 10.5px/1 Archivo,sans-serif;vertical-align:1px}
 .ordpen{margin:10px 0 16px}
-/* o próximo jogo é o primeiro bloco da Escalação e não é uma seção: o mesmo espaço das abas que as outras telas têm */
-#painel[data-tela=esc] > .colA > .placar:first-child{margin-top:26px}
+/* o próximo jogo é o primeiro bloco da Escalação e não é uma seção: um recuo de cima no bloco dele separa das abas */
+.colA.comprox{padding-top:26px}
 /* a ordem na disputa de pênaltis abre com um botão igual aos de "Escalar melhores" e "Automática"; aberto, fica realçado */
 .ordpen > summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--bg);border:1px solid var(--aresta);box-shadow:0 3px 0 var(--aresta);border-radius:12px;font-size:15px;font-weight:600;line-height:1.15;text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .07s,box-shadow .07s}
 .ordpen > summary::-webkit-details-marker{display:none}
