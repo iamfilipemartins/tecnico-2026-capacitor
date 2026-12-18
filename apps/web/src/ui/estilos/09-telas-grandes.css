@@ -57,6 +57,7 @@
   /* até 1500px o quarto é estreito: um campo e um botão por linha */
   .tatica .tat-sel,.tatica .tools{grid-template-columns:minmax(0,1fr)}
   .tat-b>:first-child,.tat-c>:first-child{margin-top:0}
+  .tat-b>.ordpen{margin-bottom:0}
   .campinho{max-width:none}
 
   /* ---------- mercado: faixa do clube (cartões lado a lado) e faixa do elenco ---------- */
