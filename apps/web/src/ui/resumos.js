@@ -204,10 +204,11 @@ export function pJogo() {
   let h = "";
   if (G.aviso) h += `<div class="aviso">${esc(G.aviso)}</div>`;
   const meu = meuJogo();
-  if (meu) h += eventosNarrados(meu);
-  if (G.fase === "fim" && G.resumo) h += resumoHTML();
+  // eventos do jogo e resumo da temporada: no celular, acima do placar como sempre; em tela grande, na coluna do meio
+  const topoJogo = (meu ? eventosNarrados(meu) : "") + (G.fase === "fim" && G.resumo ? resumoHTML() : "");
+  if (!meu) h += topoJogo;
   if (meu) {
-    h += `<div class="vgrade">${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "h")}</aside>` : ""}<div class="vmeio"><section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${eventos(meu)}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section></div>${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "a")}</aside>` : ""}</div>`;
+    h += `<div class="vgrade">${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "h")}</aside>` : ""}<div class="vmeio">${topoJogo}<section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${eventos(meu)}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section></div>${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "a")}</aside>` : ""}</div>`;
   }
   h += poHTML();
   if (meu && meu.L) h += `<section class="bloco sec vesc"><h2>Escalações</h2>${escalacoesHTML(meu)}</section>`;

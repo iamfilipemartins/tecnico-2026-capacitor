@@ -148,11 +148,14 @@ export function elencoMercHTML() {
   const el = elencoDe(G, G.clube), ult = el.filter(p => ultimoAno(G, p)).length, ins = el.filter(p => insatisfeito(G, p) && !negDe(p.id, "renova")).length, nl = (G.lst || []).length;
   let h = `<p class="mres">${[(G.base || []).length ? `${conta(G.base.length, "jovem", "jovens")} na base` : "", ult ? `${conta(ult, "jogador", "jogadores")} em último ano de contrato` : "", ins ? `${conta(ins, "insatisfeito", "insatisfeitos")} com o salário` : "", nl ? `${conta(nl, "negociável", "negociáveis")}` : ""].filter(Boolean).join(" · ") || "Nenhum contrato no último ano"}. Toque num jogador para propor renovação ou salário, listar como negociável, emprestar ou dispensar. A categoria de base fica no fim da lista.</p>`;
   if (ins) h += `<div class="tools"><button type="button" data-ajtodos="1">Propor o salário de mercado ${ins === 1 ? "ao insatisfeito" : `aos ${ins} insatisfeitos`}</button></div>`;
+  // tela grande: duas pilhas lado a lado (goleiros e defensores; meio e ataque), alinhadas às da Escalação
+  h += `<div class="pilhas"><div class="pilha">`;
   for (const [st, nome] of SETORES) {
+    if (st === "M") h += `</div><div class="pilha">`;
     const ps = el.filter(p => p.s === st).sort((a, b) => b.ce - a.ce);
     if (ps.length) h += `<div class="gr g-${st}"><h3>${nome} <span class="qt">${ps.length}</span></h3>${ps.map(p => linhaMerc(p, "data-mp", colsMeu(p), mv.sel === p.id) + (mv.sel === p.id ? acoesMeu(p) : "")).join("")}</div>`;
   }
-  return h + emprestadosHTML() + baseHTML();
+  return h + "</div></div>" + emprestadosHTML() + baseHTML();
 }
 // situação do jogador no clube dele (para quem quer comprar)
 export function situacao(p, M) {
