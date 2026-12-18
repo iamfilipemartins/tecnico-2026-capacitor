@@ -53,14 +53,16 @@ export function golNoPainel() {
   if (!g.rep) vibrar();
   clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, g.ate - performance.now()) + 30);
 }
-// replay do gol: a cena do motor entre o narrador e o placar enquanto dura a comemoração. O seu time ataca para cima; o gol do
+// replay do gol: a cena do motor logo abaixo do placar enquanto dura a comemoração; nesse tempo o bloco do jogo mostra só
+// o placar (classe emrep: estratégias, relógio, eventos e estatísticas somem). O seu time ataca para cima; o gol do
 // adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
 let cenaViva = null;
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
   const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
-  if (!r) { if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
+  if (!r) { $("vivoBox")?.classList.remove("emrep"); if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
+  $("vivoBox")?.classList.add("emrep");
   const chave = `${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
   pararReplay();
   // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita

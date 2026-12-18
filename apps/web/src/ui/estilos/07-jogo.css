@@ -659,7 +659,9 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 @media (prefers-reduced-motion:reduce){.inv summary::after{transition:none}}
 
 /* replay do gol: a cena entre o narrador e o placar, na metade do campo vista de cima */
-.rep{position:relative;display:block;width:100%;max-width:540px;min-height:0;margin:0 auto 16px;padding:0;border:0;border-radius:18px;overflow:hidden;text-align:left;font-weight:400;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;background:#0f3b25;box-shadow:0 2px 0 rgba(0,0,0,.14)}
+.rep{position:relative;display:block;width:100%;max-width:540px;min-height:0;margin:16px auto 0;padding:0;border:0;border-radius:18px;overflow:hidden;text-align:left;font-weight:400;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;background:#0f3b25;box-shadow:0 2px 0 rgba(0,0,0,.14)}
+/* durante o gol (com replay), o bloco do jogo mostra só o placar: a faixa de cima e os times; o resto volta depois */
+#vivoBox.emrep .placar > :not(#vivoPl),#vivoBox.emrep #vivoPl > .estd{display:none}
 .rep:hover{background:#0f3b25}
 .rep[hidden]{display:none}
 .repq{display:block;position:relative;aspect-ratio:106/74.5;container-type:inline-size;background:repeating-linear-gradient(180deg,light-dark(#30955a,#1d5c35) 0 12.5%,light-dark(#2b8a50,#1a5531) 12.5% 25%)}
