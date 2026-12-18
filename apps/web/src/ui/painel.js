@@ -126,10 +126,10 @@ export function pEsc() {
   const el = elenco(G, G.clube), sel = new Set(G.esc), n = G.esc.length, px = proximoJogo(G);
   const faltas = faltaTxt(G.esc), ok = n === 11 && G.esc.filter(id => G.P[id].s === "G").length === 1 && !faltas;
   const stTxt = S.avisoEsc || `${n} de 11 · ${n ? formacaoDe(G.esc) : "–"}${faltas ? ` · ainda precisa de ${faltas}` : ""}`; S.avisoEsc = "";
-  // tela grande (09-telas-grandes.css): colA (próximo jogo, tática e campinho) no terço esquerdo; colB (o elenco) nos dois
-  // outros, em duas pilhas: goleiros e defensores, meio e ataque
+  // tela grande (09-telas-grandes.css): primeiro a faixa da partida (colA: próximo jogo e a tática em quatro partes),
+  // depois a do elenco (colB), com os setores em colunas: duas pilhas (goleiros e defensores; meio e ataque) ou quatro
   let h = `<div class="colA">${px ? previa(px) : ""}`;
-  h += `<section class="pn tatica sec"><div class="tat-sel"><span class="par"><label for="form">Formação</label><select id="form">${Object.keys(FORM).map(f => `<option${f === G.form ? " selected" : ""}>${f}</option>`).join("")}</select></span><span class="par"><label for="est">Estratégia</label><select id="est">${opcoesEst(estDe({est: G.est}))}</select></span></div><p class="estdesc">${esc(DESC_EST[estDe({est: G.est})])}</p>${cobradoresHTML()}${campinhoHTML(G.esc)}<div class="tools"><button type="button" id="auto">Escalar melhores</button><button type="button" id="autoTog" aria-pressed="${G.autoEsc !== false}">Automática: ${G.autoEsc !== false ? "ligada" : "desligada"}</button><span class="st${ok ? "" : " bad"}" role="status">${esc(stTxt)}</span></div><p class="muted nota">${G.autoEsc !== false ? "A escalação automática escolhe os melhores disponíveis antes de cada rodada (fora suspensos e lesionados). Toque num jogador para assumir o controle." : "Você escala manualmente: suspensos e lesionados ficam de fora sozinhos."}</p></section>`;
+  h += `<section class="pn tatica sec"><div class="tat-a"><div class="tat-sel"><span class="par"><label for="form">Formação</label><select id="form">${Object.keys(FORM).map(f => `<option${f === G.form ? " selected" : ""}>${f}</option>`).join("")}</select></span><span class="par"><label for="est">Estratégia</label><select id="est">${opcoesEst(estDe({est: G.est}))}</select></span></div><p class="estdesc">${esc(DESC_EST[estDe({est: G.est})])}</p></div><div class="tat-b">${cobradoresHTML()}</div><div class="tat-c">${campinhoHTML(G.esc)}</div><div class="tat-d"><div class="tools"><button type="button" id="auto">Escalar melhores</button><button type="button" id="autoTog" aria-pressed="${G.autoEsc !== false}">Automática: ${G.autoEsc !== false ? "ligada" : "desligada"}</button><span class="st${ok ? "" : " bad"}" role="status">${esc(stTxt)}</span></div><p class="muted nota">${G.autoEsc !== false ? "A escalação automática escolhe os melhores disponíveis antes de cada rodada (fora suspensos e lesionados). Toque num jogador para assumir o controle." : "Você escala manualmente: suspensos e lesionados ficam de fora sozinhos."}</p></div></section>`;
   h += `</div><div class="colB"><div class="pilha">`;
   for (const [s, nome] of SETORES) {
     if (s === "M") h += `</div><div class="pilha">`;
@@ -163,7 +163,8 @@ export function pTab() {
     `<span class="lf"><i class="f-V"></i>vitória</span><span class="lf"><i class="f-E"></i>empate</span><span class="lf"><i class="f-D"></i>derrota</span>${adv ? '<span><i class="ladv"></i>próximo adversário</span>' : ""}</div>`;
   if (S.divTab === "B" && textoSerieC(G)) h += `<p class="muted serie-c">${esc(textoSerieC(G))}</p>`;
   h += `</div>`;
-  // rankings: em tela grande, a artilharia fica ao lado da classificação e os outros três numa linha embaixo
+  // estatísticas: em tela grande, uma faixa embaixo da classificação, duas por linha (artilharia e assistências; cartões e notas)
+  h += `<div class="lin">`;
   const daTab = new Set(t.map(x => x.s)), art = G.P.filter(p => daTab.has(p.c) && p.g > 0).sort((a, b) => b.g - a.g || a.j - b.j).slice(0, 10);
   h += `<section class="rk"><h3 class="sec">Artilharia da Série ${S.divTab}</h3>${art.length ? `<div class="tw"><table><tbody>${art.map((p, i) => `<tr class="${p.c === G.clube ? "eu" : ""}"><td class="n pos">${i + 1}</td><td>${esc(p.n)}<br><span class="muted" style="font-size:13px">${sw(p.c)}${esc(nomeC(p.c))}</span></td><td class="n"><b>${p.g}</b> gols</td><td class="n muted">${p.j} J</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Ainda sem gols.</p>'}</section>`;
   const gar = G.P.filter(p => daTab.has(p.c) && p.as > 0).sort((a, b) => b.as - a.as || a.j - b.j).slice(0, 10);
@@ -172,7 +173,7 @@ export function pTab() {
   const car = G.P.filter(p => daTab.has(p.c) && (p.ca || p.cv)).sort((a, b) => (b.cv || 0) - (a.cv || 0) || (b.ca || 0) - (a.ca || 0)).slice(0, 10);
   h += `<section class="rk"><h3 class="sec">Cartões da Série ${S.divTab}</h3>${car.length ? `<div class="tw"><table><tbody>${car.map((p, i) => lin(p, i, `<b>${p.ca || 0}</b><i class="cartao am"></i> <b>${p.cv || 0}</b><i class="cartao vm"></i>`)).join("")}</tbody></table></div>` : '<p class="muted">Ninguém levou cartão ainda.</p>'}</section>`;
   const med = G.P.filter(p => daTab.has(p.c) && (G.nt?.[p.id]?.[1] || 0) >= Math.max(3, Math.floor(G.rod / 3))).sort((a, b) => mediaNota(b) - mediaNota(a)).slice(0, 10);
-  h += `<section class="rk"><h3 class="sec">Melhores notas da Série ${S.divTab}</h3>${med.length ? `<div class="tw"><table><tbody>${med.map((p, i) => lin(p, i, notaHTML(Math.round(mediaNota(p) * 10) / 10))).join("")}</tbody></table></div><p class="muted" style="font-size:13px">Média das notas no campeonato, com pelo menos um terço dos jogos.</p>` : '<p class="muted">As notas aparecem depois das primeiras rodadas.</p>'}</section>`;
+  h += `<section class="rk"><h3 class="sec">Melhores notas da Série ${S.divTab}</h3>${med.length ? `<div class="tw"><table><tbody>${med.map((p, i) => lin(p, i, notaHTML(Math.round(mediaNota(p) * 10) / 10))).join("")}</tbody></table></div><p class="muted" style="font-size:13px">Média das notas no campeonato, com pelo menos um terço dos jogos.</p>` : '<p class="muted">As notas aparecem depois das primeiras rodadas.</p>'}</section></div>`;
   $("painel").innerHTML = (G.fase === "fim" && G.resumo ? resumoHTML() : "") + h;
 }
 // abrir o arquivo do jogo (o campo de arquivo fica escondido atrás de um botão) e colar um código

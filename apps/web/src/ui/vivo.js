@@ -81,7 +81,7 @@ export function pAoVivo() {
   // o bloco Escalações de sempre
   h += `<div class="vgrade"><aside class="vlado" id="vivoEscH"></aside><div class="vmeio">`;
   h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><button type="button" class="rep" id="vivoRep" hidden></button><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
-  h += `<section class="bloco sec vesc"><h2>Escalações</h2><div id="vivoEsc"></div></section></div><aside class="vlado" id="vivoEscA"></aside></div><div class="voutros">`;
+  h += `<section class="bloco sec vesc"><h2>Escalações</h2><div id="vivoEsc"></div></section></div><aside class="vlado" id="vivoEscA"></aside></div><div class="voutros lin">`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo
   h += `</div><div class="barra vivobar" id="vivoTools"></div>`;

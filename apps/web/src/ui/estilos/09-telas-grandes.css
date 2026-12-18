@@ -1,23 +1,33 @@
-/* Tela grande (computador, 1100px ou mais): uma grade de 12 colunas com uma calha só (24px), a mesma em todas as telas.
-   Quase tudo ocupa terços (4 colunas) ou dois terços (8), para que as bordas verticais da Escalação, do Mercado, da
-   Tabela, do Calendário e da Carreira sejam as mesmas; a partida usa 3 + 6 + 3. Cabeçalho, abas, conteúdo e rodapé
-   têm as mesmas bordas. Abaixo de 1100px nada daqui vale e a tela é a do celular.
-   As telas marcam o painel com data-tela (render.js). */
+/* Tela grande (computador, 1100px ou mais). Duas regras:
+   1. Primeiro as faixas, depois as colunas: cada tela é uma sequência de faixas na largura toda, de cima para baixo;
+      só dentro de uma faixa o conteúdo se divide em colunas, e só itens do mesmo tipo dividem uma linha.
+   2. Uma grade só, de 12 colunas e calha de 24px, a mesma em todas as telas; cabeçalho, abas, conteúdo e rodapé têm
+      as mesmas bordas. As colunas de uma faixa caem sempre nessas linhas (metades, terços ou quartos).
+   Abaixo de 1100px nada daqui vale e a tela é a do celular. As telas marcam o painel com data-tela (render.js). */
 .vlado{display:none}
 @media (min-width:1100px){
   :root{--larg:1280px;--pad:max(16px,3vw);--calha:24px}
-  /* abas com as mesmas bordas do conteúdo (antes iam até a borda do .wrap, sem o recuo dele) */
+  /* abas com as mesmas bordas do conteúdo */
   .tabs{padding-inline:calc((100% - min(100%, var(--larg))) / 2 + var(--pad))}
 
-  /* ---------- a grade ---------- */
-  #painel{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--calha);align-items:start;padding-top:var(--calha)}
-  #painel>*{grid-column:1/-1;margin:0}
-  /* pilhas de blocos dentro de uma coluna: a mesma calha, sem as margens do celular */
-  .colA,.pilha,#painel[data-tela=merc]>.colB,.vmeio,.ctemp{display:flex;flex-direction:column;gap:var(--calha)}
-  .colA>*,.pilha>*,#painel[data-tela=merc]>.colB>*,.vmeio>*,.ctemp>*,.pilhas>*{margin:0}
-  /* duas pilhas lado a lado (goleiros e defensores; meio e ataque), cada uma com um terço */
-  #painel[data-tela=esc]>.colB,.pilhas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--calha);align-items:start}
+  /* ---------- as faixas: uma embaixo da outra, separadas pela calha ---------- */
+  #painel{display:flex;flex-direction:column;gap:var(--calha);padding-top:var(--calha)}
+  #painel>*{margin:0}
   .aviso{max-width:none}
+
+  /* ---------- colunas dentro de uma faixa (.lin): terços, sem bloco órfão ----------
+     3 itens: um terço cada; 2: metade cada; 1: a largura toda; 4 ou mais: terços, linha a linha, e a última linha
+     com 1 ou 2 itens se estica do mesmo jeito. Cartões da mesma linha terminam juntos. */
+  .lin{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--calha);align-items:stretch}
+  .lin>*{grid-column:span 4;margin:0;min-width:0}
+  .lin>:last-child:nth-child(3n+1){grid-column:1/-1}
+  .lin>:nth-last-child(2):nth-child(3n+1),.lin>:last-child:nth-child(3n+2){grid-column:span 6}
+
+  /* ---------- o elenco (Escalação e Mercado): os setores em colunas ----------
+     duas pilhas (goleiros e defensores; meio e ataque) até 1500px; a partir daí, um setor por coluna (quartos) */
+  #painel[data-tela=esc]>.colB,.pilhas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--calha);align-items:start}
+  .pilha{display:flex;flex-direction:column;gap:var(--calha);min-width:0}
+  .pilha>*,.pilhas>*{margin:0}
 
   /* ---------- rodapé: o fundo na janela toda, os botões no terço do meio ---------- */
   .acoes .wrap{padding-inline:calc(var(--pad) + (min(100%, var(--larg)) - 2 * var(--pad)) / 3 + var(--calha) / 3)}
@@ -29,54 +39,75 @@
   /* na partida, os controles ficam sob a coluna do jogo (6 colunas do meio) */
   #painel>.barra.vivobar{padding-inline:calc(25% + var(--calha) / 4)}
 
-  /* ---------- escalação: tática | goleiros e defensores | meio e ataque ---------- */
-  #painel[data-tela=esc]>.colA{grid-column:span 4}
-  #painel[data-tela=esc]>.colB{grid-column:span 8}
+  /* ---------- escalação: faixa da partida (próximo jogo; tática em três partes) e faixa do elenco ---------- */
+  /* a faixa da partida em quartos (a linha do meio é a mesma das metades do elenco, embaixo):
+     próximo jogo (três quartos) | campinho (último quarto, nas duas linhas)
+     formação e estratégia | pênaltis, faltas e capitão | escalar melhores e automática
+     a tática deixa de ser um cartão só: cada parte vira um cartão, na sua coluna */
+  #painel[data-tela=esc]>.colA{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto 1fr;gap:var(--calha);align-items:stretch}
+  #painel[data-tela=esc]>.colA>*,.tatica>*{margin:0;min-width:0}
+  #painel[data-tela=esc]>.colA>:not(.tatica){grid-column:1/4;grid-row:1}
+  .tatica{display:contents}
+  .tat-a,.tat-b,.tat-c,.tat-d{background:var(--bg);border-radius:18px;padding:14px 12px 12px;box-shadow:0 2px 0 rgba(0,0,0,.14)}
+  .tat-a{grid-column:1;grid-row:2}
+  .tat-b{grid-column:2;grid-row:2}
+  .tat-d{grid-column:3;grid-row:2}
+  .tat-c{grid-column:4;grid-row:1/3}
+  .tat-d>.tools{margin-top:0}
+  /* até 1500px o quarto é estreito: um campo e um botão por linha */
+  .tatica .tat-sel,.tatica .tools{grid-template-columns:minmax(0,1fr)}
+  .tat-b>:first-child,.tat-c>:first-child{margin-top:0}
   .campinho{max-width:none}
 
-  /* ---------- mercado: caixa e clube | o elenco (nas mesmas pilhas da escalação) ---------- */
-  #painel[data-tela=merc]>.colA{grid-column:span 4}
-  #painel[data-tela=merc]>.colB{grid-column:span 8}
+  /* ---------- mercado: faixa do clube (cartões lado a lado) e faixa do elenco ---------- */
+  #painel[data-tela=merc]>.colB{display:flex;flex-direction:column;gap:var(--calha)}
+  #painel[data-tela=merc]>.colB>*{margin:0}
   #mLista .gr{margin-top:0}
+  /* os cartões do clube têm alturas muito diferentes (o caixa é longo, investir fica fechado): alinhados pelo topo */
+  #painel[data-tela=merc]>.colA{align-items:start}
 
-  /* ---------- tabela: classificação (2 terços) | artilharia; embaixo, os outros rankings, um por terço ---------- */
-  #painel[data-tela=tab]>.colA,#painel[data-tela=tab]>.copa{grid-column:span 8}
-  #painel[data-tela=tab]>.rk{grid-column:span 4}
-  #painel[data-tela=tab]>.colA>:first-child,.rk>:first-child{margin-top:0}
-  .tb-cab{min-height:28px}
-  .rk>h3.sec{min-height:28px;display:flex;align-items:flex-end}
-  /* os três da linha de baixo terminam juntos */
-  #painel[data-tela=tab]>.rk~.rk{align-self:stretch;display:flex;flex-direction:column}
-  #painel[data-tela=tab]>.rk~.rk>.tw{flex:1}
+  /* ---------- tabela: classificação na largura toda; estatísticas duas a duas ---------- */
+  #painel[data-tela=tab]>.colA>:first-child,.lin>.rk>:first-child{margin-top:0}
+  #painel[data-tela=tab]>.lin{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #painel[data-tela=tab]>.lin>.rk{grid-column:auto;display:flex;flex-direction:column}
+  .rk>.tw{flex:1}
 
-  /* ---------- calendário: um mês por terço, linha a linha; meses da mesma linha terminam juntos ---------- */
-  #painel[data-tela=cal]>.mes{grid-column:span 4;align-self:stretch;display:flex;flex-direction:column}
-  #painel[data-tela=cal]>.mes>.cal-mes{margin-top:0}
-  #painel[data-tela=cal]>.mes>.gr{flex:1;margin-top:0}
+  /* ---------- calendário: desgaste e lesionados; os meses em terços ---------- */
+  .meses>.mes{display:flex;flex-direction:column}
+  .meses>.mes>.cal-mes{margin-top:0}
+  .meses>.mes>.gr{flex:1;margin-top:0}
 
-  /* ---------- carreira: diretoria | temporada e campanha; histórico | opções; regras na largura toda ---------- */
-  #painel[data-tela=car]>.dir{grid-column:span 4;align-self:stretch}
-  #painel[data-tela=car]>.ctemp{grid-column:span 8;align-self:stretch}
-  #painel[data-tela=car]>.ctemp>:last-child{flex:1}
-  #painel[data-tela=car]>.hist{grid-column:span 8}
-  #painel[data-tela=car]>.opc{grid-column:span 4}
-  #painel[data-tela=car]>.regrasd{order:1}
+  /* ---------- carreira: diretoria e temporada; campanha; histórico; opções; como jogar ---------- */
   #painel[data-tela=car]>.hist>:first-child{margin-top:0}
+  #painel[data-tela=car]>.regrasd{order:1}
+  /* campanha: o gráfico numa metade; o lance do gráfico e o quadro de casa e fora na outra */
+  .gcamp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:var(--calha);align-items:start}
+  .gcamp>h2{grid-column:1/-1}
+  .gcamp>svg{grid-column:1;grid-row:2/4}
+  .gcamp>.gtip{grid-column:2;grid-row:2;margin:0 0 8px}
+  .gcamp>.cf{grid-column:2;grid-row:3}
+  /* opções: salvar e abrir | código, importação e créditos */
+  .opc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--calha);align-items:start}
+  .opc>h2{grid-column:1/-1}
+  .opc>*{min-width:0}
+  .opc-b>:first-child{margin-top:0}
 
   /* ---------- partida ao vivo e pós-jogo: escalação | o jogo | escalação (3 + 6 + 3) ---------- */
   .vgrade{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--calha);align-items:start}
   .vlado{display:block;grid-column:span 3;position:sticky;top:var(--calha)}
-  .vmeio{grid-column:span 6}
+  .vmeio{grid-column:span 6;display:flex;flex-direction:column;gap:var(--calha)}
+  .vmeio>*{margin:0}
   .vgrade>.vmeio:only-child{grid-column:4/10}
   #vivoBox>.narra{margin:0 0 var(--calha)}
   .vesc{display:none}
   .times.um{grid-template-columns:minmax(0,1fr)}
-  /* os outros jogos: Série A | Série B, metade cada */
-  .voutros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--calha);align-items:start}
-  .voutros>*{margin:0}
-  /* assistindo a jogos sem o seu time (Copa, playoff): a lista na coluna do meio */
-  #painel[data-tela=vivo]>#vivoBox{grid-column:4/10}
+  /* assistindo a jogos sem o seu time (Copa, playoff): a lista nas 6 colunas do meio */
+  #painel[data-tela=vivo]>#vivoBox{width:calc(50% + var(--calha) / 2 - var(--calha));align-self:center}
 }
 @media (min-width:1500px){
   :root{--larg:1520px}
+  /* um setor por coluna: as pilhas deixam de existir para a grade, e os quatro setores viram quartos */
+  #painel[data-tela=esc]>.colB,.pilhas{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pilha{display:contents}
+  .tatica .tat-sel,.tatica .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

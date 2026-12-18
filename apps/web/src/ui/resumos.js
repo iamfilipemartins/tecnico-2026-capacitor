@@ -215,7 +215,7 @@ export function pJogo() {
   h += manchetesHTML();
   if (G.ult) {
     const d = divDe(G, G.clube), ordem = d === "A" ? ["A", "B"] : ["B", "A"];
-    h += `<div class="voutros">`;
+    h += `<div class="voutros lin">`;
     if (G.ult.tipo === "copa") h += `<section class="bloco sec"><h2>${esc(G.ult.rot)}</h2>${listaRes(G.ult.A)}</section>`;
     else for (const x of ordem) if (G.ult[x].length) h += `<section class="bloco sec"><h2>${esc(G.ult.rot)} · Série ${x}</h2>${listaRes(G.ult[x])}</section>`;
     if (G.ult.copa) h += `<section class="bloco sec"><h2>${esc(G.ult.copa.rot)}</h2>${listaRes(G.ult.copa.jogos)}</section>`;

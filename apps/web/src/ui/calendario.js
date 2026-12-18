@@ -20,15 +20,18 @@ export function linhaCal(x, prox) {
 }
 export function pCal() {
   const xs = agendaClube(), prox = xs.find(x => !x.res && !x.futuro && !x.passado), cans = elencoDe(G, G.clube).filter(p => p.dg).sort((a, b) => b.dg - a.dg);
-  let h = `<section class="card sec desg"><h3>Desgaste</h3>${cans.length ? `<p>Jogaram há pouco e têm outro jogo nesta semana: começam o próximo com menos fôlego.</p><ul>${cans.map(p => `<li>${esc(nomeCurto(p.n))} · fôlego ${100 - p.dg}</li>`).join("")}</ul>`
+  // tela grande: uma faixa com desgaste e lesionados, outra com os meses em três colunas
+  let h = `<div class="lin"><section class="card sec desg"><h3>Desgaste</h3>${cans.length ? `<p>Jogaram há pouco e têm outro jogo nesta semana: começam o próximo com menos fôlego.</p><ul>${cans.map(p => `<li>${esc(nomeCurto(p.n))} · fôlego ${100 - p.dg}</li>`).join("")}</ul>`
     : `<p>Ninguém desgastado agora. Nas semanas com dois jogos (Copa na quarta e campeonato no fim de semana), quem joga os dois começa o segundo com menos fôlego: até 80, com 90 minutos no primeiro.</p>`}</section>`;
   const les = elencoDe(G, G.clube).filter(lesionado).sort((a, b) => a.lv - b.lv), dd = n => { const d = new Date(n * 864e5); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   if (les.length) h += `<section class="card sec desg"><h3>Lesionados</h3><p>A lesão conta em semanas: numa semana com Copa e campeonato, o jogador perde os dois jogos.</p><ul>${les.map(p => { const n = semanasFora(p); return `<li>${esc(nomeCurto(p.n))} · ${n} semana${n > 1 ? "s" : ""} · volta a partir de ${dd(p.lv)}</li>`; }).join("")}</ul></section>`;
+  h += `</div><div class="lin meses">`;
   let mes = -1;
   for (const x of xs) {
     if (x.dt.getMonth() !== mes) { if (mes >= 0) h += `</ul></section></div>`; mes = x.dt.getMonth(); h += `<div class="mes"><h3 class="cal-mes">${MESES_L[mes]} de ${x.dt.getFullYear()}</h3><section class="gr sec"><ul class="cal">`; }
     h += linhaCal(x, x === prox);
   }
   if (mes >= 0) h += `</ul></section></div>`;
+  h += `</div>`;
   $("painel").innerHTML = h;
 }

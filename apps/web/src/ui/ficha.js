@@ -80,8 +80,8 @@ export function desenharFicha() {
 export function pMerc() {
   let h = mv.msg ? `<div class="aviso">${esc(mv.msg)}</div>` : ""; mv.msg = "";
   G.lembra = 0;
-  // colA e colB: em tela grande ficam lado a lado (09-telas-grandes.css); no celular, uma embaixo da outra
-  h += `<div class="colA">${caixaHTML() + contratosHTML() + investHTML() + patHTML() + negHTML()}</div><div class="colB">`;
+  // tela grande (09-telas-grandes.css): primeiro a faixa do clube (colA, cartões lado a lado), depois a do elenco (colB)
+  h += `<div class="colA lin">${caixaHTML() + contratosHTML() + investHTML() + patHTML() + negHTML()}</div><div class="colB">`;
   h += `<div class="tools mtab"><div class="seg" role="group" aria-label="Mercado"><button type="button" data-ma="elenco" aria-pressed="${mv.aba === "elenco"}">Seu elenco</button><button type="button" data-ma="buscar" aria-pressed="${mv.aba === "buscar"}">Buscar jogadores</button></div></div>`;
   h += (mv.aba === "elenco" ? elencoMercHTML() : buscaHTML()) + transfHTML() + "</div>";
   $("painel").innerHTML = h;
