@@ -3,7 +3,7 @@ import {G} from "../estado.js";
 import {JOGO} from "../marca.js";
 import {CLUBES} from "@jogo/motor/data/base";
 import {NOMES_POS, faltaTxt as faltaTxtDe, faltamQtd as faltamQtdDe, qtd} from "@jogo/motor/comandos";
-import {GOL_CORES, SETORES, compProx as compProxDe, corGoleiro, corLab, desenhoCamisa, distCor, escurecer, formacaoDe as formacaoDeDe, nivel, pct, pct100} from "@jogo/motor/consultas";
+import {GOL_CORES, SETORES, compProx as compProxDe, corGoleiro, corLab, desenhoCamisa, distCor, escurecer, uniformesDoJogo, formacaoDe as formacaoDeDe, nivel, pct, pct100} from "@jogo/motor/consultas";
 
 // ---------- estado da página ----------
 export const compProx = () => compProxDe(G);
@@ -20,8 +20,9 @@ export const camisaGoleiro = (s, cls = "sw") => { const k = corGoleiro(s), e = e
 // da camisa; sem desenho, a camisa lisa (corpo na cor 1, mangas e gola na cor 2)
 const MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z", GOLA = "M8.6 2.5Q12 4.7 15.4 2.5";
 let nRecorte = 0;
-export const camisa = (s, cls = "sw") => {
-  const c = CLUBES[s] || {c1: "#9aa3ad", c2: "#6b737c"}, d = desenhoCamisa(s);
+export const camisa = (s, cls = "sw", k) => {
+  // k: a camisa da partida (uniformesDoJogo); a camisa 2 é lisa, nas cores dela
+  const c = k && !k.um ? {c1: k.corpo, c2: k.mangas} : CLUBES[s] || {c1: "#9aa3ad", c2: "#6b737c"}, d = k && !k.um ? null : desenhoCamisa(s);
   if (!d) return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${CAM}" fill="${c.c1}"/><path d="${MANGAS}" fill="${c.c2}"/><path d="${GOLA}" fill="none" stroke="${c.c2}" stroke-width="1.6"/><path class="o" d="${CAM}"/></svg>`;
   const id = "rc" + (++nRecorte);
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="${id}"><path d="${CAM}"/></clipPath></defs><g clip-path="url(#${id})">` +
@@ -30,6 +31,9 @@ export const camisa = (s, cls = "sw") => {
     `</g><path d="${GOLA}" fill="none" stroke="${d.gola}" stroke-width="1.6"/><path class="o" d="${CAM}"/></svg>`;
 };
 export const sw = s => camisa(s);
+// a camisa do time s na partida h × a (o visitante com a camisa 2 quando as camisas 1 se confundem, como no replay)
+export const kitNoJogo = (h, a, s) => { const u = uniformesDoJogo(h, a); return s === a && s !== h ? u.a : u.h; };
+export const swJogo = (h, a, s, cls = "sw") => camisa(s, cls, kitNoJogo(h, a, s));
 // no cabeçalho, antes da escolha do clube: o símbolo da marca (NOMES.jogo.simbolo) ou a bola
 export const BOLA = JOGO.simbolo ? `<svg class="camisa" viewBox="${JOGO.simbolo.vb}" aria-hidden="true">${JOGO.simbolo.svg}</svg>` : `<svg class="camisa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#16301f" stroke-width="1.2"/><path d="M12 7.2l4.57 3.32-1.75 5.36H9.18l-1.75-5.36Z" fill="#16301f"/><path d="M12 7.2V2.2M16.57 10.52l4.7-1.6M14.82 15.88l2.9 4M9.18 15.88l-2.9 4M7.43 10.52l-4.7-1.6" stroke="#16301f" stroke-width="1.2"/></svg>`;
 // selo de força: cor por faixa (até 54, 55–64, 65–74, 75–84 e 85 ou mais)

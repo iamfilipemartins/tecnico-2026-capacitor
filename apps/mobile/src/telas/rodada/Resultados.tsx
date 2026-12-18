@@ -21,12 +21,12 @@ export function Resultados({jogos, clube, agora, testID}: {jogos: LinhaRes[]; cl
           return guarda(`${j.h}-${j.a}`, [j.gh, j.ga, ns.join("|"), gol, eu, i > 0, c], (
             <View key={`${j.h}-${j.a}`} accessible accessibilityLabel={`${nomeC(j.h)} ${j.gh} × ${j.ga} ${nomeC(j.a)}${ns.length ? `, ${ns.join(", ")}` : ""}`}
               style={[estilos.li, ns.length ? estilos.lpen : null, i > 0 && {borderTopWidth: 1, borderTopColor: c.line}, eu && {backgroundColor: c.panel}]}>
-              <View style={[estilos.lado, {justifyContent: "flex-end"}]}><Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[nome, {flexShrink: 1}]}>{nomeC(j.h)}</Text><Sw s={j.h} /></View>
+              <View style={[estilos.lado, {justifyContent: "flex-end"}]}><Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[nome, {flexShrink: 1}]}>{nomeC(j.h)}</Text><Sw s={j.h} h={j.h} a={j.a} /></View>
               <View style={estilos.r}>
                 <Text maxFontSizeMultiplier={1.3} style={[estilos.placar, {color: gol ? c.win : c.ink}, ns.length ? {lineHeight: 20} : null]}>{j.gh} × {j.ga}</Text>
                 {ns.map(t => <Text maxFontSizeMultiplier={1.3} key={t} style={[estilos.nota, {color: c.muted}]}>{t}</Text>)}
               </View>
-              <View style={estilos.lado}><Sw s={j.a} /><Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[nome, {flexShrink: 1}]}>{nomeC(j.a)}</Text></View>
+              <View style={estilos.lado}><Sw s={j.a} h={j.h} a={j.a} /><Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[nome, {flexShrink: 1}]}>{nomeC(j.a)}</Text></View>
             </View>
           ));
         })}

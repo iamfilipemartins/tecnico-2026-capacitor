@@ -3,7 +3,7 @@
 // O que vier em children aparece embaixo, dentro da súmula (chances, agregado...).
 import type {ReactNode} from "react";
 import {StyleSheet, Text, View, useWindowDimensions} from "react-native";
-import {CLUBES} from "@jogo/motor/data/base";
+import {uniformesDoJogo} from "@jogo/motor/consultas";
 import {EST} from "@jogo/motor/engine/estrategia";
 import {nomeC, txt} from "@jogo/motor/texto";
 import type {Estrategia, Sigla} from "@jogo/motor/tipos";
@@ -26,11 +26,12 @@ interface Props {
 }
 // o placar tem as colunas fixas dos dois times e dos gols: as letras crescem até 1,3x com a fonte do sistema
 const MAX = 1.3;
-function Placa({s, lado, est}: {s: Sigla; lado: "h" | "a"; est?: Estrategia}) {
-  const cl = CLUBES[s], cor = cl ? txt(cl.c1) : "#fff", dir = lado === "a", w = useWindowDimensions().width;
+// a faixa de cada time na cor da camisa com que ele joga a partida (o visitante com a camisa 2, se trocou)
+function Placa({s, lado, est, h, a}: {s: Sigla; lado: "h" | "a"; est?: Estrategia; h: Sigla; a: Sigla}) {
+  const k = uniformesDoJogo(h, a)[lado], cor = txt(k.cor), dir = lado === "a", w = useWindowDimensions().width;
   const tam = Math.round(Math.min(28, Math.max(18, w * 0.046)));
   return (
-    <View style={[estilos.t, {backgroundColor: cl?.c1 ?? "#555", borderBottomColor: cl?.c2 ?? "#333"}, dir && estilos.tDir]}>
+    <View style={[estilos.t, {backgroundColor: k.cor, borderBottomColor: k.mangas}, dir && estilos.tDir]}>
       <Text style={[estilos.nome, {color: cor, fontSize: tam, lineHeight: Math.round(tam * 1.05)}, dir && {textAlign: "right"}]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={MAX}>{nomeC(s)}</Text>
       <Text style={[estilos.peq, {color: cor}]} maxFontSizeMultiplier={MAX}>{lado === "h" ? "mandante" : "visitante"}</Text>
       {est ? <Text style={[estilos.peq, estilos.est, {color: cor}]} maxFontSizeMultiplier={MAX}>{EST[est].n}</Text> : null}
@@ -51,11 +52,11 @@ export function Placar({h, a, rot, gh, ga, estado, est, children, testID, leitur
             <Text style={estilos.lblTxt} maxFontSizeMultiplier={MAX}>{estado ?? (feito ? "final" : "próximo jogo")}</Text>
           </View>
           <View style={estilos.pl}>
-            <Placa s={h} lado="h" est={est?.[0]} />
+            <Placa s={h} lado="h" est={est?.[0]} h={h} a={a} />
             <View style={estilos.s}>
               {feito ? <><Text style={[estilos.gols, gols]} maxFontSizeMultiplier={MAX}>{gh}</Text><Text style={[estilos.x, {fontSize: g / 2}]} maxFontSizeMultiplier={MAX}>×</Text><Text style={[estilos.gols, gols]} maxFontSizeMultiplier={MAX}>{ga}</Text></> : <Text style={[estilos.x, {fontSize: g / 2}]} maxFontSizeMultiplier={MAX}>×</Text>}
             </View>
-            <Placa s={a} lado="a" est={est?.[1]} />
+            <Placa s={a} lado="a" est={est?.[1]} h={h} a={a} />
           </View>
         </View>
         {children}

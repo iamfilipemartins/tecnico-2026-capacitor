@@ -67,7 +67,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
     <View style={estilos.tela}>
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
       <View style={estilos.sec}>
-        <Narrador n={cartaoNarrador(G, vv, performance.now())} />
+        <Narrador n={cartaoNarrador(G, vv, performance.now())} h={P.h} a={P.a} />
         <Replay G={G} P={P} />
         <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />

@@ -4,7 +4,7 @@
 import {memo, useState} from "react";
 import Svg, {ClipPath, Defs, G, Path, Rect} from "react-native-svg";
 import {CLUBES} from "@jogo/motor/data/base";
-import {corGoleiro, desenhoCamisa, escurecer} from "@jogo/motor/consultas";
+import {corGoleiro, desenhoCamisa, escurecer, uniformesDoJogo} from "@jogo/motor/consultas";
 import type {Sigla} from "@jogo/motor/tipos";
 import {useCores} from "../tema";
 
@@ -13,10 +13,14 @@ const MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
 
 // recorte no formato da camisa: um id por camisa (na versão web do app, todos os SVG ficam na mesma página)
 let nRecorte = 0;
+/** a partida em que o time está (h e a): a camisa daquele jogo (uniformesDoJogo; o visitante com a camisa 2, lisa,
+ *  quando as camisas 1 se confundem) */
+export type Jogo2 = {h: Sigla; a: Sigla};
 /** contorno: a cor do traço (padrão: --jline da versão web, escuro no claro e claro no escuro). As camisas só redesenham
- * quando o clube, o tamanho ou o contorno mudam (memo) */
-export const Camisa = memo(function Camisa({s, tam = 28, contorno}: {s: Sigla; tam?: number; contorno?: string}) {
-  const c = CLUBES[s] || {c1: "#9aa3ad", c2: "#6b737c"}, j = useCores().jline, linha = contorno ?? j, d = desenhoCamisa(s);
+ * quando o clube, o tamanho, o contorno ou a partida mudam (memo) */
+export const Camisa = memo(function Camisa({s, tam = 28, contorno, h, a}: {s: Sigla; tam?: number; contorno?: string; h?: Sigla; a?: Sigla}) {
+  const k = h && a ? (s === a && s !== h ? uniformesDoJogo(h, a).a : uniformesDoJogo(h, a).h) : null, dois = !!k && !k.um;
+  const c = dois ? {c1: k.corpo, c2: k.mangas} : CLUBES[s] || {c1: "#9aa3ad", c2: "#6b737c"}, j = useCores().jline, linha = contorno ?? j, d = dois ? null : desenhoCamisa(s);
   const [id] = useState(() => "rc" + (++nRecorte));
   if (!d) return (
     <Svg width={tam} height={tam} viewBox="0 0 24 24" accessible={false}>

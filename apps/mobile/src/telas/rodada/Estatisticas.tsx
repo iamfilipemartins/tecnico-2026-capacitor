@@ -94,7 +94,7 @@ export function Craque({G, j}: {G: Jogo; j: JogoBase & {nt?: PorId<number>; df?:
     <View style={[estilos.stt, estilos.cqb, {borderTopColor: t.line}]}>
       <Text style={[estilos.peq, {color: t.muted, marginBottom: 8}]}>Craque do jogo</Text>
       <View style={estilos.cqr} accessible accessibilityLabel={`Craque do jogo: ${p.n}, ${p.pos}, ${nomeC(clube)}, nota ${notaTxt(nota)}`}>
-        {p.s === "G" ? <CamisaGoleiro s={clube} tam={44} /> : <Camisa s={clube} tam={44} />}
+        {p.s === "G" ? <CamisaGoleiro s={clube} tam={44} /> : <Camisa s={clube} tam={44} h={j.h} a={j.a} />}
         <View style={estilos.cqn}>
           <Text style={[estilos.cqNome, {color: t.ink}]}>{p.n}</Text>
           <View style={estilos.cqSub}><Pos p={p} /><Text style={[estilos.cqClube, {color: t.muted}]} numberOfLines={1}>{nomeC(clube)}</Text></View>

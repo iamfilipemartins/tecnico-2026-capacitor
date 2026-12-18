@@ -7,7 +7,7 @@ import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, efeitoTroca, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, passo} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
-import {$, NOMES_POS, qtd, sw} from "./base.js";
+import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
@@ -33,7 +33,7 @@ export function disputaHTML(P) {
   P.pen.seq.slice(0, P.penK).forEach(x => feitas[x[0]].push(x[2]));
   const tot = Math.max(5, feitas.h.length, feitas.a.length);
   const bolas = l => Array.from({length: tot}, (_, i) => i < feitas[l].length ? (feitas[l][i] ? '<i class="ok" title="converteu">✓</i>' : '<i class="er" title="perdeu">✕</i>') : "<i></i>").join("");
-  const linha = (l, s) => `<div class="dl"><span>${sw(s)}${esc(nomeC(s))}</span><b>${n[l]}</b><span class="bl">${bolas(l)}</span></div>`;
+  const linha = (l, s) => `<div class="dl"><span>${swJogo(P.h, P.a, s)}${esc(nomeC(s))}</span><b>${n[l]}</b><span class="bl">${bolas(l)}</span></div>`;
   return `<div class="disp" aria-label="Disputa de pênaltis">${linha("h", P.h)}${linha("a", P.a)}</div>`;
 }
 // um disparo do relógio: o motor anda um minuto (ou uma cobrança da disputa) e a tela reage ao que aconteceu
@@ -111,7 +111,7 @@ export function atualizarVivo() {
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
   replayNaTela(P);
-  narrarVivo(cartaoNarrador(G, vv, performance.now()));
+  narrarVivo(cartaoNarrador(G, vv, performance.now()), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)
     const k = estDe(P.L[l]), at = k === "ataque", fa = folegoSetor(G, P.L[l], at ? "A" : "D"), fb = folegoSetor(G, P.L[adv], at ? "D" : "A");

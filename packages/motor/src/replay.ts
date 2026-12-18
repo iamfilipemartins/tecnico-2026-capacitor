@@ -6,8 +6,7 @@
 // O campo da cena é a metade do ataque, vista de cima: x de 0 a 100 de uma lateral à outra (68 m), y a partir da linha
 // do gol (y = 0) até o meio-campo (y = 77,2), na mesma escala. As jogadas são escritas vindo da esquerda e espelhadas
 // por sorteio (ou pelo lado que a frase diz).
-import {CLUBES} from "./data/base.ts";
-import {GOL_CORES, corGoleiro, distCor} from "./consultas.ts";
+import {GOL_CORES, LIM_COR, corGoleiro, distCor, uniformesDoJogo, type Kit} from "./uniformes.ts";
 import {NARRA, comoDoGol, goleiroAte, semente, type GrupoGol} from "./narrador.ts";
 import type {Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
 
@@ -696,24 +695,15 @@ export function emCampoNoLance(P: Pick<Partida, "ev"> & {L: Record<Lado, {ini?: 
   }
   return ids;
 }
-/** as camisas da cena: o mandante com as cores dele; o visitante troca (a cor 2 no corpo ou, se ainda confundir, branco
- *  ou escuro) quando as duas camisas se parecem; o goleiro, a cor que mais se distingue das duas */
+/** as camisas da cena: as da partida (uniformesDoJogo: o visitante troca para a camisa 2 quando o corpo das duas
+ *  camisas 1 se confunde); o goleiro, a cor que mais se distingue das duas e do gramado */
 export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["cores"] {
-  const h = CLUBES[P.h], a = CLUBES[P.a], LIM = 40;
-  // camisas parecidas: o visitante joga com a segunda cor. Se ela também é do mandante (rubro-negro contra rubro-negro,
-  // alvinegro contra alvinegro), vale a mais distante da camisa da casa entre ela, o branco e o escuro
-  let fora: CoresCamisa = [a.c1, a.c2], trocou = false;
-  if (distCor(h.c1, a.c1) < LIM) {
-    trocou = true;
-    const longe = (k: string) => (distCor(k, h.c1) >= LIM ? 1000 : 0) + distCor(k, h.c1) + distCor(k, h.c2) / 4;
-    fora = [distCor(h.c1, a.c2) >= LIM && distCor(h.c2, a.c2) >= LIM ? a.c2 : [a.c2, "#f4f4f1", "#23272c"].sort((x, y) => longe(y) - longe(x))[0], a.c1];
-  }
-  const casa: CoresCamisa = [h.c1, h.c2], at = l === "h" ? casa : fora, def = l === "h" ? fora : casa;
+  const u = uniformesDoJogo(P.h, P.a), cam = (k: Kit): CoresCamisa => [k.corpo, k.mangas];
+  const kAt = l === "h" ? u.h : u.a, kDef = l === "h" ? u.a : u.h, at = cam(kAt), def = cam(kDef);
   // o goleiro, com a cor de sempre do clube; se ela some entre as camisas ou no gramado, a que mais se destaca
-  const folga = (k: string) => Math.min(distCor(k, at[0]), distCor(k, def[0]), distCor(k, "#2f7a3d") * 1.4), usual = corGoleiro(l === "h" ? P.a : P.h);
-  const gol = folga(usual) >= LIM ? usual : [...GOL_CORES, "#ff8a1f", "#35b6ff", "#e85ab0", "#16181c"].map(k => [k, folga(k)] as const).sort((x, y) => y[1] - x[1])[0][0];
-  const f1 = trocou ? null : P.a;
-  return {at, def, gol, um: l === "h" ? {at: P.h, def: f1} : {at: f1, def: P.h}};
+  const folga = (k: string) => Math.min(distCor(k, kAt.principal), distCor(k, kDef.principal), distCor(k, "#2f7a3d") * 1.4), usual = corGoleiro(kDef.s);
+  const gol = folga(usual) >= LIM_COR ? usual : [...GOL_CORES, "#ff8a1f", "#35b6ff", "#e85ab0", "#16181c"].map(k => [k, folga(k)] as const).sort((x, y) => y[1] - x[1])[0][0];
+  return {at, def, gol, um: {at: kAt.um ? kAt.s : null, def: kDef.um ? kDef.s : null}};
 }
 /** o roteiro do gol do lance i (null: o lance não é gol): a jogada da frase do narrador, com quem marcou, quem deu o
  *  passe, o goleiro e, no resto da cena, quem estava em campo */

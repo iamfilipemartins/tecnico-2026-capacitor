@@ -41,16 +41,8 @@ export const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 export const MESES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
 // ---------- cores ----------
-/** camisa de goleiro: amarela, vermelha ou verde, a que mais se distingue das duas cores do time (distância de cor em Lab) */
-export const GOL_CORES = ["#f2c200", "#d32f2f", "#1f9d55"];
-export function corLab(h: string): [number, number, number] {
-  const n = parseInt((h || "#000000").slice(1), 16), [r, g, b] = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
-  const f = (t: number) => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
-  const x = f((.4124 * r + .3576 * g + .1805 * b) / .95047), y = f(.2126 * r + .7152 * g + .0722 * b), z = f((.0193 * r + .1192 * g + .9505 * b) / 1.08883);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-}
-export const distCor = (a: string, b: string) => { const p = corLab(a), q = corLab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
-export const corGoleiro = (s: Sigla) => { const c = CLUBES[s]; return GOL_CORES.map(k => [k, Math.min(distCor(k, c.c1), distCor(k, c.c2))] as const).sort((x, y) => y[1] - x[1])[0][0]; };
+// as cores (Lab, goleiro) e os uniformes de cada partida ficam em uniformes.ts
+export {GOL_CORES, corLab, distCor, corGoleiro, coresCorpo, uniformesDoJogo, corNoJogo, corNarrada, type Kit} from "./uniformes.ts";
 /** cor mais escura (f < 1) */
 export const escurecer = (h: string, f: number) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
 

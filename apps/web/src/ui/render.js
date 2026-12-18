@@ -8,7 +8,7 @@ import {escUsuario} from "@jogo/motor/engine/rodada";
 import {numerarClube} from "@jogo/motor/engine/mercado";
 import {fGasto} from "@jogo/motor/engine/financas";
 import {equilibrarClassico} from "@jogo/motor/engine/lances";
-import {$, BOLA, TELA_GRANDE, camisa, compProx, pct100} from "./base.js";
+import {$, BOLA, TELA_GRANDE, camisa, compProx, kitNoJogo, pct100} from "./base.js";
 import {esc, nomeC, txt} from "@jogo/motor/texto";
 import {pJogo} from "./resumos.js";
 import {pAoVivo, vv} from "./vivo.js";
@@ -76,7 +76,8 @@ export function topo(s) {
 }
 export function placar(h, a, rot, gh, ga, estado, est) {
   // est: [estratégia do mandante, do visitante], mostradas embaixo de mandante/visitante (no jogo e na prévia)
-  const dados = (s, lado) => `<div class="t ${lado}" style="background:${CLUBES[s].c1};color:${txt(CLUBES[s].c1)};--c2:${CLUBES[s].c2}">${esc(nomeC(s))}<small>${lado === "h" ? "mandante" : "visitante"}</small>${est ? `<small class="est">${esc(EST[est[lado === "h" ? 0 : 1]].n)}</small>` : ""}</div>`;
+  // a faixa de cada time na cor da camisa com que ele joga essa partida (o visitante com a camisa 2, se trocou)
+  const dados = (s, lado) => { const k = kitNoJogo(h, a, s); return `<div class="t ${lado}" style="background:${k.cor};color:${txt(k.cor)};--c2:${k.mangas}">${esc(nomeC(s))}<small>${lado === "h" ? "mandante" : "visitante"}</small>${est ? `<small class="est">${esc(EST[est[lado === "h" ? 0 : 1]].n)}</small>` : ""}</div>`; };
   return `<div class="lbl"><span>${esc(rot)}</span><span>${estado ?? (gh == null ? "próximo jogo" : "final")}</span></div><div class="pl">${dados(h, "h")}<div class="s">${gh == null ? '<i>×</i>' : `${gh}<i>×</i>${ga}`}</div>${dados(a, "a")}</div>`;
 }
 export function previa(px) {

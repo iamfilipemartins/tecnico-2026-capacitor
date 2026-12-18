@@ -34,8 +34,8 @@ export function Nota({n, craque, larg = 36, alt = 22, tam = 12.5}: {n: number; c
 }
 
 /** camisa pequena ao lado do nome do clube (17, com 5 de cada lado) */
-export function Sw({s, tam = 17}: {s: Sigla; tam?: number}) {
-  return <View style={{marginHorizontal: 5}}><Camisa s={s} tam={tam} /></View>;
+export function Sw({s, tam = 17, h, a}: {s: Sigla; tam?: number; h?: Sigla; a?: Sigla}) {
+  return <View style={{marginHorizontal: 5}}><Camisa s={s} tam={tam} h={h} a={a} /></View>;
 }
 
 const estilos = StyleSheet.create({

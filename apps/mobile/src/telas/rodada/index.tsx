@@ -52,7 +52,7 @@ export function TelaRodada() {
     // a casca tem 16 em cima; a versão web, 4: cada bloco usa a margem dela
     <View style={{marginTop: -12}}>
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
-      {meu?.narr?.length ? <Narrados narr={meu.narr} /> : null}
+      {meu?.narr?.length ? <Narrados narr={meu.narr} h={meu.h} a={meu.a} /> : null}
       {G.fase === "fim" && G.resumo ? <ResumoTemporada G={G} /> : null}
       {meu ? (
         <Bloco>

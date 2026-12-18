@@ -8,7 +8,7 @@ import {ladoDe} from "@jogo/motor/engine/rodada";
 import {mudarEstrategiaAoVivo} from "@jogo/motor/comandos";
 import {placarDisputa, type Narrado} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
-import type {Estrategia, Jogo, Lado, Partida} from "@jogo/motor/tipos";
+import type {Estrategia, Jogo, Lado, Partida, Sigla} from "@jogo/motor/tipos";
 import {Camisa, Seletor, comAlfa} from "../../componentes";
 import {agir} from "../../jogo";
 import {FIXAS, SOMBRA, texto, titulo, useCores, useTinta} from "../../tema";
@@ -17,7 +17,7 @@ import {desEsc} from "../rodada/logica";
 import {anunciar} from "./anuncio";
 
 /** o último lance comentado, no alto do jogo (null: nenhum); o texto chega animado quando o lance muda */
-export function Narrador({n}: {n: Narrado | null}) {
+export function Narrador({n, h, a}: {n: Narrado | null; h?: Sigla; a?: Sigla}) {
   const entra = useRef(new Animated.Value(1)).current, k = n?.k, ult = useRef<string | undefined>(undefined);
   if (k !== ult.current) { ult.current = k; if (k) entra.setValue(0); }
   // no iPhone, o card novo é anunciado (o primeiro, ao abrir a tela, o leitor de tela já lê sozinho); no Android, a região viva
@@ -34,7 +34,7 @@ export function Narrador({n}: {n: Narrado | null}) {
   if (!n) return null;
   return (
     <View accessibilityLiveRegion="polite" testID="narra">
-      <LinhaNarra n={[n.min, n.cls, n.ic, n.c1 ?? "", n.kick ?? "", n.tit, n.txt]} entra={entra} style={[estilos.narra, SOMBRA]} />
+      <LinhaNarra n={[n.min, n.cls, n.ic, n.c1 ?? "", n.kick ?? "", n.tit, n.txt]} entra={entra} style={[estilos.narra, SOMBRA]} h={h} a={a} />
     </View>
   );
 }
@@ -47,9 +47,9 @@ export function EstVivo({G, P}: {G: Jogo; P: Partida}) {
   const fol = (at || k === "retranca") && fa != null && fb != null ? `Fôlego: ${at ? "seu ataque" : "sua defesa"} ${Math.round(fa)}% × ${at ? "defesa" : "ataque"} deles ${Math.round(fb)}%` : "";
   const nome = (l: Lado) => (
     <View style={[estilos.tn, l === "a" && {justifyContent: "flex-end"}]}>
-      {l === "h" ? <Camisa s={P[l]} tam={18} /> : null}
+      {l === "h" ? <Camisa s={P[l]} tam={18} h={P.h} a={P.a} /> : null}
       <Text numberOfLines={1} style={[estilos.tnTxt, {color: t.muted}]}>{nomeC(P[l])}</Text>
-      {l === "a" ? <Camisa s={P[l]} tam={18} /> : null}
+      {l === "a" ? <Camisa s={P[l]} tam={18} h={P.h} a={P.a} /> : null}
     </View>
   );
   const lado = (l: Lado) => (
@@ -83,7 +83,7 @@ export function Disputa({P}: {P: Partida}) {
   const tot = Math.max(5, feitas.h.length, feitas.a.length);
   const linha = (l: Lado) => (
     <View style={estilos.dl} accessible accessibilityLabel={`${nomeC(P[l])} ${n[l]}: ${feitas[l].map(x => x ? "converteu" : "perdeu").join(", ") || "nenhuma cobrança"}`}>
-      <View style={estilos.dn}><Camisa s={P[l]} tam={17} /><Text numberOfLines={1} style={[estilos.dnTxt, {color: c.ink}]}>{nomeC(P[l])}</Text></View>
+      <View style={estilos.dn}><Camisa s={P[l]} tam={17} h={P.h} a={P.a} /><Text numberOfLines={1} style={[estilos.dnTxt, {color: c.ink}]}>{nomeC(P[l])}</Text></View>
       <Text style={[estilos.db, {color: c.ink}]}>{n[l]}</Text>
       <View style={estilos.bl}>
         {Array.from({length: tot}, (_, i) => {

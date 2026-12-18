@@ -11,7 +11,7 @@ import {notaBatedor} from "@jogo/motor/engine/lances";
 import {COPA, diaCopa, finalCopa} from "@jogo/motor/engine/copa";
 import {confTxt} from "@jogo/motor/engine/diretoria";
 import {copaCampanha} from "@jogo/motor/engine/premios";
-import {$, camisa, camisaGoleiro, sw} from "./base.js";
+import {$, camisa, camisaGoleiro, kitNoJogo, sw, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, placar, psHTML} from "./render.js";
 import {eventosNarrados} from "./narrador.js";
@@ -60,7 +60,7 @@ export function craqueHTML(j) {
   if (defs) itens.push(["🧤", pl(defs, "defesa difícil", "defesas difíceis")]);
   if (!sofreu && (p.s === "G" || p.s === "D")) itens.push(["", "sem sofrer gol"]);
   if (entrou) itens.push(["", `entrou aos ${entrou[0]}'`]); else if (saiu) itens.push(["", `saiu aos ${saiu[0]}'`]);
-  const camisaC = p.s === "G" ? camisaGoleiro(clube, "sw cqsw") : camisa(clube, "sw cqsw");
+  const camisaC = p.s === "G" ? camisaGoleiro(clube, "sw cqsw") : camisa(clube, "sw cqsw", kitNoJogo(j.h, j.a, clube));
   return `<div class="stt cqb"><small class="cql">Craque do jogo</small><div class="cqr">${camisaC}<div class="cqn"><b>${esc(p.n)}</b><span>${psHTML(p)}${esc(nomeC(clube))}</span></div>` +
     `<span class="nt n-${faixaNota(nota)} cqnt" title="nota ${virg(nota.toFixed(1))}"><i aria-hidden="true">★</i>${virg(nota.toFixed(1))}</span></div>` +
     (itens.length ? `<ul class="cqs">${itens.map(([ic, t]) => `<li>${ic ? `<span aria-hidden="true">${ic}</span>` : ""}${esc(t)}</li>`).join("")}</ul>` : "") + `</div>`;
@@ -117,7 +117,7 @@ export const mediaNota = p => mediaNotaDe(G, p);
 // embaixo do placar: no confronto da Copa, a ida e a volta; no jogo da volta, o agregado; e os pênaltis
 export const notasRes = j => [...(j.legs ? [`ida ${j.legs[0][0]}-${j.legs[0][1]}`, `volta ${j.legs[1][0]}-${j.legs[1][1]}`] : j.pi && j.gh != null ? [`agr. ${j.pi[0] + j.gh}-${j.pi[1] + j.ga}`] : j.agr ? [`agr. ${j.agr[0]}-${j.agr[1]}`] : []), ...(j.pen ? [`pên. ${j.pen.h}-${j.pen.a}`] : [])];
 export const listaRes = (js, agora) => `<ul class="res">${js.map(j => { const ns = notasRes(j), cl = [j.h === G.clube || j.a === G.clube ? "eu" : "", ns.length ? "lpen" : "", agora != null && j.ev?.some(e => e[1] === "gol" && e[0] >= agora - 2) ? "gol" : ""].filter(Boolean).join(" ");
-  return `<li${cl ? ` class="${cl}"` : ""}><span class="h">${esc(nomeC(j.h))}${sw(j.h)}</span><span class="r${ns.length ? " rp" : ""}">${j.gh} × ${j.ga}${ns.map(t => `<small>${t}</small>`).join("")}</span><span>${sw(j.a)}${esc(nomeC(j.a))}</span></li>`; }).join("")}</ul>`;
+  return `<li${cl ? ` class="${cl}"` : ""}><span class="h">${esc(nomeC(j.h))}${swJogo(j.h, j.a, j.h)}</span><span class="r${ns.length ? " rp" : ""}">${j.gh} × ${j.ga}${ns.map(t => `<small>${t}</small>`).join("")}</span><span>${swJogo(j.h, j.a, j.a)}${esc(nomeC(j.a))}</span></li>`; }).join("")}</ul>`;
 // playoff da Série B: o placar somado de cada confronto e quem sobe (empate no placar somado classifica o mais bem colocado:
 // não há pênaltis). Depois da ida, diz como a volta se decide; depois da volta, quem subiu e por quê
 export const POS_PO = [[3, 6], [4, 5]];
@@ -194,7 +194,7 @@ export function escalacoesHTML(j, so) {
       const ps = psHTML(p, imp.has(id)), f = j.nt && j.nt[id] != null ? notaHTML(j.nt[id], cq && cq[0] === id) : `<span class="f">${p.f}</span>`;
       return `<li class="${saiu ? "saiu" : ""}${ent ? " entrou" : ""}">${l === "h" ? ps + nm + f : f + nm + ps}</li>`;
     };
-    return `<div class="time ${l}"><h3>${sw(s)}<span>${esc(nomeC(s))}</span></h3><ul>${ini.map(id => li(id)).join("")}</ul>` +
+    return `<div class="time ${l}"><h3>${swJogo(j.h, j.a, s)}<span>${esc(nomeC(s))}</span></h3><ul>${ini.map(id => li(id)).join("")}</ul>` +
       (entrou.length ? `<div class="bx">Entraram</div><ul>${entrou.map(e => li(e[2], e[0])).join("")}</ul>` : "") + `</div>`;
   };
   return so ? `<div class="times um">${lado(so)}</div>` : `<div class="times">${lado("h")}${lado("a")}</div>`;

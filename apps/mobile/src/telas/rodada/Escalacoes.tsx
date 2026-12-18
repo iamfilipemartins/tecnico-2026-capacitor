@@ -64,7 +64,7 @@ function Time({G, j, nt, l, cq}: {G: Jogo; j: JogoBase; nt?: PorId<number>; l: L
   return (
     <View style={[estilos.time, dir ? [estilos.timeA, {borderLeftColor: c.line}] : null]}>
       <View style={[estilos.h3, dir && {flexDirection: "row-reverse"}]} accessible accessibilityRole="header" aria-level={3} accessibilityLabel={nomeC(s)}>
-        <Sw s={s} />
+        <Sw s={s} h={j.h} a={j.a} />
         <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[estilos.h3Txt, {color: c.ink}]}>{nomeC(s)}</Text>
       </View>
       {ini.map(id => linha(id))}

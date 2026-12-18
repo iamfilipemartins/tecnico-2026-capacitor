@@ -4,15 +4,17 @@
 import {useState} from "react";
 import {Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle} from "react-native";
 import {txt as tintaSobre} from "@jogo/motor/texto";
-import type {Narracao} from "@jogo/motor/tipos";
+import {corNarrada} from "@jogo/motor/consultas";
+import type {Narracao, Sigla} from "@jogo/motor/tipos";
 import {SOMBRA, SuperficieCtx, texto, useCores} from "../../tema";
 import {Cartaozinho} from "./Marcas";
 import {desEsc} from "./logica";
 
 /** um comentário do narrador (o mesmo cartão do jogo ao vivo, sem a sombra e o raio). No jogo ao vivo: style faz o cartão e
  * entra (0 a 1) anima a chegada do texto */
-export function LinhaNarra({n, style, entra}: {n: Narracao; style?: StyleProp<ViewStyle>; entra?: Animated.Value}) {
-  const c = useCores(), [min, cls, ic, c1, kick, tit, tx] = n, gol = cls === "gol";
+// h e a: a partida, para o card sair na cor da camisa do time naquele jogo (corNarrada)
+export function LinhaNarra({n, style, entra, h, a}: {n: Narracao; style?: StyleProp<ViewStyle>; entra?: Animated.Value; h?: Sigla; a?: Sigla}) {
+  const c = useCores(), [min, cls, ic, c0, kick, tit, tx] = n, gol = cls === "gol", c1 = corNarrada(c0, kick, h, a);
   // o texto chega de cima, aparecendo (no gol, até a opacidade dele)
   const chega = (k: number) => entra ? {opacity: k === 1 ? entra : Animated.multiply(entra, k), transform: [{translateY: entra.interpolate({inputRange: [0, 1], outputRange: [-6, 0]})}]} : null;
   const tc = c1 || c.pitch, tt = c1 ? tintaSobre(c1) : "#fff", tinta = gol ? tt : c.ink, cinza = gol ? tt : c.muted;
@@ -35,7 +37,7 @@ export function LinhaNarra({n, style, entra}: {n: Narracao; style?: StyleProp<Vi
   );
 }
 
-export function Narrados({narr}: {narr: Narracao[]}) {
+export function Narrados({narr, h, a}: {narr: Narracao[]; h?: Sigla; a?: Sigla}) {
   const c = useCores(), [aberto, setAberto] = useState(false);
   if (!narr.length) return null;
   return (
@@ -47,7 +49,7 @@ export function Narrados({narr}: {narr: Narracao[]}) {
           <Text style={[estilos.qtd, {color: c.muted, backgroundColor: c.panel}]}>{narr.length}</Text>
           <View style={[estilos.seta, {borderColor: c.muted, transform: [{translateY: aberto ? 3 : -3}, {rotate: aberto ? "-135deg" : "45deg"}]}]} />
         </Pressable>
-        {aberto ? narr.map((n, i) => <LinhaNarra key={i} n={n} />) : null}
+        {aberto ? narr.map((n, i) => <LinhaNarra key={i} n={n} h={h} a={a} />) : null}
       </View>
     </SuperficieCtx.Provider>
   );

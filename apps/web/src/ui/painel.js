@@ -13,7 +13,7 @@ import {anoBase, insatisfeito} from "@jogo/motor/engine/mercado";
 import {virg1} from "@jogo/motor/engine/propostas";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
-import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw} from "./base.js";
+import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
 import {festa, pularFesta} from "@jogo/motor/aovivo";
@@ -31,7 +31,7 @@ export const MOT_PUB = {briga: "time brigando na tabela", nada: "time sem nada e
 // as estratégias embaixo do painel: o nome de cada time em cima; no seu lado, a seleção; no do adversário, a estratégia dele
 // (fica fora do painel, que é redesenhado a cada minuto: assim a seleção não fecha no meio da escolha)
 export function estVivoHTML(P) {
-  const meu = ladoDe(P, G.clube), tn = l => l === "h" ? sw(P[l]) + `<span>${esc(nomeC(P[l]))}</span>` : `<span>${esc(nomeC(P[l]))}</span>` + sw(P[l]);
+  const meu = ladoDe(P, G.clube), tn = l => l === "h" ? swJogo(P.h, P.a, P[l]) + `<span>${esc(nomeC(P[l]))}</span>` : `<span>${esc(nomeC(P[l]))}</span>` + swJogo(P.h, P.a, P[l]);
   const lado = l => l === meu
     ? `<div class="le ${l}"><label for="estVivo" class="tn">${tn(l)}</label><select id="estVivo">${opcoesEst(estDe(P.L[l]))}</select></div>`
     : `<div class="le ${l}"><span class="tn">${tn(l)}</span><span class="ea" id="estAdv">${esc(EST[estDe(P.L[l])].n)}</span></div>`;
