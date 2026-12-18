@@ -13,7 +13,7 @@ import {empateCopa} from "./engine/copa.ts";
 import {decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
 import {narracao, registrarNarracao, rodarNarrando, type Narrado} from "./narrador.ts";
 import {REPLAY_GOL} from "./data/base.ts";
-import {roteiroGol, type Roteiro} from "./replay.ts";
+import {roteiroCobranca, roteiroGol, type Roteiro} from "./replay.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
 
 // ---------- relógio e estado da tela ----------
@@ -53,6 +53,8 @@ export interface AoVivo {
   golN: number;
   /** a tela não mostra o replay do gol (movimento reduzido no aparelho) */
   semReplay?: boolean;
+  /** disputa de pênaltis: a cobrança (posição em P.pen.seq) cuja cena já passou; o resultado dela vem em seguida */
+  penCena?: number;
 }
 /** estado da tela ao abrir o jogo: parado até o relógio começar */
 export const novoAoVivo = (): AoVivo => ({pausa: "retomar", painel: false, sel: null, gol: null, intPend: false, golP: null, golN: 0});
@@ -70,6 +72,10 @@ export function temReplay(G: Jogo, vv: AoVivo, P: Partida, i: number): boolean {
   const e = P.ev[i]; if (!REPLAY_GOL || vv.semReplay || !e || e[1] !== "gol" || (G.vel || 1) >= 4) return false;
   return !G.rep || (G.rep === 1 && ladoDe(P, G.clube) === e[3]);
 }
+
+/** as cobranças da disputa de pênaltis têm cena? Nas bases com replay, em 1x e 2x, a não ser com o replay desligado (na
+ *  disputa, "só os do meu time" mostra as duas séries) */
+export const temReplayDisputa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !vv.semReplay && (G.vel || 1) < 4 && (G.rep || 0) < 2;
 
 /** começa o relógio dos jogos (a tela liga o dela): bola rolando, painel fechado */
 export function iniciarAoVivo(vv: AoVivo) { vv.pausa = null; vv.painel = false; vv.sel = null; }
@@ -108,7 +114,7 @@ const NADA: Passo = {o: "nada", gol: null, salvar: false};
 export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Passo {
   if (!G.partida || vv.pausa || festa(vv, agora)) return NADA;
   const Pm = minhaPartida(G);
-  if (Pm && Pm.penK != null) return passoDisputa(G, vv, Pm);
+  if (Pm && Pm.penK != null) return passoDisputa(G, vv, Pm, agora);
   // gol aos 45': o intervalo espera a comemoração e o comentário do gol
   if (vv.intPend) {
     vv.intPend = false;
@@ -176,18 +182,29 @@ export function iniciarDisputa(G: Jogo): boolean {
 }
 /** um disparo do relógio na disputa: a cada MIN_COBRANCA, mais uma cobrança (salva a cada 4); depois da última, que fica na
  *  tela por mais 2 vezes MIN_COBRANCA, o apito final */
-export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida): Passo {
-  const n = P.pen!.seq!.length;
+export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida, agora = 0): Passo {
+  const n = P.pen!.seq!.length, revela = (): Passo => { P.penK = P.penK! + 1; return {o: "cobranca", gol: null, salvar: P.penK % 4 === 0}; };
+  // a cena da cobrança acabou (ou foi pulada): o resultado dela aparece já
+  if (vv.penCena === P.penK && P.penK! < n) { vv.penCena = undefined; return revela(); }
   P.penT = (P.penT || 0) + 1;
   if (P.penT % MIN_COBRANCA) return NADA;
-  if (P.penK! < n) { P.penK = P.penK! + 1; return {o: "cobranca", gol: null, salvar: P.penK % 4 === 0}; }
+  if (P.penK! < n) {
+    // com replay, primeiro a cena da cobrança (o relógio espera por ela, como no gol); o resultado vem depois
+    const rot = temReplayDisputa(G, vv) ? roteiroCobranca(G, P, P.penK!) : null;
+    if (rot) {
+      const dur = Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1));
+      vv.penCena = P.penK!; vv.gol = {ate: agora + dur + 100, l: rot.l, rep: {rot, t0: agora, dur}};
+      return {o: "cobranca", gol: null, salvar: false};
+    }
+    return revela();
+  }
   if (P.penT >= (n + 2) * MIN_COBRANCA) { apitoFinal(G, vv); return {o: "fim", gol: null, salvar: true}; }
   return NADA;
 }
 /** pular a disputa: vai direto ao resultado (apito final); false se não há disputa */
 export function pularDisputa(G: Jogo, vv: AoVivo): boolean {
   const P = minhaPartida(G); if (!P || !P.pen) return false;
-  P.penK = P.pen.seq!.length; apitoFinal(G, vv);
+  P.penK = P.pen.seq!.length; vv.penCena = undefined; vv.gol = null; apitoFinal(G, vv);
   return true;
 }
 

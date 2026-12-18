@@ -57,23 +57,27 @@ export function golNoPainel() {
 // o placar (classe emrep: estratégias, relógio, eventos e estatísticas somem). O seu time ataca para cima; o gol do
 // adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
 let cenaViva = null;
+// o que aparece na cena quando a jogada se resolve
+const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!"};
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
   const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
-  if (!r) { $("vivoBox")?.classList.remove("emrep"); if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
+  if (!r) { $("vivoBox")?.classList.remove("emrep", "emdisp"); if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
   $("vivoBox")?.classList.add("emrep");
-  const chave = `${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
+  $("vivoBox")?.classList.toggle("emdisp", r.rot.disp != null);
+  const chave = `${r.rot.disp ?? ""}|${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
   pararReplay();
-  // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita
-  const rot = r.rot, e = P.ev[rot.i], inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], autor = G.P[e[2]], citaGoleiro = comoDoGol(G, P, rot.i).modelo.includes("{g}");
+  // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita (na disputa de pênaltis, o cobrador e o goleiro)
+  const rot = r.rot, cob = rot.disp != null, inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], e = cob ? null : P.ev[rot.i];
+  const autor = G.P[cob ? P.pen.seq[rot.disp][1] : e[2]], citaGoleiro = cob || comoDoGol(G, P, rot.i).modelo.includes("{g}");
   const numeros = {}, rotulos = {};
   for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && citaGoleiro)) rotulos[a.k] = nomeCurto(p.n); }
   el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
-  el.setAttribute("aria-label", `Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`);
+  el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`);
   // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
   const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
-  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape: `Replay · ${e[0]}' · gol ${doC(s)}`});
+  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape: cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${e[0]}' · gol ${doC(s)}`, grito: GRITOS[rot.fim || "gol"]});
   cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde: agora - r.t0, aoGol: vibrar});
 }
 // toque no replay: pula o resto da comemoração

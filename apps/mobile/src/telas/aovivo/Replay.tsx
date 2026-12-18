@@ -12,7 +12,7 @@ import {doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {comoDoGol} from "@jogo/motor/narrador";
 import {CAMPO, DESENHO, cameraCena, origemCena, pontoCena, type AtorCena} from "@jogo/motor/replay";
-import {txt} from "@jogo/motor/texto";
+import {nomeC, txt} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
 import {texto, titulo, useCores} from "../../tema";
@@ -20,6 +20,8 @@ import {vv} from "./estado";
 import {pularReplay} from "./relogio";
 
 type Rep = NonNullable<Festa["rep"]>;
+// o que aparece na cena quando a jogada se resolve
+const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!"} as const;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z";
 const MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z", TRACO = "rgba(0,0,0,.45)";
 const {esc: ESC, larg: LARG, alt: ALT} = DESENHO, FUNDO = CAMPO.fundo, nativo = Platform.OS !== "web";
@@ -52,11 +54,14 @@ function faixaDe(t: Animated.Value, q: (readonly [number, number])[]) {
 /** a cena do gol entre o narrador e o placar, enquanto dura a comemoração com replay (senão, nada) */
 export function Replay({G, P}: {G: Jogo; P: Partida}) {
   const rep = festa(vv, performance.now())?.rep;
-  return rep && P.ev[rep.rot.i] ? <Cena key={`${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} /> : null;
+  // o gol de um lance do jogo ou uma cobrança da disputa de pênaltis (rot.disp)
+  const tem = rep && (rep.rot.disp != null ? !!P.pen?.seq?.[rep.rot.disp] : !!P.ev[rep.rot.i]);
+  return rep && tem ? <Cena key={`${rep.rot.disp ?? ""}|${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} /> : null;
 }
 
 const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
-  const c = useCores(), rot = rep.rot, e = P.ev[rot.i], inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], autor = G.P[e[2]];
+  const c = useCores(), rot = rep.rot, cob = rot.disp != null, e = cob ? null : P.ev[rot.i], inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l];
+  const autor = G.P[cob ? P.pen!.seq![rot.disp!][1] : e![2]], perdeu = !!rot.fim && rot.fim !== "gol";
   const [larg, setLarg] = useState(0), t = useRef(new Animated.Value(Math.max(0, Math.min(1, (performance.now() - rep.t0) / rep.dur)))).current;
   // o tempo da cena anda sozinho até o fim (a tela pode ser refeita no meio: continua de onde estava)
   useEffect(() => {
@@ -91,7 +96,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
   }, [larg, rot, rep.dur, inv, t, u, H, ox, oy]);
   // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita. Quem está com a camisa 1 aparece com o
   // desenho dela (listras, faixas), e o número vai na cor que se lê no peito
-  const citaGoleiro = useMemo(() => comoDoGol(G, P, rot.i).modelo.includes("{g}"), [G, P, rot.i]);
+  const citaGoleiro = useMemo(() => cob || comoDoGol(G, P, rot.i).modelo.includes("{g}"), [G, P, rot.i, cob]);
   const ator = ({a, x, y}: {a: AtorCena; x: Animated.AnimatedInterpolation<number>; y: Animated.AnimatedInterpolation<number>}) => {
     const gk = a.papel === "g", lado = a.papel === "d" || gk ? "def" : "at", um = gk ? null : rot.cores.um[lado], p = a.id != null ? G.P[a.id] : null;
     const tinta = txt(gk ? rot.cores.gol : um ? corPeito(um) : rot.cores[lado][0]), borda = !!um && !!desenhoCamisa(um), tam = 7.4 * u;
@@ -114,7 +119,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
   // as faixas do gramado andam com a câmera
   const faixas = Array.from({length: 6}, (_, i) => <Rect key={i} x={-DESENHO.lado} y={oy + i * 13 + 6.5} width={LARG} height={6.5} fill={c.campo2} />);
   return (
-    <Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={`Replay do gol de ${autor.n}, ${doC(s)}, aos ${e[0]} minutos. Toque para pular`}
+    <Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${e![0]} minutos. Toque para pular`}
       onPress={pularReplay} onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w !== larg) setLarg(w); }} style={estilos.rep}>
       <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: c.campo1}]} pointerEvents="none">
         {m ? (
@@ -139,12 +144,12 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
         ) : null}
         {m ? (
           <Animated.View style={[estilos.gol, inv ? {justifyContent: "flex-start", paddingTop: H * 0.09} : {justifyContent: "flex-end", paddingBottom: H * 0.09}, {opacity: m.gol}]}>
-            <Text maxFontSizeMultiplier={1} style={[estilos.golTxt, {fontSize: Math.max(44, Math.min(84, larg * 0.17))}]}>GOOOL!</Text>
+            <Text maxFontSizeMultiplier={1} style={[estilos.golTxt, perdeu ? {color: "#fff", fontSize: Math.max(30, Math.min(56, larg * 0.11))} : {fontSize: Math.max(44, Math.min(84, larg * 0.17))}]}>{GRITOS[rot.fim || "gol"]}</Text>
           </Animated.View>
         ) : null}
       </View>
       <View style={estilos.rodape} pointerEvents="none">
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={estilos.rodTxt}>Replay · {e[0]}' · gol {doC(s)}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={estilos.rodTxt}>{cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${e![0]}' · gol ${doC(s)}`}</Text>
         <Text maxFontSizeMultiplier={1.3} style={estilos.rodPular}>toque para pular</Text>
       </View>
     </Pressable>

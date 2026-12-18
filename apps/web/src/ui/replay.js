@@ -29,7 +29,7 @@ function camisa(papel, cores, d) {
  *  na camisa e junto dela, pela chave do ator; inv: o gol é do adversário (o ataque vai para baixo); rodape: o texto da
  *  faixa embaixo do campo; desenhos: o desenho da camisa 1 de quem ataca (at) e de quem defende (def), o de desenhoCamisa
  *  do motor (sem ele, a camisa é lisa); peito: a cor no centro do peito de cada uma, para o número */
-export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = "Replay", desenhos = {}, peito = {}} = {}) {
+export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = "Replay", desenhos = {}, peito = {}, grito = "GOOOL!"} = {}) {
   const linhas = `<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.3" vector-effect="non-scaling-stroke">` +
     ["M0 0H100V77.2H0Z", "M20.35 0V24.26H79.65V0", "M36.53 0V8.09H63.47V0", "M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26", "M36.54 77.2A13.46 13.46 0 0 1 63.46 77.2", "M0 1.5A1.5 1.5 0 0 0 1.5 0", "M98.5 0A1.5 1.5 0 0 0 100 1.5"]
       .map(d => `<path d="${d}" vector-effect="non-scaling-stroke"/>`).join("") + `</g><circle cx="50" cy="16.18" r=".55" fill="rgba(255,255,255,.6)"/>`;
@@ -49,10 +49,12 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
     rot.atores.map(ator).join("") +
     `<ellipse class="sb" rx="1.25" ry=".8" fill="rgba(0,0,0,.3)" style="transform:translate(${bx}px,${by + .9}px)"/>` +
     `<g class="bl" style="transform:translate(${bx}px,${by}px)"><circle r="1.35" fill="#fff" stroke="#16301f" stroke-width=".35"/><path d="M0-.62.59-.19.36.5H-.36L-.59-.19Z" fill="#16301f"/></g></g></svg>` +
-    `<span class="repgol"><b class="pisca">GOOOL!</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
+    `<span class="repgol${perdeu(rot) ? " erro" : ""}"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
 }
 
 // quadros de animação: os do roteiro, mais um no fim (sem ele, a animação voltaria ao começo no último trecho)
+// cobrança perdida da disputa de pênaltis: a rede não estufa
+const perdeu = rot => !!rot.fim && rot.fim !== "gol";
 const quadros = (q, estilo) => { const k = q.map(p => ({offset: p[0], ...estilo(p)})); if (k[k.length - 1].offset < 1) k.push({...k[k.length - 1], offset: 1}); return k; };
 /** anima a cena desenhada por cenaSVG dentro de raiz. dur: quanto a cena dura (ms); desde: quanto dela já passou (a tela
  *  foi refeita no meio); aoGol: chamado quando a bola entra. Devolve as animações (para parar ou posicionar) */
@@ -66,9 +68,9 @@ export function animarCena(raiz, rot, {inv = false, dur, desde = 0, aoGol} = {})
   anima(raiz.querySelector(".cam"), camera(rot, inv).map(v => ({offset: v[0], transform: vista(inv, v)})));
   // na hora do gol: a rede estufa e o GOOOL! aparece
   const g = rot.tGol, depois = s => Math.min(1, g + s * 1000 / dur);
-  anima(raiz.querySelector(".rede"), [{offset: 0, transform: "translateY(0)"}, {offset: g, transform: "translateY(0)"}, {offset: depois(.07), transform: "translateY(-1.1px)"}, {offset: depois(.3), transform: "translateY(0)"}, {offset: 1, transform: "translateY(0)"}]);
+  if (!perdeu(rot)) anima(raiz.querySelector(".rede"), [{offset: 0, transform: "translateY(0)"}, {offset: g, transform: "translateY(0)"}, {offset: depois(.07), transform: "translateY(-1.1px)"}, {offset: depois(.3), transform: "translateY(0)"}, {offset: 1, transform: "translateY(0)"}]);
   anima(raiz.querySelector(".repgol"), [{offset: 0, opacity: 0}, {offset: g, opacity: 0}, {offset: depois(.06), opacity: 1}, {offset: 1, opacity: 1}]);
   let aviso = 0;
-  if (aoGol && g * dur > desde) aviso = setTimeout(aoGol, g * dur - desde);
+  if (aoGol && !perdeu(rot) && g * dur > desde) aviso = setTimeout(aoGol, g * dur - desde);
   return {anims, parar() { clearTimeout(aviso); for (const a of anims) a.cancel(); }, irPara(t) { for (const a of anims) { a.pause(); a.currentTime = t * dur; } }};
 }
