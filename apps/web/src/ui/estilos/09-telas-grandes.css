@@ -63,8 +63,10 @@
   #painel[data-tela=merc]>.colB{display:flex;flex-direction:column;gap:var(--calha)}
   #painel[data-tela=merc]>.colB>*{margin:0}
   #mLista .gr{margin-top:0}
-  /* os cartões do clube têm alturas muito diferentes (o caixa é longo, investir fica fechado): alinhados pelo topo */
-  #painel[data-tela=merc]>.colA{align-items:start}
+  /* o clube em duas metades: cada uma é uma pilha, e o último cartão de cada lado estica para as duas terminarem juntas */
+  .mclube>.mc{display:flex;flex-direction:column;gap:var(--calha)}
+  .mclube>.mc>*{margin:0}
+  .mclube>.mc>:last-child{flex:1}
 
   /* ---------- tabela: classificação na largura toda; estatísticas duas a duas ---------- */
   #painel[data-tela=tab]>.colA>:first-child,.lin>.rk>:first-child{margin-top:0}
@@ -98,7 +100,6 @@
   .vmeio{grid-column:span 6;display:flex;flex-direction:column;gap:var(--calha)}
   .vmeio>*{margin:0}
   .vgrade>.vmeio:only-child{grid-column:4/10}
-  #vivoBox>.narra{margin:0 0 var(--calha)}
   .vesc{display:none}
   .times.um{grid-template-columns:minmax(0,1fr)}
   /* assistindo a jogos sem o seu time (Copa, playoff): a lista nas 6 colunas do meio */

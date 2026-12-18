@@ -8,7 +8,7 @@ import {escUsuario} from "@jogo/motor/engine/rodada";
 import {numerarClube} from "@jogo/motor/engine/mercado";
 import {fGasto} from "@jogo/motor/engine/financas";
 import {equilibrarClassico} from "@jogo/motor/engine/lances";
-import {$, BOLA, camisa, compProx, pct100} from "./base.js";
+import {$, BOLA, TELA_GRANDE, camisa, compProx, pct100} from "./base.js";
 import {esc, nomeC, txt} from "@jogo/motor/texto";
 import {pJogo} from "./resumos.js";
 import {pAoVivo, vv} from "./vivo.js";
@@ -123,3 +123,5 @@ export function eventos(j) {
   const ul = l => `<ul class="${l}">${col[l].join("") || '<li class="vazio">—</li>'}</ul>`;
   return `<div class="ev2">${ul("h")}${ul("a")}</div>`;
 }
+// o Mercado muda de arrumação em tela grande (ficha.js): ao cruzar o limite (janela redimensionada), desenhar de novo
+globalThis.matchMedia?.(TELA_GRANDE).addEventListener?.("change", () => { if ($("painel")?.dataset.tela === "merc") render(); });

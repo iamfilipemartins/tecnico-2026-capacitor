@@ -12,7 +12,7 @@ import {ESTRUT, INV, custoClube, custoInv, custoManut, estrutDoAno, nivelInv, ob
 import {pelo} from "@jogo/motor/engine/emprestimos";
 import {PAT_TIPOS, descPat, valoresPat} from "@jogo/motor/engine/patrocinio";
 import {vencendo} from "@jogo/motor/engine/pretemporada";
-import {selo, sw} from "./base.js";
+import {selo, sw, telaGrande} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {psHTML} from "./render.js";
 import {previsaoHTML} from "./negociacoes.js";
@@ -71,7 +71,7 @@ export function investHTML() {
     (nbs >= INV.niveis ? `<p class="muted">Nível máximo.</p>` : conf("base", INV.base.custo[nbs], INV.base.anual)) + `</div>`;
   const com = `<div class="inv-i"><h4>Comissão técnica ${nivel(nco)}</h4><p class="muted">${nco ? `Hoje: ${4 * nco}% menos cansaço no jogo, ${6 * nco}% menos desgaste em semana de dois jogos, ${7 * nco}% menos lesões e ${6 * nco}% menos tempo de recuperação.` : "Preparação física e departamento médico no padrão."} Cada nível: 4% menos cansaço, 6% menos desgaste, 7% menos lesões e 6% menos tempo fora.</p>` +
     (nco >= INV.niveis ? `<p class="muted">Nível máximo.</p>` : conf("com", INV.com.custo[nco], INV.com.anual)) + `</div>`;
-  return `<details class="card sec inv" id="invBox"${mv.invA ? " open" : ""}><summary><h3>Investir no clube</h3><span class="muted">Estádio, categoria de base e comissão técnica${custoInv(G, s) ? ` · ${reais(custoInv(G, s))} por temporada nos custos` : ""}</span></summary>${est}${base}${com}</details>`;
+  return `<details class="card sec inv" id="invBox"${mv.invA ?? telaGrande() ? " open" : ""}><summary><h3>Investir no clube</h3><span class="muted">Estádio, categoria de base e comissão técnica${custoInv(G, s) ? ` · ${reais(custoInv(G, s))} por temporada nos custos` : ""}</span></summary>${est}${base}${com}</details>`;
 }
 // contratos que terminam no fim da temporada: da rodada 30 até a virada, um quadro na aba Mercado (antes, um aviso depois do jogo)
 export function contratosHTML() {

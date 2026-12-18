@@ -79,8 +79,10 @@ export function pAoVivo() {
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";
   // tela grande (09-telas-grandes.css): uma escalação de cada lado e o jogo no meio; no celular as laterais somem e fica
   // o bloco Escalações de sempre
+  // o narrador fica acima de tudo, numa faixa própria (em tela grande, acima das escalações e do jogo)
+  h += `<div class="narra" id="narra" aria-live="polite" hidden></div>`;
   h += `<div class="vgrade"><aside class="vlado" id="vivoEscH"></aside><div class="vmeio">`;
-  h += `<section class="bloco vivo sec" id="vivoBox"><div class="narra" id="narra" aria-live="polite" hidden></div><button type="button" class="rep" id="vivoRep" hidden></button><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
+  h += `<section class="bloco vivo sec" id="vivoBox"><button type="button" class="rep" id="vivoRep" hidden></button><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><div id="vivoTroca"></div></section>`;
   h += `<section class="bloco sec vesc"><h2>Escalações</h2><div id="vivoEsc"></div></section></div><aside class="vlado" id="vivoEscA"></aside></div><div class="voutros lin">`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo

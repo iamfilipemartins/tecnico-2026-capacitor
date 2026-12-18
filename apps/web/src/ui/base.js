@@ -8,6 +8,9 @@ import {GOL_CORES, SETORES, compProx as compProxDe, corGoleiro, corLab, desenhoC
 // ---------- estado da página ----------
 export const compProx = () => compProxDe(G);
 export function $(id) { return document.getElementById(id); }
+// tela grande (computador): o mesmo limite de 09-telas-grandes.css
+export const TELA_GRANDE = "(min-width:1100px)";
+export const telaGrande = () => !!globalThis.matchMedia?.(TELA_GRANDE).matches;
 // camisa nas cores do clube (corpo na cor 1, mangas e gola na cor 2): faz as vezes de escudo
 export const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z";
 // camisa de goleiro: cor do motor (consultas), mangas e faixa no peito num tom mais escuro e a gola na cor principal do time

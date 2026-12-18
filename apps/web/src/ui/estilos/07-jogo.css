@@ -133,7 +133,9 @@ details.mini[open] > summary::after{transform:rotate(225deg) translateY(-2px)}
 .narra.gol .mn{background:var(--tt);color:var(--tc)}
 .narra.gol p,.narra.gol .kk{color:var(--tt);opacity:.92}
 @keyframes narraEntra{from{opacity:0;transform:translateY(-6px)}}
-#vivoBox > .narra:not([hidden]) ~ .placar{margin-top:0}
+/* o narrador fica fora do bloco do jogo, logo acima dele: o espaço de cima é o do bloco (.sec) e, até o placar, 16px */
+#narra{margin:26px 0 16px}
+#narra:not([hidden]) + .vgrade #vivoBox{margin-top:0}
 /* eventos do jogo: no fim da rodada, no lugar do cabeçalho do clube; fechado, abre a lista do que o narrador comentou */
 .nlog{--ink:var(--tinta);--muted:var(--cinza);--line:var(--fio);color:var(--ink);background:var(--bg);border-radius:18px;box-shadow:0 2px 0 rgba(0,0,0,.14);margin-top:12px;overflow:hidden}
 .nlog summary{display:flex;align-items:center;gap:10px;min-height:54px;box-sizing:border-box;padding:12px 18px 12px 16px;font-size:17px;font-weight:700;cursor:pointer;list-style:none;-webkit-user-select:none;user-select:none}
@@ -333,7 +335,14 @@ table.bal tr.pos td.n{color:var(--win)}table.bal tr.neg td.n{color:var(--loss)}
 .tabs button span{white-space:nowrap}
 .tk .tn .cap{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:3px;border-radius:4px;background:var(--acc);color:#1d1600;font:800 10.5px/1 Archivo,sans-serif;vertical-align:1px}
 .ordpen{margin-top:10px}
-.ordpen summary{font-size:15px;font-weight:600;cursor:pointer}
+/* a ordem na disputa de pênaltis abre com um botão igual aos de "Escalar melhores" e "Automática"; aberto, fica realçado */
+.ordpen > summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--bg);border:1px solid var(--aresta);box-shadow:0 3px 0 var(--aresta);border-radius:12px;font-size:15px;font-weight:600;line-height:1.15;text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .07s,box-shadow .07s}
+.ordpen > summary::-webkit-details-marker{display:none}
+.ordpen > summary::after{content:"";flex:none;width:8px;height:8px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.ordpen[open] > summary{background:var(--sel)}
+.ordpen[open] > summary::after{transform:rotate(225deg) translateY(-2px)}
+.ordpen > summary:hover{background:var(--panel)}
+.ordpen > summary:active{transform:translateY(2px);box-shadow:0 1px 0 var(--aresta)}
 .tat-sel.ord{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .tat-sel.ord select{font-size:13.5px;padding:0 4px}
 .tat-sel.ord label{font-size:12.5px}

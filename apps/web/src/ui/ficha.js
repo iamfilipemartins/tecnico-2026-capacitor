@@ -6,7 +6,7 @@ import {LIVRE, anoBase, elencoDe, salMercado, valorDe} from "@jogo/motor/engine/
 import {mapaElencos} from "@jogo/motor/engine/negociacao";
 import {salTxt, virg1} from "@jogo/motor/engine/propostas";
 import {pelo} from "@jogo/motor/engine/emprestimos";
-import {$, camisa, camisaGoleiro, selo, sw} from "./base.js";
+import {$, camisa, camisaGoleiro, selo, sw, telaGrande} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {psHTML} from "./render.js";
 import {mediaNota, virg} from "./resumos.js";
@@ -80,8 +80,11 @@ export function desenharFicha() {
 export function pMerc() {
   let h = mv.msg ? `<div class="aviso">${esc(mv.msg)}</div>` : ""; mv.msg = "";
   G.lembra = 0;
-  // tela grande (09-telas-grandes.css): primeiro a faixa do clube (colA, cartões lado a lado), depois a do elenco (colB)
-  h += `<div class="colA lin">${caixaHTML() + contratosHTML() + investHTML() + patHTML() + negHTML()}</div><div class="colB">`;
+  // tela grande (09-telas-grandes.css): primeiro a faixa do clube (colA), em duas metades: caixa, patrocínio e contratos
+  // à esquerda; investir no clube (aberto) e negociações à direita. Depois a faixa do elenco (colB). No celular, a ordem de sempre
+  h += telaGrande()
+    ? `<div class="colA lin mclube"><div class="mc">${caixaHTML() + patHTML() + contratosHTML()}</div><div class="mc">${investHTML() + negHTML()}</div></div><div class="colB">`
+    : `<div class="colA">${caixaHTML() + contratosHTML() + investHTML() + patHTML() + negHTML()}</div><div class="colB">`;
   h += `<div class="tools mtab"><div class="seg" role="group" aria-label="Mercado"><button type="button" data-ma="elenco" aria-pressed="${mv.aba === "elenco"}">Seu elenco</button><button type="button" data-ma="buscar" aria-pressed="${mv.aba === "buscar"}">Buscar jogadores</button></div></div>`;
   h += (mv.aba === "elenco" ? elencoMercHTML() : buscaHTML()) + transfHTML() + "</div>";
   $("painel").innerHTML = h;
