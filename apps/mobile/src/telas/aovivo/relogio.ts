@@ -35,21 +35,22 @@ export function tick() {
   if (toque) return;
   vv.semReplay = menosMovimento;
   const r = passo(G, vv, performance.now());
-  if (r.gol) { golNoPainel(); anunciarGol(G, r.gol); }
+  if (r.gol || r.lance) golNoPainel();
+  if (r.gol) anunciarGol(G, r.gol);
   if (r.o === "nada") return;
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.salvar) salvar();
   avisar();
 }
-// gol no seu jogo: o motor começou a comemoração (o relógio espera); vibra (com replay, na hora em que a bola entra) e
-// redesenha o painel quando ela acaba
+// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera); no gol, vibra (com
+// replay, na hora em que a bola entra); e redesenha o painel quando ela acaba
 function golNoPainel() {
   const g = vv.gol; if (!g) return;
   clearTimeout(golV);
-  if (g.rep) golV = setTimeout(() => plataforma.vibrar(), g.rep.rot.tGol * g.rep.dur); else plataforma.vibrar();
+  if (!g.chance) { if (g.rep) golV = setTimeout(() => plataforma.vibrar(), g.rep.rot.tGol * g.rep.dur); else plataforma.vibrar(); }
   clearTimeout(golT); golT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, g.ate - performance.now()) + 30);
 }
-/** toque no replay do gol: pula o resto da comemoração */
+/** toque na cena (do gol ou da chance): pula o resto dela */
 export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); clearTimeout(golV); avisar(); }
 /** apito final: o motor já fechou os jogos do dia; a tela para o relógio, salva e mostra o resumo da rodada */
 export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(golV); salvar(); topo(); avisar(); }

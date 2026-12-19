@@ -6,7 +6,8 @@ import {novoAoVivo, type AoVivo} from "@jogo/motor/aovivo";
 import type {Jogo} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 
-export const vv: AoVivo = novoAoVivo();
+// chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui)
+export const vv: AoVivo = Object.assign(novoAoVivo(), {chances: true});
 /** muda só o estado da tela (abrir ou fechar o painel de trocas, escolher quem sai) e redesenha */
 export function mudarVivo(f: (vv: AoVivo) => void) { f(vv); avisar(); }
 /** um toque do técnico que pode mudar o jogo (substituir, goleiro do banco, seguir com um a menos…): as funções do

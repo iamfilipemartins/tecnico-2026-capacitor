@@ -1,12 +1,12 @@
-// Tela do jogo ao vivo (da aba Jogo, enquanto G.partida existe): o aviso, o card do narrador, o placar (o do fim do jogo), a sua
-// estratégia, a disputa de pênaltis, o relógio, os lances e as estatísticas do seu jogo, o painel de trocas, as
-// escalações e os outros jogos da rodada minuto a minuto. Sem o seu time (fase da Copa, playoff da Série B), a lista de
+// Tela do jogo ao vivo (da aba Jogo, enquanto G.partida existe): o aviso, o card do narrador, a cena do lance, o placar (o
+// do fim do jogo), o campinho ao vivo, a sua estratégia, a disputa de pênaltis, o relógio, os lances e as estatísticas do
+// seu jogo, o painel de trocas, as escalações e os outros jogos da rodada minuto a minuto. Sem o seu time (fase da Copa, playoff da Série B), a lista de
 // placares ao vivo. Os controles ficam na barra de baixo (Controles.tsx). Versão web: pAoVivo, atualizarVivo, pAssistir e
 // assistirHTML em vivo.js
 import {useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
 import {ESTADIOS, FINAL_COPA} from "@dados";
-import {cartaoNarrador} from "@jogo/motor/aovivo";
+import {cartaoNarrador, festa} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
@@ -26,6 +26,7 @@ import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
 import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
 import {Replay} from "./Replay";
+import {Campinho, campinhoLigado} from "./Campinho";
 
 export {BarraVivo} from "./Controles";
 
@@ -71,6 +72,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
         <Replay G={G} P={P} />
         <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />
+            {campinhoLigado(G) ? <Campinho G={G} P={P} m={m} esconder={disp || !!festa(vv, performance.now())?.rep} /> : null}
             <EstVivo G={G} P={P} />
             {disp ? <Disputa P={P} /> : null}
             <Relogio m={m} />
