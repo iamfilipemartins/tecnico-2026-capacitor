@@ -39,8 +39,29 @@ const LINHA: Record<Setor, number> = {G: 4.5, D: 22, M: 40, A: 55};
 const ANDA: Record<Setor, number> = {G: 3, D: 15, M: 18, A: 16};
 // a estratégia empurra o time: ataque total sobe, retranca recua
 const EMPURRA: Record<string, number> = {ataque: 6, retranca: -7, posse: 2, equilibrado: 0};
-// a linha de ataque com 1 ou 2: a distância do meio até o atacante mais aberto
-const MEIA_ATAQUE: Record<number, number> = {1: 0, 2: 9};
+// cada linha pelo número de jogadores nela: onde cada um fica na largura (a partir do meio do campo) e quanto vai à frente
+// (+) ou fica atrás (-) da linha. Defesa: com 4, os laterais abertos e um pouco à frente e a dupla de zagueiros por
+// dentro; com 3, os três zagueiros por dentro; com 5, os alas abertos e mais à frente. Meio: em dupla, por dentro; com 3, o
+// volante um pouco atrás; com 4, os meias abertos; com 5, os alas abertos e o volante atrás. Ataque: a dupla perto do
+// meio, o centroavante sozinho bem no meio e, com 3, os pontas abertos. Com mais gente na linha, espalhados de ponta a ponta
+type Faixa = readonly [number, number];
+const FAIXAS: Record<"D" | "M" | "A", Record<number, readonly Faixa[]>> = {
+  D: {1: [[0, 0]], 2: [[-7, 0], [7, 0]], 3: [[-14, 0], [0, -1], [14, 0]], 4: [[-24, 2], [-8, 0], [8, 0], [24, 2]], 5: [[-26, 4], [-12, 0], [0, -1], [12, 0], [26, 4]]},
+  M: {1: [[0, 0]], 2: [[-7, 0], [7, 0]], 3: [[-12, 1.5], [0, -2], [12, 1.5]], 4: [[-22, 2], [-7, 0], [7, 0], [22, 2]], 5: [[-24, 2], [-11, 0.5], [0, -3], [11, 0.5], [24, 2]]},
+  A: {1: [[0, 0]], 2: [[-9, 0], [9, 0]], 3: [[-26, -1.5], [0, 0], [26, -1.5]]}
+};
+const faixa = (s: "D" | "M" | "A", n: number, j: number): Faixa => FAIXAS[s][n]?.[j] ?? [-26 + (52 / (n - 1)) * j, 0];
+/** a situação de um time no quadro: com a bola, sem ela ou parado (saída de bola) */
+type Situacao = "posse" | "sem" | "neutro";
+// com a bola, o time abre o campo e os laterais e alas sobem; sem ela, a defesa e o meio fecham por dentro e eles recuam
+const ABRE: Record<Situacao, number> = {posse: 1.08, sem: 0.8, neutro: 1};
+const SOBE: Record<Situacao, number> = {posse: 1, sem: -0.5, neutro: 0};
+// a estratégia também: a retranca fecha ainda mais, o ataque total abre
+const LARGURA: Record<string, number> = {retranca: 0.9, ataque: 1.05, posse: 1.03, equilibrado: 1};
+// quem perde no fim do jogo se lança (as linhas sobem); quem ganha no fim segura o resultado (recua)
+const FIM_PERDE = 70, FIM_GANHA = 80, LANCA = 4, SEGURA = -4;
+// sem a bola, a defesa e o meio deslizam para o lado da bola (o goleiro, um pouco); os atacantes ficam esperando o contra-ataque
+const DESLIZA: Record<Setor, number> = {G: 0.12, D: 0.3, M: 0.3, A: 0};
 /** quantos minutos dura uma jogada no campinho: a bola troca de pé uma vez nesse tempo */
 export const LANCE = 2;
 const sorteio = (...xs: (string | number)[]) => semente(...xs) % 10000 / 10000;
@@ -70,8 +91,9 @@ export function saidaDeBola(P: Pick<Partida, "h" | "a" | "ev">, m: number): Lado
 }
 
 // um time na formação: as linhas (G, D, M, A) pelo papel de cada um, adiantadas pela força (de -1 a 1,2) e pela estratégia,
-// espalhadas na largura com uma folga sorteada; o visitante joga espelhado
-function formar(G: Jogo, P: Partida, l: Lado, forca: number, empurra: number, sd: (...xs: (string | number)[]) => number, mk: Map<Id, NoCampo["marca"]>, jog: NoCampo[]) {
+// cada uma na largura pelo número de jogadores nela e pela situação do time (abre: o quanto a defesa e o meio abrem), com uma
+// folga sorteada; o visitante joga espelhado
+function formar(G: Jogo, P: Partida, l: Lado, forca: number, empurra: number, sit: Situacao, abre: number, sd: (...xs: (string | number)[]) => number, mk: Map<Id, NoCampo["marca"]>, jog: NoCampo[]) {
   const L = P.L[l], por: Record<Setor, Id[]> = {G: [], D: [], M: [], A: []};
   // a ordem da lista (titulares primeiro, quem entrou no lugar de quem saiu) mantém cada um na sua faixa do campo
   for (const id of L.on) por[papel(G, L, id)].push(id);
@@ -79,11 +101,12 @@ function formar(G: Jogo, P: Partida, l: Lado, forca: number, empurra: number, sd
     const ids = por[s], n = ids.length;
     ids.forEach((id, j) => {
       const base = LINHA[s] + (s === "G" ? 0 : ANDA[s] * entre(forca, -1, 1.2) + empurra);
-      // espalhados na largura; quem é único na linha fica no meio, com uma folga para o lado. No ataque, a dupla fica perto do
-      // meio e o centroavante sozinho, bem no meio; com 3 ou mais, os pontas abertos
-      const meia = s === "A" && n <= 2 ? MEIA_ATAQUE[n] : 26, central = s === "A" && n <= 2;
-      const y0 = n === 1 ? 32 : 32 - meia + (2 * meia / (n - 1)) * j, ox = (sd(id, "x") - 0.5) * (s === "G" ? 1.5 : 5), oy = (sd(id, "y") - 0.5) * (s === "G" ? 4 : central ? 3 : 7);
-      let x = base + ox, y = y0 + oy;
+      // na largura: a faixa da linha; na defesa e no meio, os abertos (laterais, alas, meias pelos lados) sobem com a bola
+      // e recuam sem ela. A folga é menor no ataque com 1 ou 2, para a dupla e o centroavante não escaparem do meio
+      const [fy, fx] = s === "G" ? [0, 0] : faixa(s, n, j), aberto = s !== "A" && Math.abs(fy) >= 20;
+      const dy = s === "D" || s === "M" ? fy * abre : fy, dx = fx + (aberto ? SOBE[sit] * (s === "D" ? 4 : 2) : 0);
+      const ox = (sd(id, "x") - 0.5) * (s === "G" ? 1.5 : 5), oy = (sd(id, "y") - 0.5) * (s === "G" ? 4 : s === "A" && n <= 2 ? 3 : 5);
+      let x = base + dx + ox, y = 32 + dy + oy;
       if (s !== "G") x = entre(x, 8, 88); else x = entre(x, 1.5, 12);
       x = l === "h" ? x : 100 - x; y = l === "h" ? y : 64 - y;
       jog.push({id, l, s, x: arred(entre(x, 1, 99)), y: arred(entre(y, 2, 62)), ...(mk.get(id) ? {marca: mk.get(id)} : {})});
@@ -102,7 +125,7 @@ function expulsos(G: Jogo, P: Partida, m: number, jog: NoCampo[]) {
  *  da saída (atacantes, senão meias, senão defensores) e o outro time fora do círculo central */
 function quadroDaSaida(G: Jogo, P: Partida, m: number, l: Lado): QuadroCampo {
   const lance = `s${m}`, sd = (...xs: (string | number)[]) => sorteio(P.h, P.a, "campo", lance, ...xs), mk = marcas(P, m), jog: NoCampo[] = [];
-  for (const t of ["h", "a"] as const) formar(G, P, t, -0.3, 0, sd, mk, jog);
+  for (const t of ["h", "a"] as const) formar(G, P, t, -0.3, 0, "neutro", 1, sd, mk, jog);
   const R = CAMPINHO.raio + 1, meio = CAMPINHO.alt / 2;
   for (const j of jog) {
     j.x = j.l === "h" ? Math.min(j.x, 47.5) : Math.max(j.x, 52.5);
@@ -136,8 +159,15 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   const posse: Lado = doMinuto.length ? doMinuto[doMinuto.length - 1][3] : chance.length ? chance[chance.length - 1][1] : depois ?? (sd("posse") < pr ? "h" : "a");
   const ataque = doMinuto.length > 0 || chance.length > 0 || (!depois && sd("chute") < 0.18);
   const mk = marcas(P, m), jog: NoCampo[] = [];
-  // quanto cada time está adiantado: pressão (de -1 a 1), a estratégia e a posse do minuto
-  for (const l of ["h", "a"] as const) formar(G, P, l, (l === "h" ? pr - 0.5 : 0.5 - pr) * 2 + (posse === l ? 0.35 : -0.35) + (posse === l && ataque ? 0.4 : 0), EMPURRA[estDe(P.L[l])] ?? 0, sd, mk, jog);
+  // o placar até este minuto: no fim do jogo, quem perde se lança e quem ganha segura
+  const gols = {h: 0, a: 0}; for (const e of P.ev) if (e[1] === "gol" && e[0] <= m) gols[e[3]]++;
+  const fim = (l: Lado) => { const d = gols[l] - gols[outro(l)]; return d < 0 && m >= FIM_PERDE ? LANCA : d > 0 && m >= FIM_GANHA ? SEGURA : 0; };
+  // quanto cada time está adiantado: pressão (de -1 a 1), a estratégia, a posse do minuto e o placar no fim do jogo; e quanto
+  // abre na largura: com a bola ou sem ela, e a estratégia
+  for (const l of ["h", "a"] as const) {
+    const est = estDe(P.L[l]), sit: Situacao = posse === l ? "posse" : "sem";
+    formar(G, P, l, (l === "h" ? pr - 0.5 : 0.5 - pr) * 2 + (posse === l ? 0.35 : -0.35) + (posse === l && ataque ? 0.4 : 0), (EMPURRA[est] ?? 0) + fim(l), sit, ABRE[sit] * (LARGURA[est] ?? 1), sd, mk, jog);
+  }
   expulsos(G, P, m, jog);
   // a bola: com quem marcou ou finalizou; senão, com alguém do time que tem a posse (mais com o meio e o ataque)
   const meus = jog.filter(j => j.l === posse && j.s !== "G" && P.L[posse].on.includes(j.id));
@@ -151,5 +181,7 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   // no ataque, quem está com a bola chega perto da área
   if (d && ataque) { d.x = arred(posse === "h" ? Math.max(d.x, 76 + sd("area") * 8) : Math.min(d.x, 24 - sd("area") * 8)); d.y = arred(20 + sd("ay") * 24); }
   const bola = d ? {x: arred(entre(d.x + frente * 2.2, 0.5, 99.5)), y: arred(d.y + 1.2), dono} : {x: 50, y: 32, dono: null};
+  // sem a bola, o time desliza para o lado em que ela está
+  for (const j of jog) if (j.l !== posse && j.marca !== "vm") j.y = arred(entre(j.y + (bola.y - CAMPINHO.alt / 2) * DESLIZA[j.s], 2, 62));
   return {jog, bola, posse, ataque, lance};
 }

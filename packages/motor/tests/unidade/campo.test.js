@@ -1,7 +1,8 @@
 // O campinho ao vivo (src/campo.ts): minuto a minuto, todo mundo dentro do campo, quem está em campo é quem o motor diz (sem
 // os expulsos e os lesionados), a bola está com quem tem a posse e troca de pé uma vez por jogada (LANCE minutos), e o
 // mesmo minuto dá sempre o mesmo quadro. No começo de cada tempo e depois de um gol, a saída de bola no meio do campo. Os
-// atacantes: o centroavante sozinho no meio, a dupla perto do meio e, com 3, os pontas abertos.
+// atacantes: o centroavante sozinho no meio, a dupla perto do meio e, com 3, os pontas abertos. A defesa e o meio: sem a
+// bola, mais fechados e do lado da bola; na linha de 4 da defesa, os laterais abertos e os zagueiros por dentro.
 import {beforeAll, expect, test} from "vitest";
 import {motorNovo} from "../motor.js";
 
@@ -46,6 +47,23 @@ test("o campinho de cada minuto de algumas rodadas", () => {
       if (n === 3 && at.some(j => Math.abs(j.y - 32) > 20)) linhaAtaque.abertos++;
     }
   };
+  // a defesa e o meio: sem a bola, mais fechados e deslizando para o lado da bola; a linha de 4 da defesa com os laterais
+  // abertos e os zagueiros por dentro (fora da saída de bola, sem quem está com a bola num ataque)
+  const largura = {posse: [], sem: []}, desliza = {mesmo: 0, total: 0}; let linha4 = 0;
+  const confereLinhas = (q, onde) => {
+    if (q.lance[0] === "s") return;
+    for (const l of ["h", "a"]) {
+      const dm = q.jog.filter(j => j.l === l && (j.s === "D" || j.s === "M") && j.marca !== "vm" && j.id !== q.bola.dono), ys = dm.map(j => j.y);
+      largura[l === q.posse ? "posse" : "sem"].push(Math.max(...ys) - Math.min(...ys));
+      if (l !== q.posse && Math.abs(q.bola.y - 32) > 8) { desliza.total++; if (Math.sign(ys.reduce((t, y) => t + y, 0) / ys.length - 32) === Math.sign(q.bola.y - 32)) desliza.mesmo++; }
+      const def = q.jog.filter(j => j.l === l && j.s === "D" && j.marca !== "vm");
+      if (def.length !== 4 || (q.ataque && def.some(j => j.id === q.bola.dono))) continue;
+      linha4++;
+      const pelaLargura = def.map(j => j.y).sort((a, b) => a - b), meio = pelaLargura.reduce((t, y) => t + y, 0) / 4;
+      for (const k of [1, 2]) expect(Math.abs(pelaLargura[k] - meio), `${onde} ${l} zagueiro`).toBeLessThanOrEqual(12);
+      for (const k of [0, 3]) expect(Math.abs(pelaLargura[k] - meio), `${onde} ${l} lateral`).toBeGreaterThanOrEqual(13);
+    }
+  };
   for (let rod = 0, n = 0; rod < 3 && n < 40; n++) {
     if (C.proximoPasso(G) !== "jogo") continue;
     rod++;
@@ -60,7 +78,7 @@ test("o campinho de cada minuto de algumas rodadas", () => {
     for (let m = 1; m <= 90; m++) {
       Ro.rodarAte(G, m, false);
       const q = F.quadroDoCampo(G, P, m), onde = `${P.h}x${P.a} ${m}'`;
-      quadros++; posse[q.posse]++; if (q.ataque) ataques++; confereAtaque(q, onde);
+      quadros++; posse[q.posse]++; if (q.ataque) ataques++; confereAtaque(q, onde); confereLinhas(q, onde);
       for (const l of ["h", "a"]) {
         const ids = q.jog.filter(j => j.l === l && j.marca !== "vm").map(j => j.id).sort();
         expect(ids, `${onde} ${l}`).toEqual([...P.L[l].on].sort());
@@ -95,6 +113,9 @@ test("o campinho de cada minuto de algumas rodadas", () => {
   expect(posse.h).toBeGreaterThan(40); expect(posse.a).toBeGreaterThan(40);
   expect(ataques).toBeGreaterThan(20); expect(marcas).toBeGreaterThan(0);
   expect(saidas).toBe(6 + comGol); expect(depois).toBeGreaterThan(8);
+  const media = xs => xs.reduce((t, x) => t + x, 0) / xs.length;
+  expect(media(largura.sem)).toBeLessThan(media(largura.posse) * 0.9);
+  expect(desliza.mesmo / desliza.total).toBeGreaterThan(0.85); expect(linha4).toBeGreaterThan(200);
   expect(linhaAtaque[1]).toBeGreaterThan(0); expect(linhaAtaque[2]).toBeGreaterThan(50); expect(linhaAtaque.abertos).toBe(linhaAtaque[3]);
   expect(mesmo).toBeGreaterThan(100);
 });
