@@ -147,6 +147,19 @@ describe("a cena no desenho", () => {
     expect(R.pontoCena(true, 30, 10)).toEqual([70, Math.round((R.CAMPO.fundo - 10) * D.esc * 100) / 100]);
     expect(R.origemCena(false)).toEqual([-3, -6.2]); expect(R.origemCena(true)).toEqual([-3, -1.9]);
   });
+  test("a bola: seis gomos (o do meio e cinco na borda, que o círculo corta), cinco costuras e cinco beiras", () => {
+    const {gomos, costuras, beiras} = R.BOLA, rb = R.DESENHO.bola;
+    const pontos = d => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [+m[1], +m[2]]), dist = ([x, y]) => Math.hypot(x, y);
+    expect(gomos.match(/M/g)).toHaveLength(6); expect(gomos.match(/Z/g)).toHaveLength(6);
+    expect(costuras.match(/M/g)).toHaveLength(5); expect(beiras.match(/M/g)).toHaveLength(5);
+    expect(pontos(gomos)).toHaveLength(30); expect(pontos(costuras)).toHaveLength(10); expect(pontos(beiras)).toHaveLength(10);
+    // o pentágono do meio cabe na bola; cada gomo da borda aparece em parte (o centro dele fica perto da borda); as costuras
+    // ficam dentro da bola e as beiras chegam até a borda dela
+    for (const p of pontos(gomos).slice(0, 5)) expect(dist(p)).toBeLessThan(rb / 2);
+    for (let k = 1; k < 6; k++) { const g = pontos(gomos).slice(5 * k, 5 * k + 5), c = g.reduce((s, p) => [s[0] + p[0] / 5, s[1] + p[1] / 5], [0, 0]); expect(Math.abs(dist(c) - rb)).toBeLessThan(0.15); expect(Math.min(...g.map(dist))).toBeLessThan(rb); }
+    for (const p of pontos(costuras)) expect(dist(p)).toBeLessThan(rb);
+    for (const p of pontos(beiras)) expect(dist(p)).toBeLessThan(rb + 0.05);
+  });
 });
 
 describe("as camisas da cena", () => {

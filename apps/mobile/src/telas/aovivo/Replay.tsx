@@ -6,13 +6,13 @@
 // Versão web: replay.js e replayNaTela em painel.js, .rep em 07-jogo.css
 import {memo, useEffect, useMemo, useRef, useState} from "react";
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
-import Svg, {Circle, G as Grupo, Path, Rect} from "react-native-svg";
+import Svg, {Circle, ClipPath, Defs, Ellipse, G as Grupo, Path, RadialGradient, Rect, Stop} from "react-native-svg";
 import {festa, type Festa} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
 import {doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {comoDoGol} from "@jogo/motor/narrador";
-import {CAMPO, DESENHO, cameraCena, estufaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
+import {BOLA, CAMPO, DESENHO, cameraCena, estufaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
 import {nomeC, txt} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
@@ -42,6 +42,37 @@ export const CamisaCores = memo(function CamisaCores({tam, corpo, mangas, gola, 
       {faixa ? <Path d="M6.7 12h10.6v2.2H6.7Z" fill={mangas} /> : null}
       <Path d="M8.6 2.5Q12 4.7 15.4 2.5" fill="none" stroke={gola} strokeWidth={1.6} />
       <Path d={CAM} fill="none" stroke={TRACO} strokeWidth={0.9} />
+    </Svg>
+  );
+});
+
+// a bola: o desenho do motor (BOLA), como na versão web (bolaSVG em replay.js). Um id por bola (na versão web do app, todos
+// os SVG ficam na mesma página)
+let nBola = 0;
+/** a bola num quadrado de tam pontos: branca, mais clara em cima à esquerda, com os gomos pretos e as costuras, a sombra na
+ *  borda, um brilho e a borda preta fina, quase imperceptível; também no campinho ao vivo */
+export const BolaDesenho = memo(function BolaDesenho({tam}: {tam: number}) {
+  const [id] = useState(() => "bola" + (++nBola)), r = DESENHO.bola;
+  return (
+    <Svg width={tam} height={tam} viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`} accessible={false}>
+      <Defs>
+        <ClipPath id={`${id}c`}><Circle cx={0} cy={0} r={r} /></ClipPath>
+        <RadialGradient id={`${id}l`} cx="36%" cy="30%" r="80%">
+          <Stop offset="0" stopColor="#fff" /><Stop offset="0.55" stopColor="#f3f5f4" /><Stop offset="1" stopColor="#c8cfcc" />
+        </RadialGradient>
+        <RadialGradient id={`${id}s`} cx="36%" cy="30%" r="85%">
+          <Stop offset="0.5" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.28} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={0} cy={0} r={r} fill={`url(#${id}l)`} />
+      <Grupo clipPath={`url(#${id}c)`}>
+        <Path d={BOLA.gomos} fill="#1c1c1c" />
+        <Path d={BOLA.costuras} fill="none" stroke="#1c1c1c" strokeWidth={0.07} />
+        <Path d={BOLA.beiras} fill="none" stroke="#a7aeab" strokeWidth={0.05} />
+      </Grupo>
+      <Circle cx={0} cy={0} r={r} fill={`url(#${id}s)`} />
+      <Ellipse cx={-0.66} cy={-0.74} rx={0.27} ry={0.15} transform="rotate(-42 -0.66 -0.74)" fill="#fff" opacity={0.8} />
+      <Circle cx={0} cy={0} r={r} fill="none" stroke="#000" strokeOpacity={0.45} strokeWidth={0.08} />
     </Svg>
   );
 });
@@ -138,8 +169,8 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
   const noGol = inv ? `translate(100 ${FUNDO * ESC}) scale(-1 ${-ESC})` : `scale(1 ${ESC})`;
   // a bola (a em campo ou a de dentro do gol), visível conforme op
   const bolaNa = (op: number | Animated.AnimatedInterpolation<number>) => m && (
-    <Animated.View style={[estilos.ator, estilos.bola, {width: 2.7 * u, height: 2.7 * u, borderRadius: 1.35 * u, borderWidth: Math.max(1, 0.35 * u), opacity: op, transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
-      <View style={{width: 0.95 * u, height: 0.95 * u, borderRadius: 0.5 * u, backgroundColor: "#16301f"}} />
+    <Animated.View style={[estilos.ator, {width: 2.7 * u, height: 2.7 * u, opacity: op, transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
+      <BolaDesenho tam={2.7 * u} />
     </Animated.View>
   );
   return (
@@ -192,7 +223,6 @@ const estilos = StyleSheet.create({
   ator: {position: "absolute", left: 0, top: 0},
   num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
   nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2.5},
-  bola: {backgroundColor: "#fff", borderColor: "#16301f", alignItems: "center", justifyContent: "center"},
   gol: {position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center"},
   golTxt: {fontFamily: titulo(800), letterSpacing: 6, color: "#ffd400", textShadowColor: "rgba(0,0,0,.55)", textShadowOffset: {width: 0, height: 3}, textShadowRadius: 6},
   rodape: {flexDirection: "row", justifyContent: "space-between", gap: 10, paddingTop: 5, paddingHorizontal: 12, paddingBottom: 6},

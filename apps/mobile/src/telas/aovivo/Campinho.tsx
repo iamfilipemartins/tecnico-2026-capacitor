@@ -17,7 +17,7 @@ import type {Id, Jogo, Lado, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
 import {titulo} from "../../tema";
 import {vv} from "./estado";
-import {CamisaCores, TRACO} from "./Replay";
+import {BolaDesenho, CamisaCores, TRACO} from "./Replay";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -134,7 +134,7 @@ export const Campinho = memo(function Campinho({G, P, m, esconder}: {G: Jogo; P:
         <Gramado larg={larg} />
         {q.jog.map(j => <Jogador key={j.id} G={G} j={j} pos={pos(j)} cores={cores} u={u} nome={q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : ""} />)}
         <Animated.View style={[estilos.no, {transform: [{translateX: s.bola.x}, {translateY: s.bola.y}]}]}>
-          <View style={[estilos.bola, {left: -bola / 2, top: -bola / 2, width: bola, height: bola, borderRadius: bola / 2, borderWidth: Math.max(0.6, 0.3 * u)}]} />
+          <View style={[estilos.bola, {left: -bola / 2, top: -bola / 2, width: bola, height: bola, borderRadius: bola / 2}]}><BolaDesenho tam={bola} /></View>
         </Animated.View>
       </> : null}
     </View>
@@ -146,5 +146,5 @@ const estilos = StyleSheet.create({
   no: {position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "visible"},
   num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
   nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2},
-  bola: {position: "absolute", backgroundColor: "#fff", borderColor: "#16301f", shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 1, shadowOffset: {width: 0, height: 0.5}, elevation: 1}
+  bola: {position: "absolute", backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 1, shadowOffset: {width: 0, height: 0.5}, elevation: 1}
 });

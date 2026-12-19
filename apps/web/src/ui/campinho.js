@@ -6,12 +6,12 @@
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, quadroDoCampo} from "@jogo/motor/campo";
-import {coresDaCena} from "@jogo/motor/replay";
+import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {msPorMinuto} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
 import {$} from "./base.js";
-import {camisa, corTxt} from "./replay.js";
+import {bolaDefs, bolaSVG, camisa, corTxt} from "./replay.js";
 
 const {larg: W, alt: H} = CAMPINHO, ESCALA = .62;
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -34,8 +34,8 @@ function linhas() {
 export function campinhoHTML() {
   if (!campinhoLigado()) return "";
   return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
-    `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath></defs>${linhas()}` +
-    `<g class="cpj"></g><g class="cpb"><circle r=".95" fill="#fff" stroke="#16301f" stroke-width=".3"/></g></svg></div>`;
+    `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath>${bolaDefs("cpBola")}</defs>${linhas()}` +
+    `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg></div>`;
 }
 // as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
 const MARCA = {

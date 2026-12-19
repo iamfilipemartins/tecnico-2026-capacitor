@@ -3,7 +3,7 @@
 // de cima: o seu time ataca para cima (como na prancheta da escalação) e o adversário para baixo.
 
 // a geometria do desenho (a escala, o tamanho, a câmera) é a do motor, a mesma do app
-import {DESENHO, cameraCena as camera, estufaCena, origemCena, pontoCena as ponto, redeCena} from "@jogo/motor/replay";
+import {BOLA, DESENHO, cameraCena as camera, estufaCena, origemCena, pontoCena as ponto, redeCena} from "@jogo/motor/replay";
 
 const ESC = DESENHO.esc, YM = 77.2 * ESC, LARG = DESENHO.larg, ALT = DESENHO.alt;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z", MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
@@ -25,6 +25,16 @@ export function camisa(papel, cores, d, clip = "repCam") {
   const corpo = gk ? cores.gol : c1, manga = gk ? escurecer(cores.gol, .72) : c2;
   return `${abre}<path d="${CAM}" fill="${corpo}"/><path d="${MANGAS}" fill="${manga}"/>` + (gk ? `<path d="M6.7 12h10.6v2.2H6.7Z" fill="${manga}"/>` : "") + `<path d="${GOLA}" fill="none" stroke="${gk ? c1 : c2}" stroke-width="1.6"/>${CONTORNO}`;
 }
+// a bola (o desenho do motor, BOLA): branca, mais clara em cima à esquerda, com os gomos pretos e as costuras recortados no
+// círculo dela, a sombra na borda, um brilho e a borda preta fina, quase imperceptível. Em volta de (0,0), com o raio
+// DESENHO.bola. bolaDefs(id): o recorte e os gradientes que bolaSVG(id) usa (id: o começo dos nomes, um para cada SVG)
+export const bolaDefs = id => `<clipPath id="${id}Cl"><circle r="${DESENHO.bola}"/></clipPath>` +
+  `<radialGradient id="${id}Luz" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f3f5f4"/><stop offset="1" stop-color="#c8cfcc"/></radialGradient>` +
+  `<radialGradient id="${id}Sombra" cx=".36" cy=".3" r=".85"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>`;
+export const bolaSVG = id => `<circle r="${DESENHO.bola}" fill="url(#${id}Luz)"/><g clip-path="url(#${id}Cl)"><path d="${BOLA.gomos}" fill="#1c1c1c"/>` +
+  `<path d="${BOLA.costuras}" fill="none" stroke="#1c1c1c" stroke-width=".07"/><path d="${BOLA.beiras}" fill="none" stroke="#a7aeab" stroke-width=".05"/></g>` +
+  `<circle r="${DESENHO.bola}" fill="url(#${id}Sombra)"/><ellipse cx="-.66" cy="-.74" rx=".27" ry=".15" transform="rotate(-42 -.66 -.74)" fill="#fff" opacity=".8"/>` +
+  `<circle r="${DESENHO.bola}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".08"/>`;
 /** o desenho da cena no começo dela (só elementos de texto: cabe dentro de um botão). numeros e rotulos: o que escrever
  *  na camisa e junto dela, pela chave do ator; inv: o gol é do adversário (o ataque vai para baixo); rodape: o texto da
  *  faixa embaixo do campo; desenhos: o desenho da camisa 1 de quem ataca (at) e de quem defende (def), o de desenhoCamisa
@@ -44,9 +54,9 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
     return `<g class="at p-${a.papel}" data-k="${a.k}" style="transform:translate(${x}px,${y}px)"><ellipse cy="3.5" rx="2.9" ry=".95" fill="rgba(0,0,0,.2)"/>${camisa(a.papel, rot.cores, d)}` +
       (n != null ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(n)}</text>` : "") + (nome ? `<text class="nm" y="${a.papel === "g" && !inv ? -5.1 : 6.9}">${esc(nome)}</text>` : "") + `</g>`;
   };
-  const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]), bola = c => `<g class="${c}" style="transform:translate(${bx}px,${by}px)"><circle r="1.35" fill="#fff" stroke="#16301f" stroke-width=".35"/><path d="M0-.62.59-.19.36.5H-.36L-.59-.19Z" fill="#16301f"/></g>`;
+  const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]), bola = c => `<g class="${c}" style="transform:translate(${bx}px,${by}px)">${bolaSVG("repBola")}</g>`;
   return `<span class="repq"><svg class="repsvg" viewBox="${origemCena(inv).join(" ")} ${LARG} ${ALT}" aria-hidden="true">` +
-    `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern></defs>` +
+    `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern>${bolaDefs("repBola")}</defs>` +
     // de baixo para cima: o campo, a sombra da bola, a bola dentro do gol, a rede, os jogadores e a bola em campo (por cima
     // de todos). Quando a bola cruza a linha, ela passa a ser a de dentro do gol, que a rede cobre (malha e borda)
     `<g class="cam" style="transform:${vista(inv, camera(rot, inv)[0])}">${noGol}${linhas}</g>` +

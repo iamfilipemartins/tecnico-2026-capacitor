@@ -929,6 +929,23 @@ export function quadroEm(rot: Pick<Roteiro, "atores" | "bola">, t: number): {ato
  *  do meio-campo; lado: a sobra de cada lado; bola: o raio da bola; dentro: o tamanho dela dentro do gol (menor) */
 export const DESENHO = {esc: 0.86, larg: 106, alt: 74.5, atras: 6.2, sobra: 1.9, lado: 3, bola: 1.35, dentro: 0.85} as const;
 const FUNDO_D = CAMPO.fundo * DESENHO.esc, cent = (v: number) => Math.round(v * 100) / 100;
+/** o desenho da bola, em volta de (0,0) e com raio DESENHO.bola (quem desenha recorta no círculo dela): gomos, os pretos
+ *  (o pentágono do meio e os cinco da borda, com um vértice virado para o meio, que o círculo corta); costuras, as retas
+ *  pretas que saem do pentágono do meio até os da borda; beiras, a beira de cada hexágono entre dois gomos da borda (a
+ *  costura clara). As cores, a luz e a sombra ficam com quem desenha */
+export const BOLA = (() => {
+  const RG = 0.47, D = 1.42, m = (v: number) => Math.round(v * 1000) / 1000;
+  const no = (cx: number, cy: number, r: number, graus: number) => [m(cx + r * Math.cos(graus * Math.PI / 180)), m(cy + r * Math.sin(graus * Math.PI / 180))];
+  const centro = (k: number) => no(0, 0, D, -90 + k * 72), vertice = (k: number, j: number) => { const [x, y] = centro(k); return no(x, y, RG, 90 + k * 72 + j * 72); };
+  const pent = (pts: number[][]) => `M${pts.map(p => p.join(" ")).join("L")}Z`;
+  let gomos = pent([0, 1, 2, 3, 4].map(k => no(0, 0, RG, -90 + k * 72))), costuras = "", beiras = "";
+  for (let k = 0; k < 5; k++) {
+    gomos += pent([0, 1, 2, 3, 4].map(j => vertice(k, j)));
+    costuras += `M${no(0, 0, RG, -90 + k * 72).join(" ")}L${vertice(k, 0).join(" ")}`;
+    beiras += `M${vertice(k, 4).join(" ")}L${vertice(k + 1, 1).join(" ")}`;
+  }
+  return {gomos, costuras, beiras};
+})();
 /** a rede no desenho, nas medidas do campo (y negativo: atrás da linha): o chão do gol (fechado, para pintar a malha) e o
  *  contorno (as laterais e o fundo). b: quanto o fundo estufa no ponto x (a curva vai até 3,2 para cada lado dele) */
 export function redeCena(x = 50, b = 0): {chao: string; contorno: string} {
