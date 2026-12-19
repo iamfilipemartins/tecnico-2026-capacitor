@@ -1,0 +1,77 @@
+// Campinho ao vivo: o campo inteiro, deitado, logo abaixo do placar, com os 22 nas camisas da partida e a bola. Onde cada um
+// está vem do motor (@jogo/motor/campo, quadroDoCampo: a posse, a pressão, a estratégia e os lances do minuto); aqui só se
+// desenha. A cada minuto a tela recebe o quadro novo e desliza até ele no tempo de um minuto do relógio, o que dá o
+// movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro.
+import {G} from "../estado.js";
+import {REPLAY_GOL} from "@jogo/motor/data/base";
+import {CAMPINHO, quadroDoCampo} from "@jogo/motor/campo";
+import {coresDaCena} from "@jogo/motor/replay";
+import {msPorMinuto} from "@jogo/motor/aovivo";
+import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
+import {esc, nomeC} from "@jogo/motor/texto";
+import {$, swJogo} from "./base.js";
+import {camisa, corTxt} from "./replay.js";
+
+const {larg: W, alt: H} = CAMPINHO, ESCALA = .62;
+/** o campinho aparece na versão com replay, se o técnico não o desligou */
+export const campinhoLigado = () => REPLAY_GOL && !G.semCampo;
+
+// as linhas do campo (medidas de um campo de 105 × 68, na escala do desenho: 100 × 64)
+function linhas() {
+  const {area: [ax, ay], pequena: [px, py], gol, marca, raio} = CAMPINHO, m = H / 2;
+  const lado = inv => { const X = v => inv ? W - v : v, s = inv ? -1 : 1;
+    return `M${X(0)} ${m - ay / 2}H${X(ax)}V${m + ay / 2}H${X(0)}M${X(0)} ${m - py / 2}H${X(px)}V${m + py / 2}H${X(0)}` +
+      `M${X(ax)} ${m - 7.3}A${raio} ${raio} 0 0 ${inv ? 0 : 1} ${X(ax)} ${m + 7.3}` +
+      `M${X(0)} ${m - gol / 2}H${X(0) - s * 1.8}V${m + gol / 2}H${X(0)}`; };
+  const faixas = Array.from({length: 10}, (_, k) => k % 2 ? `<rect x="${k * 10}" y="0" width="10" height="${H}" fill="rgba(255,255,255,.035)"/>` : "").join("");
+  return `<rect x="-3" y="-3" width="${W + 6}" height="${H + 6}" rx="2" fill="#2f7a3d"/>${faixas}` +
+    `<path d="M0 0H${W}V${H}H0ZM${W / 2} 0V${H}${lado(false)}${lado(true)}" fill="none" stroke="rgba(255,255,255,.6)" stroke-width=".35"/>` +
+    `<circle cx="${W / 2}" cy="${m}" r="${raio}" fill="none" stroke="rgba(255,255,255,.6)" stroke-width=".35"/>` +
+    [W / 2, marca, W - marca].map(x => `<circle cx="${x}" cy="${m}" r=".45" fill="rgba(255,255,255,.7)"/>`).join("");
+}
+// a moldura: o campo, a camada dos jogadores e a bola; embaixo, quem ataca para que lado
+export function campinhoHTML(P) {
+  if (!campinhoLigado()) return "";
+  return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
+    `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath></defs>${linhas()}` +
+    `<g class="cpj"></g><g class="cpb"><circle r=".95" fill="#fff" stroke="#16301f" stroke-width=".3"/></g></svg>` +
+    `<p class="cpleg"><span>${swJogo(P.h, P.a, P.h)}${esc(nomeC(P.h))} <i>→</i></span><span><i>←</i> ${esc(nomeC(P.a))}${swJogo(P.h, P.a, P.a)}</span></p></div>`;
+}
+// as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
+const MARCA = {
+  am: `<rect x="-.75" y="-4.6" width="1.5" height="2.1" rx=".2" fill="#f2c94c" stroke="#0005" stroke-width=".15"/>`,
+  vm: `<rect x="-.75" y="-4.6" width="1.5" height="2.1" rx=".2" fill="#e03b3b" stroke="#0005" stroke-width=".15"/>`,
+  les: `<path d="M-.35-4.8h.7v.75h.75v.7h-.75v.75h-.7v-.75h-.75v-.7h.75Z" fill="#e03b3b" stroke="#fff" stroke-width=".18"/>`,
+  ent: `<path d="M0-5 1-3.5H-1Z" fill="#5fd38a" stroke="#0005" stroke-width=".15"/>`};
+// o desenho de um jogador: a camisa (do goleiro, ou do time, com as listras da camisa 1) e o número
+function jogadorSVG(P, j, cores) {
+  const gk = j.s === "G", papel = gk ? "g" : j.l === "h" ? "a" : "d", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h;
+  const um = j.l === "h" ? c.um.at : c.um.def, d = !gk && um ? desenhoCamisa(um) : null, p = G.P[j.id];
+  const tinta = corTxt(gk ? c.gol : d && corPeito(um) || (j.l === "h" ? c.at : c.def)[0]);
+  const borda = d ? ` style="paint-order:stroke;stroke:${tinta === "#fff" ? "#111" : "#fff"};stroke-width:.7px"` : "";
+  return `<g transform="scale(${ESCALA})">${camisa(papel, c, d, "cpCam")}${p?.cam ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(p.cam)}</text>` : ""}</g>`;
+}
+/** o campinho no minuto m: cria quem chegou, tira quem saiu e manda cada um (e a bola) para o lugar do quadro novo */
+export function campinhoNaTela(P, m, esconder) {
+  const raiz = $("vivoCampo"); if (!raiz) return;
+  raiz.hidden = !!esconder; if (esconder) return;
+  if (raiz.dataset.m === String(m)) return;
+  const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
+  const q = quadroDoCampo(G, P, m), jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");
+  // o deslize dura um minuto do relógio; parado em 4x, com movimento reduzido e no primeiro quadro
+  const parado = primeiro || (G.vel || 1) >= 4 || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  raiz.style.setProperty("--cpT", parado ? "0ms" : `${msPorMinuto(G)}ms`);
+  const cores = {h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}, vivos = new Set();
+  for (const j of q.jog) {
+    vivos.add(String(j.id));
+    let el = jg.querySelector(`[data-id="${j.id}"]`);
+    if (!el) { el = document.createElementNS("http://www.w3.org/2000/svg", "g"); el.setAttribute("class", "cj"); el.dataset.id = j.id; el.style.transition = "none"; el.innerHTML = jogadorSVG(P, j, cores) + `<g class="mk"></g><text class="cn" y="4.6"></text>`; jg.appendChild(el); el.style.transform = `translate(${j.x}px,${j.y}px)`; el.getBoundingClientRect(); el.style.transition = ""; }
+    el.style.transform = `translate(${j.x}px,${j.y}px)`;
+    el.classList.toggle("sai", j.marca === "vm");
+    const mk = el.querySelector(".mk"), k = j.marca || ""; if (mk.dataset.k !== k) { mk.dataset.k = k; mk.innerHTML = k ? MARCA[k] : ""; }
+    const nome = q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : "", cn = el.querySelector(".cn"); if (cn.textContent !== nome) cn.textContent = nome;
+  }
+  for (const el of [...jg.children]) if (!vivos.has(el.dataset.id)) el.remove();
+  bola.style.transform = `translate(${q.bola.x}px,${q.bola.y}px)`;
+  raiz.classList.toggle("ataque", q.ataque);
+}

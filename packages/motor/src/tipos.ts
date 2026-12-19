@@ -802,6 +802,8 @@ export interface Jogo {
   vel?: number;
   /** replay dos gols no jogo ao vivo: 0 (ou ausente) todos, 1 só os do seu time, 2 desligado */
   rep?: number;
+  /** campinho ao vivo desligado (o jogo ao vivo mostra só o placar e os lances, sem o campo animado) */
+  semCampo?: boolean;
 }
 
 /** resposta de uma ação do técnico (investir, assinar patrocínio, promover da base...): o erro (nada mudou) ou o que fez */

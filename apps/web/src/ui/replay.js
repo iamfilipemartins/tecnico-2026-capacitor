@@ -8,7 +8,7 @@ import {DESENHO, cameraCena as camera, origemCena, pontoCena as ponto} from "@jo
 const ESC = DESENHO.esc, YM = 77.2 * ESC, LARG = DESENHO.larg, ALT = DESENHO.alt;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z", MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
 const lum = h => { const n = parseInt((h || "#000000").slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
-const corTxt = h => lum(h) > .45 ? "#111" : "#fff";
+export const corTxt = h => lum(h) > .45 ? "#111" : "#fff";
 const escurecer = (h, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const r2 = v => Math.round(v * 100) / 100;
@@ -17,9 +17,9 @@ const vista = (inv, v) => { const [ox, oy] = origemCena(inv); return `translate(
 // a camisa de um ator: a do time (lisa, corpo e mangas, ou com o desenho d da camisa 1: listras, faixa diagonal, faixas no
 // peito, recortado no formato da camisa) ou a do goleiro (faixa no peito e a gola na cor do time dele)
 const GOLA = "M8.6 2.5Q12 4.7 15.4 2.5", CONTORNO = `<path d="${CAM}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".9" stroke-linejoin="round"/></svg>`;
-function camisa(papel, cores, d) {
+export function camisa(papel, cores, d, clip = "repCam") {
   const gk = papel === "g", [c1, c2] = papel === "d" || gk ? cores.def : cores.at, abre = `<svg x="-3.7" y="-4" width="7.4" height="7.4" viewBox="0 0 24 24">`;
-  if (d && !gk) return `${abre}<g clip-path="url(#repCam)">` + (d.fundo ? `<rect width="24" height="24" fill="${d.fundo}"/>` : "") +
+  if (d && !gk) return `${abre}<g clip-path="url(#${clip})">` + (d.fundo ? `<rect width="24" height="24" fill="${d.fundo}"/>` : "") +
     d.pecas.map(p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${p.cor}"/>`).join("") + (d.faixa ? `<path d="${d.faixa.d}" stroke="${d.faixa.cor}" stroke-width="${d.faixa.larg}"/>` : "") +
     (d.mangas ? `<path d="${MANGAS}" fill="${d.mangas}"/>` : "") + `</g><path d="${GOLA}" fill="none" stroke="${d.gola}" stroke-width="1.6"/>${CONTORNO}`;
   const corpo = gk ? cores.gol : c1, manga = gk ? escurecer(cores.gol, .72) : c2;

@@ -133,6 +133,8 @@ export function proximaVelocidade(G: Jogo) { G.vel = ({1: 2, 2: 4, 4: 1} as Reco
 /** replay dos gols no jogo ao vivo: de quais gols (o nome de cada opção, na ordem de G.rep) */
 export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado"] as const;
 export function escolherReplay(G: Jogo, k: number) { if (k > 0 && k < REPLAYS.length) G.rep = k; else delete G.rep; }
+/** liga ou desliga o campinho ao vivo (ligado é o normal e não fica no jogo salvo) */
+export function escolherCampinho(G: Jogo, liga: boolean) { if (liga) delete G.semCampo; else G.semCampo = true; }
 
 // ---------- carreira ----------
 

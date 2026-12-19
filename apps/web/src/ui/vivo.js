@@ -14,6 +14,7 @@ import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
 import {estVivoHTML, golNoPainel, painelVivo, pararReplay, replayNaTela} from "./painel.js";
 import {salvar} from "../save/persistencia.js";
+import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 
 // ---------- partida ao vivo: cada minuto em 0,25 s, todos os jogos da A e da B ao mesmo tempo ----------
 // As regras (relógio, pausas, festa do gol, disputa de pênaltis, apito final, trocas) estão no motor (@jogo/motor/aovivo);
@@ -82,7 +83,7 @@ export function pAoVivo() {
   // o narrador fica acima de tudo, numa faixa própria (em tela grande, acima das escalações e do jogo)
   h += `<div class="narra" id="narra" aria-live="polite" hidden></div>`;
   h += `<div class="vgrade"><aside class="vlado" id="vivoEscH"></aside><div class="vmeio">`;
-  h += `<section class="bloco vivo sec" id="vivoBox"><div class="placar"><div id="vivoPl"></div>${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><button type="button" class="rep" id="vivoRep" hidden></button><div id="vivoTroca"></div></section>`;
+  h += `<section class="bloco vivo sec" id="vivoBox"><div class="placar"><div id="vivoPl"></div>${campinhoHTML(P)}${estVivoHTML(P)}<div id="vivoPen"></div><div class="relogio" role="progressbar" aria-label="Minuto do jogo" aria-valuemin="0" aria-valuemax="90"><span id="vivoRel"></span></div><div id="vivoEv"></div><div id="vivoSt"></div></div><button type="button" class="rep" id="vivoRep" hidden></button><div id="vivoTroca"></div></section>`;
   h += `<section class="bloco sec vesc"><h2>Escalações</h2><div id="vivoEsc"></div></section></div><aside class="vlado" id="vivoEscA"></aside></div><div class="voutros lin">`;
   for (const x of d === "A" ? ["A", "B"] : ["B", "A"]) if (G.partida[x].length > (x === d ? 1 : 0)) h += `<section class="bloco sec"><h2 id="vivoT${x}"></h2><div id="vivo${x}"></div></section>`;
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo
@@ -111,6 +112,7 @@ export function atualizarVivo() {
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
   replayNaTela(P);
+  campinhoNaTela(P, m, disp);
   narrarVivo(cartaoNarrador(G, vv, performance.now()), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)

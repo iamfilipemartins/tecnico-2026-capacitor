@@ -681,3 +681,19 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .repl span:last-child{white-space:nowrap;opacity:.85}
 .orep{display:flex;flex-direction:column;gap:4px;margin:16px 0 6px;font-size:14px;font-weight:600;color:var(--muted)}
 .orep select{min-height:44px;max-width:320px;font-size:15px;font-weight:400}
+
+/* campinho ao vivo: o campo inteiro abaixo do placar, os 22 nas camisas da partida e a bola; cada quadro desliza até o
+   próximo no tempo de um minuto do relógio (--cpT) */
+.cpv{margin:10px 0 2px;border-radius:14px;overflow:hidden;background:#0f3b25;box-shadow:0 2px 0 rgba(0,0,0,.14)}
+.cpv[hidden]{display:none}
+.cpv>svg{display:block;width:100%;height:auto;aspect-ratio:106/70}
+.cpv .cj,.cpv .cpb{transition:transform var(--cpT,250ms) linear;will-change:transform}
+.cpv .cj.sai{opacity:.55}
+.cpv .nu{font:800 3.4px/1 "Big Shoulders Display",Archivo,sans-serif;text-anchor:middle}
+.cpv .cn{font:700 2.6px/1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.62);stroke-width:.8px;stroke-linejoin:round}
+.cpv .cpb circle{filter:drop-shadow(0 .25px .3px rgba(0,0,0,.5))}
+.cpleg{display:flex;justify-content:space-between;gap:10px;margin:0;padding:5px 12px 6px;font-size:12.5px;line-height:1.3;color:#cfe7d7}
+.cpleg span{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-weight:600;color:#fff}
+.cpleg i{font-style:normal;color:#cfe7d7;font-weight:400}
+.cpleg .sw{flex:none}
+@media (prefers-reduced-motion:reduce){.cpv .cj,.cpv .cpb{transition:none}}

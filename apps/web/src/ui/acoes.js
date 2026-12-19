@@ -6,7 +6,7 @@ import {aceitarContra, alternarLista, confirmarNegocio, dispensar, enviarPropost
 import {investir} from "@jogo/motor/engine/financas";
 import {liberarBase, promoverBase} from "@jogo/motor/engine/categoria-base";
 import {assinarPat} from "@jogo/motor/engine/patrocinio";
-import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, escolherReplay, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
+import {alternarAutoEscalacao, alternarEscalado, assistirCopa, assumirClube, devolverEmprestado, escalarAutomatico, escolherCapitao, escolherCobrador, escolherReplay, escolherCampinho, mudarEstrategia, mudarEstrategiaAoVivo, mudarFormacao, novaCarreira, ordemPenaltis, podeAssistirCopa, podePularPreTemporada, proximoPasso, pularPreTemporada, removerNegociacao, trazerDeVolta} from "@jogo/motor/comandos";
 import {$} from "./base.js";
 import {nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render, topo} from "./render.js";
@@ -193,6 +193,7 @@ $("painel").addEventListener("change", e => {
   if (e.target.id === "mPot") { mv.pot = +e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mOrd") { mv.ord = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "repSel") { escolherReplay(G, +e.target.value); salvar(); return; }
+  if (e.target.id === "campoSel") { escolherCampinho(G, e.target.value === "1"); salvar(); return; }
   if (e.target.id === "est") { mudarEstrategia(G, e.target.value); render(); salvar(); }
   if (e.target.id === "estVivo" && G.partida) { mudarEstrategiaAoVivo(G, e.target.value); salvar(); atualizarVivo(); }
   if (e.target.id === "capSel") { escolherCapitao(G, e.target.value === "" ? null : +e.target.value); salvar(); render(); return; }
