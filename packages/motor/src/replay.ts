@@ -95,7 +95,7 @@ const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** a bola nos pés: à frente da camisa, do lado do gol */
 const PE = 3.4;
 /** depois do gol: a corrida da comemoração (s) */
-const CAUDA = 1.15;
+const CAUDA = 1.5;
 
 class Cena {
   atores = new Map<string, AtorCena>();
@@ -739,7 +739,7 @@ export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["core
 /** o roteiro do gol do lance i (null: o lance não é gol): a jogada da frase do narrador, com quem marcou, quem deu o
  *  passe, o goleiro e, no resto da cena, quem estava em campo */
 // A cena é escrita em segundos "de jogo" e mostrada mais devagar, para dar tempo de acompanhar a jogada.
-export const RITMO = 1.35;
+export const RITMO = 1.7;
 
 export function roteiroGol(G: Jogo, P: Partida, i: number): Roteiro | null {
   const e = P.ev[i]; if (!e || e[1] !== "gol") return null;
@@ -755,7 +755,7 @@ export function roteiroGol(G: Jogo, P: Partida, i: number): Roteiro | null {
   return {...cena, i, l, cores: coresDaCena(P, l)};
 }
 /** depois da cobrança: o tempo de ver no que deu (s) */
-const CAUDA_COB = 0.8;
+const CAUDA_COB = 1.1;
 /** a cena de uma cobrança da disputa (sem o elenco): fim, como termina; v, o jeito da batida (as do pênalti de jogo;
  *  nos erros, "alto" é a bola isolada por cima e "desloca", a trave com o goleiro do outro lado) */
 export function montarCobranca(fim: FimCobranca, v: string, sd: number): Omit<Roteiro, "i" | "l" | "cores"> {

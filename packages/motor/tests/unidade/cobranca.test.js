@@ -13,7 +13,7 @@ test("cada cobrança fecha e termina como deve", () => {
     const cena = R.montarCobranca(fim, v, sd * 7919), onde = `${fim} ${v} ${sd}`, {atores, bola, tGol, dur} = cena;
     expect(cena.fim, onde).toBe(fim);
     expect(atores.map(a => a.papel).sort(), onde).toEqual(["a", "g"]);
-    expect(dur, onde).toBeGreaterThan(1800); expect(dur, onde).toBeLessThan(4200);
+    expect(dur, onde).toBeGreaterThan(2600); expect(dur, onde).toBeLessThan(5600);
     expect(tGol, onde).toBeGreaterThan(0.3); expect(tGol, onde).toBeLessThan(0.8);
     for (const a of atores) for (let j = 0; j < a.q.length; j++) {
       const [t, x, y] = a.q[j];

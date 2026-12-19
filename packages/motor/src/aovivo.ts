@@ -55,7 +55,11 @@ export interface AoVivo {
   semReplay?: boolean;
   /** disputa de pênaltis: a cobrança (posição em P.pen.seq) cuja cena já passou; o resultado dela vem em seguida */
   penCena?: number;
+  /** disputa de pênaltis: disparos que ainda faltam da pausa para ler o comentário, depois da cena de uma cobrança */
+  penLer?: number;
 }
+/** com cena, a cobrança seguinte espera mais estes disparos do relógio (além de MIN_COBRANCA) para o comentário ser lido */
+export const LER_COBRANCA = 4;
 /** estado da tela ao abrir o jogo: parado até o relógio começar */
 export const novoAoVivo = (): AoVivo => ({pausa: "retomar", painel: false, sel: null, gol: null, intPend: false, golP: null, golN: 0});
 
@@ -185,7 +189,9 @@ export function iniciarDisputa(G: Jogo): boolean {
 export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida, agora = 0): Passo {
   const n = P.pen!.seq!.length, revela = (): Passo => { P.penK = P.penK! + 1; return {o: "cobranca", gol: null, salvar: P.penK % 4 === 0}; };
   // a cena da cobrança acabou (ou foi pulada): o resultado dela aparece já
-  if (vv.penCena === P.penK && P.penK! < n) { vv.penCena = undefined; return revela(); }
+  if (vv.penCena === P.penK && P.penK! < n) { vv.penCena = undefined; vv.penLer = LER_COBRANCA; return revela(); }
+  // depois de uma cena, um tempo a mais para ler o comentário antes da cobrança seguinte
+  if (vv.penLer) { vv.penLer--; return NADA; }
   P.penT = (P.penT || 0) + 1;
   if (P.penT % MIN_COBRANCA) return NADA;
   if (P.penK! < n) {
@@ -204,7 +210,7 @@ export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida, agora = 0): Passo 
 /** pular a disputa: vai direto ao resultado (apito final); false se não há disputa */
 export function pularDisputa(G: Jogo, vv: AoVivo): boolean {
   const P = minhaPartida(G); if (!P || !P.pen) return false;
-  P.penK = P.pen.seq!.length; vv.penCena = undefined; vv.gol = null; apitoFinal(G, vv);
+  P.penK = P.pen.seq!.length; vv.penCena = undefined; vv.penLer = 0; vv.gol = null; apitoFinal(G, vv);
   return true;
 }
 
