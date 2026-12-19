@@ -58,8 +58,9 @@ export interface Roteiro {
    *  listras e faixas dela, desenhoCamisa); null, o visitante que trocou de camisa: lisa, nas cores dadas */
   cores: {at: CoresCamisa; def: CoresCamisa; gol: string; um: {at: Sigla | null; def: Sigla | null}};
 }
-/** medidas do campo da cena, para quem desenha */
-export const CAMPO = {fundo: 77.2, gol: [44.62, 55.38], rede: 3.4, area: [20.35, 79.65, 24.26], pequena: [36.53, 63.47, 8.09], marca: 16.18, raio: 13.46} as const;
+/** medidas do campo da cena, para quem desenha. rede: a profundidade do gol, mais funda que a de verdade (a bola é
+ *  desenhada bem maior que a de verdade, e assim cabe inteira lá dentro) */
+export const CAMPO = {fundo: 77.2, gol: [44.62, 55.38], rede: 5.4, area: [20.35, 79.65, 24.26], pequena: [36.53, 63.47, 8.09], marca: 16.18, raio: 13.46} as const;
 
 // ---------- as jogadas de cada frase ----------
 // Na mesma ordem das listas de NARRA.gol. Cada jogada: como a bola chega a quem marca, o que ele faz com ela (se faz) e
@@ -571,7 +572,8 @@ function chute(c: Ctx, tipo: string, dest: string, gk = "") {
     : dest === "bx" ? (c.r("bx") < 0.5 ? 46.6 : 53.4) : c.r("canto") < 0.5 ? perto : longe;
   const alto = dest === "ang" || dest === "angz" || dest === "alto", d = dist(bx, by, gx, 0);
   const dur = tipo === "cab" ? 0.34 : tipo === "peixe" ? 0.28 : Math.max(0.18, d / VEL[tipo]);
-  const g = C.em("g", t0), modo = gk || c.gk, tL = t0 + dur * by / (by + CAMPO.rede * 0.75);
+  // o ritmo do chute: o tempo até a linha conta 2,55 de caminho além dela
+  const g = C.em("g", t0), modo = gk || c.gk, tL = t0 + dur * by / (by + 2.55);
   C.toque(t0);
   if (tipo !== "desvio") abre(c, t0, bx, by, gx, 0);
   if (tipo === "peixe") C.vai("a", t0, t0 + 0.22, c.x + (gx - c.x) * 0.3, c.y - 4.5, "out");
@@ -625,7 +627,7 @@ function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto,
     const fx = alto ? entre(gx, CAMPO.gol[0] + 1, CAMPO.gol[1] - 1) : lado < 0 ? CAMPO.gol[0] - 2.2 : CAMPO.gol[1] + 2.2;
     if (modo === "sai") sai(); else C.vai("g", t0 + 0.07, tL + 0.08, lerp(g[0], gx, 0.45), 2.3, "out");
     C.bolaVai(t0, tL, fx, 0, pico, alto ? 1.25 : hL); C.tGol = tL; C.gx = fx; C.alto = alto;
-    C.bolaVai(tL, tL + 0.3, fx + (fx - 50) * 0.15, -5.4, 0, alto ? 1.25 : 0);
+    C.bolaVai(tL, tL + 0.3, fx + (fx - 50) * 0.15, PRA_FORA, 0, alto ? 1.25 : 0);
   } else {  // o goleiro já foi; o defensor mais perto chega antes da bola e tira em cima da linha
     const tS = lerp(t0, tL, 0.92), lx = lerp(bx, gx, 0.97);
     if (modo === "sai") sai(); else C.vai("g", t0 + 0.03, tS, lerp(g[0], gx, 0.4), 2.6, "out");
@@ -646,11 +648,20 @@ function lamenta(C: Cena) {
   const t = C.tGol + 0.15, [ax, ay] = C.em("a", t);
   C.vai("a", t, t + 0.55, ax + (ax < 50 ? -1.5 : 1.5), ay + 2.4, "out");
 }
-// a bola morre na rede
+// a bola que sai pela linha de fundo (ao lado do gol ou por cima dele) vai até depois do fundo da rede
+const PRA_FORA = -(CAMPO.rede + 0.6);
+// a bola morre na rede: cruza a linha entre as traves sem encostar nelas (do jeito que é desenhada, grande), vai até o
+// fundo (a rede estufa ali; ver estufaCena) e cai lá dentro, encostada na rede. Dentro do gol ela é desenhada menor
+// (DESENHO.dentro), e também não encosta nas traves
 function rede(C: Cena, gx: number, alto: boolean) {
-  const t = C.tGol;
-  C.bolaVai(t, t + 0.07, gx + (gx - 50) * 0.08, -2.7, 0, alto ? 0.45 : 0); C.bolaVai(t + 0.07, t + 0.4, gx + (gx - 50) * 0.05, -1.9);
-  C.gx = gx; C.alto = alto;
+  const t = C.tGol, [p0, p1] = CAMPO.gol, {bola: rb, dentro, esc} = DESENHO, x = entre(gx, p0 + rb + 0.2, p1 - rb - 0.2);
+  // o fim do chute vai um pouco para dentro: a correção cresce do último toque até a linha
+  const tq = Math.max(0, ...C.toques.filter(q => q < t - 1e-3));
+  if (x !== gx) for (const p of C.bola) if (p[0] > tq && p[0] <= t + 1e-6) p[1] += (x - gx) * (p[0] - tq) / (t - tq || 1);
+  const naRede = (v: number) => entre(v, p0 + rb * dentro + 0.2, p1 - rb * dentro - 0.2);
+  C.bolaVai(t, t + 0.07, naRede(x + (x - 50) * 0.08), -(CAMPO.rede - 0.25), 0, alto ? 0.15 : 0);
+  C.bolaVai(t + 0.07, t + 0.4, naRede(x + (x - 50) * 0.05), -(CAMPO.rede - rb * dentro / esc - 0.15));
+  C.gx = x; C.alto = alto;
 }
 
 // ---------- pênalti e falta: a cena inteira ----------
@@ -682,11 +693,11 @@ function penalti(c: Ctx, v: string, so = false, fim: FimCobranca = "gol") {
     } else if (v === "alto") {  // isolou: por cima do gol
       const tF = t0 + 0.2; mergulho(cx, t0 + 0.03, 0.45);
       C.bolaVai(t0, tF, lerp(50, cx, 0.5), 0, 0, 1.25); C.tGol = tF; C.gx = lerp(50, cx, 0.5); C.alto = true;
-      C.bolaVai(tF, tF + 0.3, lerp(50, cx, 0.6), -5.4, 0, 1.25);
+      C.bolaVai(tF, tF + 0.3, lerp(50, cx, 0.6), PRA_FORA, 0, 1.25);
     } else {  // para fora, rente à trave
       const fx = cx < 50 ? CAMPO.gol[0] - 2.3 : CAMPO.gol[1] + 2.3, tF = t0 + 0.22; mergulho(cx, t0 - 0.01, 0.85);
       C.bolaVai(t0, tF, fx, 0); C.tGol = tF; C.gx = fx;
-      C.bolaVai(tF, tF + 0.3, fx + (fx - 50) * 0.25, -5.4);
+      C.bolaVai(tF, tF + 0.3, fx + (fx - 50) * 0.25, PRA_FORA);
     }
     return;
   }
@@ -915,9 +926,28 @@ export function quadroEm(rot: Pick<Roteiro, "atores" | "bola">, t: number): {ato
 // ---------- a cena no desenho: as mesmas contas na versão web e no app ----------
 /** o desenho da cena: a largura do motor (0 a 100) e a profundidade um pouco achatada (esc), como na prancheta. larg e
  *  alt: o tamanho do desenho inteiro (a metade do campo e as sobras); atras: quanto aparece atrás do gol; sobra: depois
- *  do meio-campo; lado: a sobra de cada lado */
-export const DESENHO = {esc: 0.86, larg: 106, alt: 74.5, atras: 6.2, sobra: 1.9, lado: 3} as const;
+ *  do meio-campo; lado: a sobra de cada lado; bola: o raio da bola; dentro: o tamanho dela dentro do gol (menor) */
+export const DESENHO = {esc: 0.86, larg: 106, alt: 74.5, atras: 6.2, sobra: 1.9, lado: 3, bola: 1.35, dentro: 0.85} as const;
 const FUNDO_D = CAMPO.fundo * DESENHO.esc, cent = (v: number) => Math.round(v * 100) / 100;
+/** a rede no desenho, nas medidas do campo (y negativo: atrás da linha): o chão do gol (fechado, para pintar a malha) e o
+ *  contorno (as laterais e o fundo). b: quanto o fundo estufa no ponto x (a curva vai até 3,2 para cada lado dele) */
+export function redeCena(x = 50, b = 0): {chao: string; contorno: string} {
+  const [p0, p1] = CAMPO.gol, D = -CAMPO.rede, a = cent(Math.max(p0, x - 3.2)), c = cent(Math.min(p1, x + 3.2));
+  const meio = `V${D}H${a}Q${cent(x)} ${cent(D - 2 * b)} ${c} ${D}H${p1}V0`;
+  return {chao: `M${p0} 0${meio}Z`, contorno: `M${p0} 0${meio}`};
+}
+/** a rede que estufa quando a bola bate no fundo: onde (x) e os quadros [t, b] de quanto (b, como em redeCena); null
+ *  quando a bola não entra (a chance perdida, a cobrança perdida). Estufa quando a bola chega ao fundo, volta e fica um
+ *  pouco marcada onde ela parou */
+export function estufaCena(rot: Pick<Roteiro, "bola" | "tGol" | "fim">): {x: number; q: [number, number][]} | null {
+  if (rot.fim && rot.fim !== "gol") return null;
+  const j = rot.bola.findIndex(p => p[0] >= rot.tGol - 1e-6), H = rot.bola[j + 1], R = rot.bola[j + 2] ?? H;
+  if (j < 0 || !H || H[2] >= 0) return null;
+  // a rede começa a estufar quando a borda da bola chega ao fundo
+  const raio = DESENHO.bola * DESENHO.dentro / DESENHO.esc, g = rot.tGol, tE = g + (H[0] - g) * entre((CAMPO.rede - raio) / -H[2], 0, 1), tH = H[0], tR = R[0];
+  const q: [number, number][] = [[0, 0], [tE, 0], [tH, 1.35], [tH + (tR - tH) * 0.3, 0.55], [tH + (tR - tH) * 0.65, 0.8], [tR, 0.3], [1, 0.3]];
+  return {x: H[1], q: q.filter((p, k) => k === 0 || p[0] > q[k - 1][0] + 1e-6).map(([t, b]) => [Math.round(t * 1e4) / 1e4, b])};
+}
 /** um ponto do campo no desenho; inv: o ataque vai para baixo (o gol do adversário) */
 export const pontoCena = (inv: boolean, x: number, y: number): [number, number] => inv ? [cent(100 - x), cent(FUNDO_D - y * DESENHO.esc)] : [cent(x), cent(y * DESENHO.esc)];
 /** o canto de cima, à esquerda, do desenho inteiro */

@@ -29,6 +29,11 @@ test("cada cobrança fecha e termina como deve", () => {
     if (fim === "gol") {  // cruza a linha entre as traves e morre na rede
       expect(Math.abs(naHora[1]), onde).toBeLessThan(0.3); expect(naHora[0], onde).toBeGreaterThan(p0); expect(naHora[0], onde).toBeLessThan(p1);
       expect(f[2], onde).toBeLessThan(0); expect(f[2], onde).toBeGreaterThan(-R.CAMPO.rede);
+      // do jeito que é desenhada (grande; menor dentro do gol), a bola não encosta nas traves e para no fundo do gol
+      const {bola: rb, dentro} = R.DESENHO;
+      expect(naHora[0] - rb, onde).toBeGreaterThan(p0); expect(naHora[0] + rb, onde).toBeLessThan(p1);
+      expect(f[1] - rb * dentro, onde).toBeGreaterThan(p0); expect(f[1] + rb * dentro, onde).toBeLessThan(p1); expect(f[2], onde).toBeLessThan(-R.CAMPO.rede / 2);
+      expect(R.estufaCena(cena)?.x, onde).toBeCloseTo(bola.find(p => p[0] > tGol + 1e-6)[1], 5);
     } else if (fim === "def") {  // para no goleiro, antes da linha, e volta para o campo
       const ig = atores.findIndex(a => a.papel === "g"), g = R.quadroEm(cena, tGol).atores[ig];
       expect(naHora[1], onde).toBeGreaterThan(0.5); expect(Math.hypot(g[0] - naHora[0], g[1] - naHora[1]), onde).toBeLessThan(3);
@@ -39,6 +44,7 @@ test("cada cobrança fecha e termina como deve", () => {
       expect(f[2], onde).toBeLessThan(-R.CAMPO.rede);
       if (v === "alto") expect(naHora[2], onde).toBeGreaterThan(1.1); else expect(naHora[0] < p0 - 1 || naHora[0] > p1 + 1, onde).toBe(true);
     }
+    if (fim !== "gol") expect(R.estufaCena(cena), onde).toBeNull();
     // a mesma cobrança, a mesma cena
     expect(R.montarCobranca(fim, v, sd * 7919), onde).toEqual(cena);
   }

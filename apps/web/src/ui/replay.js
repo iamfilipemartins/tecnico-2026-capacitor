@@ -3,7 +3,7 @@
 // de cima: o seu time ataca para cima (como na prancheta da escalação) e o adversário para baixo.
 
 // a geometria do desenho (a escala, o tamanho, a câmera) é a do motor, a mesma do app
-import {DESENHO, cameraCena as camera, origemCena, pontoCena as ponto} from "@jogo/motor/replay";
+import {DESENHO, cameraCena as camera, estufaCena, origemCena, pontoCena as ponto, redeCena} from "@jogo/motor/replay";
 
 const ESC = DESENHO.esc, YM = 77.2 * ESC, LARG = DESENHO.larg, ALT = DESENHO.alt;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z", MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
@@ -33,8 +33,10 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
   const linhas = `<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.3" vector-effect="non-scaling-stroke">` +
     ["M0 0H100V77.2H0Z", "M20.35 0V24.26H79.65V0", "M36.53 0V8.09H63.47V0", "M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26", "M36.54 77.2A13.46 13.46 0 0 1 63.46 77.2", "M0 1.5A1.5 1.5 0 0 0 1.5 0", "M98.5 0A1.5 1.5 0 0 0 100 1.5"]
       .map(d => `<path d="${d}" vector-effect="non-scaling-stroke"/>`).join("") + `</g><circle cx="50" cy="16.18" r=".55" fill="rgba(255,255,255,.6)"/>`;
-  const gol = `<g class="rede"><rect x="44.62" y="-3.4" width="10.76" height="3.4" fill="rgba(255,255,255,.14)"/><rect x="44.62" y="-3.4" width="10.76" height="3.4" fill="url(#repRede)"/>` +
-    `<path d="M44.62 0V-3.4H55.38V0" fill="none" stroke="rgba(255,255,255,.85)" stroke-width=".35"/></g><path d="M44.62 0H55.38" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`;
+  // a rede (o fundo dela estufa onde a bola bate: animarCena redesenha o chão e o contorno)
+  const es = perdeu(rot) ? null : estufaCena(rot), r = redeCena(es?.x);
+  const gol = `<g class="rede"><path class="ch" d="${r.chao}" fill="rgba(255,255,255,.14)"/><path class="ch" d="${r.chao}" fill="url(#repRede)"/>` +
+    `<path class="ct" d="${r.contorno}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width=".35"/></g><path d="M44.62 0H55.38" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`;
   const ator = a => {
     const [x, y] = ponto(inv, a.q[0][1], a.q[0][2]), gk = a.papel === "g", lado = a.papel === "d" || gk ? "def" : "at", d = gk ? null : desenhos[lado], n = numeros[a.k], nome = rotulos[a.k];
     // o número na cor que se lê no peito; nas camisas com desenho, com um contorno na cor oposta
@@ -44,16 +46,19 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
   };
   const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]);
   return `<span class="repq"><svg class="repsvg" viewBox="${origemCena(inv).join(" ")} ${LARG} ${ALT}" aria-hidden="true">` +
-    `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern></defs>` +
+    `<defs><clipPath id="repCam"><path d="${CAM}"/></clipPath><pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern>` +
+    `<pattern id="repMalha" width=".8" height=".8" patternUnits="userSpaceOnUse"><path d="M0 0L.8 .8M.8 0L0 .8" stroke="rgba(22,48,31,.5)" stroke-width=".13"/></pattern></defs>` +
     `<g class="cam" style="transform:${vista(inv, camera(rot, inv)[0])}"><g transform="${inv ? `translate(100 ${r2(YM)}) scale(-1 -${ESC})` : `scale(1 ${ESC})`}">${linhas}${gol}</g>` +
     rot.atores.map(ator).join("") +
     `<ellipse class="sb" rx="1.25" ry=".8" fill="rgba(0,0,0,.3)" style="transform:translate(${bx}px,${by + .9}px)"/>` +
-    `<g class="bl" style="transform:translate(${bx}px,${by}px)"><circle r="1.35" fill="#fff" stroke="#16301f" stroke-width=".35"/><path d="M0-.62.59-.19.36.5H-.36L-.59-.19Z" fill="#16301f"/></g></g></svg>` +
+    `<g class="bl" style="transform:translate(${bx}px,${by}px)"><circle r="1.35" fill="#fff" stroke="#16301f" stroke-width=".35"/><path d="M0-.62.59-.19.36.5H-.36L-.59-.19Z" fill="#16301f"/>${es ? `<circle class="ml" r="1.35" fill="url(#repMalha)" opacity="0"/>` : ""}</g></g></svg>` +
     `<span class="repgol${perdeu(rot) ? " erro" : ""}"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
 }
 
+// o valor num instante t de quadros [t, valor] (entre dois quadros, na linha reta)
+const valorEm = (q, t) => { for (let j = q.length - 1; j >= 0; j--) if (t >= q[j][0]) { const n = q[j + 1]; return n ? q[j][1] + (n[1] - q[j][1]) * (t - q[j][0]) / (n[0] - q[j][0]) : q[j][1]; } return q[0][1]; };
 // quadros de animação: os do roteiro, mais um no fim (sem ele, a animação voltaria ao começo no último trecho)
-// cobrança perdida da disputa de pênaltis: a rede não estufa
+// a bola não entrou (a grande chance, o pênalti perdido, a cobrança perdida da disputa): a rede não estufa
 const perdeu = rot => !!rot.fim && rot.fim !== "gol";
 const quadros = (q, estilo) => { const k = q.map(p => ({offset: p[0], ...estilo(p)})); if (k[k.length - 1].offset < 1) k.push({...k[k.length - 1], offset: 1}); return k; };
 /** anima a cena desenhada por cenaSVG dentro de raiz. dur: quanto a cena dura (ms); desde: quanto dela já passou (a tela
@@ -62,15 +67,25 @@ export function animarCena(raiz, rot, {inv = false, dur, desde = 0, aoGol} = {})
   const op = {duration: dur, fill: "both", easing: "linear"}, anims = [], T = (x, y, mais = "") => `translate(${x}px,${y}px)${mais}`;
   const anima = (el, k) => { if (el) { const a = el.animate(k, op); a.currentTime = desde; anims.push(a); } };
   for (const a of rot.atores) anima(raiz.querySelector(`.at[data-k="${a.k}"]`), quadros(a.q, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(x, y)}; }));
-  // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca
-  anima(raiz.querySelector(".bl"), quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(x, r2(y - p[3] * 1.6), ` scale(${r2(1 + p[3] * .55)})`)}; }));
-  anima(raiz.querySelector(".sb"), quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(r2(x + p[3] * 1.2), r2(y + .9 + p[3] * 1.4)), opacity: r2(1 - p[3] * .45)}; }));
+  // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca. Dentro do gol, a bola fica menor e a malha
+  // da rede aparece por cima dela
+  const es = perdeu(rot) ? null : estufaCena(rot), dentro = p => es && p[2] < 0 ? DESENHO.dentro : 1;
+  anima(raiz.querySelector(".bl"), quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(x, r2(y - p[3] * 1.6), ` scale(${r2((1 + p[3] * .55) * dentro(p))})`)}; }));
+  anima(raiz.querySelector(".sb"), quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(r2(x + p[3] * 1.2), r2(y + .9 + p[3] * 1.4), ` scale(${dentro(p)})`), opacity: r2(1 - p[3] * .45)}; }));
+  anima(raiz.querySelector(".ml"), quadros(rot.bola, p => ({opacity: dentro(p) < 1 ? 1 : 0})));
   anima(raiz.querySelector(".cam"), camera(rot, inv).map(v => ({offset: v[0], transform: vista(inv, v)})));
-  // na hora do gol: a rede estufa e o GOOOL! aparece
+  // na hora do gol, o GOOOL! aparece
   const g = rot.tGol, depois = s => Math.min(1, g + s * 1000 / dur);
-  if (!perdeu(rot)) anima(raiz.querySelector(".rede"), [{offset: 0, transform: "translateY(0)"}, {offset: g, transform: "translateY(0)"}, {offset: depois(.07), transform: "translateY(-1.1px)"}, {offset: depois(.3), transform: "translateY(0)"}, {offset: 1, transform: "translateY(0)"}]);
   anima(raiz.querySelector(".repgol"), [{offset: 0, opacity: 0}, {offset: g, opacity: 0}, {offset: depois(.06), opacity: 1}, {offset: 1, opacity: 1}]);
-  let aviso = 0;
+  let aviso = 0, laco = 0;
   if (aoGol && !perdeu(rot) && g * dur > desde) aviso = setTimeout(aoGol, g * dur - desde);
-  return {anims, parar() { clearTimeout(aviso); for (const a of anims) a.cancel(); }, irPara(t) { for (const a of anims) { a.pause(); a.currentTime = t * dur; } }};
+  // a rede estufa onde a bola bate: o fundo é redesenhado a cada quadro, no tempo da cena (o caminho de um path não se
+  // anima por CSS em todo navegador)
+  const fundo = es ? [...raiz.querySelectorAll(".rede .ch, .rede .ct")] : [], ref = anims[0];
+  let b0 = -1;
+  const estufa = t => { const b = r2(valorEm(es.q, t)); if (b === b0) return; b0 = b; const r = redeCena(es.x, b); for (const el of fundo) el.setAttribute("d", el.classList.contains("ct") ? r.contorno : r.chao); };
+  const anda = () => { estufa(ref.currentTime / dur); laco = ref.playState === "running" ? requestAnimationFrame(anda) : 0; };
+  if (fundo.length && ref) anda();
+  return {anims, parar() { clearTimeout(aviso); cancelAnimationFrame(laco); for (const a of anims) a.cancel(); },
+    irPara(t) { cancelAnimationFrame(laco); for (const a of anims) { a.pause(); a.currentTime = t * dur; } if (fundo.length) estufa(t); }};
 }

@@ -17,6 +17,23 @@ beforeAll(async () => {
   B = await import("../../src/data/base.ts");
 });
 const temB = g => g.endsWith(".com") || g === "pas" || g === "driAst";
+// a bola do gol, do jeito que é desenhada (DESENHO.bola de raio; menor dentro do gol): cruza a linha sem encostar nas
+// traves, não passa do fundo da rede e para lá no fundo, entre as traves; e a rede estufa onde ela bate
+function dentroDoGol(cena, onde) {
+  const [p0, p1] = R.CAMPO.gol, {bola: rb, dentro, esc} = R.DESENHO, na = R.quadroEm(cena, cena.tGol).bola, f = cena.bola[cena.bola.length - 1];
+  expect(na[0] - rb, `${onde} trave esquerda`).toBeGreaterThan(p0); expect(na[0] + rb, `${onde} trave direita`).toBeLessThan(p1);
+  for (const [t, x, y] of cena.bola) if (y < 0) {
+    expect(y, `${onde} bola em ${t}`).toBeGreaterThanOrEqual(-R.CAMPO.rede);
+    expect(x - rb * dentro, `${onde} bola em ${t}`).toBeGreaterThan(p0); expect(x + rb * dentro, `${onde} bola em ${t}`).toBeLessThan(p1);
+  }
+  expect(f[2] - rb * dentro / esc, `${onde} no fundo`).toBeLessThan(-R.CAMPO.rede + 0.3);
+  const es = R.estufaCena(cena);
+  expect(es, onde).not.toBeNull();
+  const bs = es.q.map(p => p[1]), pico = es.q[bs.indexOf(Math.max(...bs))];
+  expect(es.x, onde).toBeGreaterThan(p0); expect(es.x, onde).toBeLessThan(p1);
+  expect(es.q[0], onde).toEqual([0, 0]); expect(pico[0], onde).toBeGreaterThan(cena.tGol);
+  for (let k = 1; k < es.q.length; k++) expect(es.q[k][0], onde).toBeGreaterThan(es.q[k - 1][0]);
+}
 // o que o roteiro de uma jogada precisa cumprir, espelhado ou não
 function confere(cena, onde) {
   const {atores, bola, tGol, gx, dur, toques} = cena;
@@ -56,6 +73,7 @@ function confere(cena, onde) {
   const q = R.quadroEm(cena, tGol).bola, f = bola[bola.length - 1];
   expect(Math.abs(q[1]), onde).toBeLessThan(0.3); expect(Math.abs(q[0] - gx), onde).toBeLessThan(0.6);
   expect(f[2], onde).toBeLessThan(0); expect(f[2], onde).toBeGreaterThan(-R.CAMPO.rede);
+  dentroDoGol(cena, onde);
   // quem marca é o último do time dele a tocar na bola: está perto dela no último toque
   const ult = toques[toques.length - 1], qa = R.quadroEm(cena, ult), ia = atores.findIndex(a => a.papel === "a");
   expect(Math.hypot(qa.atores[ia][0] - qa.bola[0], qa.atores[ia][1] - qa.bola[1]), `${onde} último toque`).toBeLessThan(cena.jogada.includes("x:desvio") || cena.jogada.includes("fal:desvio") || cena.jogada.includes("fal:quica") ? 40 : 6.5);

@@ -47,6 +47,7 @@ function confere(cena, onde) {
   const q = R.quadroEm(cena, cena.tGol), [bx, by, bh] = q.bola, f = bola[bola.length - 1];
   const entrou = (x, y, h) => y < 0 && x > p0 && x < p1 && h < 1;
   expect(bola.some(([, x, y, h]) => entrou(x, y, h)), `${onde} entrou`).toBe(false);
+  expect(R.estufaCena(cena), `${onde} rede`).toBeNull();
   if (cena.fim === "def") {  // a bola para no goleiro e volta para o campo
     const g = q.atores[atores.findIndex(a => a.papel === "g")];
     expect(Math.hypot(g[0] - bx, g[1] - by), onde).toBeLessThan(3); expect(by, onde).toBeGreaterThan(0.5); expect(f[2], onde).toBeGreaterThan(4);
