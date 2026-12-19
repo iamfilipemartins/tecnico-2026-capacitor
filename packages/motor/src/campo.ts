@@ -28,6 +28,9 @@ export interface QuadroCampo {
   posse: Lado;
   /** a bola está perto da área: finalização, chance ou gol neste minuto */
   ataque: boolean;
+  /** a jogada deste quadro: a mesma nos minutos de uma jogada (LANCE minutos), única num minuto de gol ou chance. A tela
+   *  só move os jogadores e a bola quando ela muda */
+  lance: string;
 }
 
 // onde cada linha fica, de trás para a frente, no campo do mandante (x de 0 a 100)
@@ -36,6 +39,8 @@ const LINHA: Record<Setor, number> = {G: 4.5, D: 22, M: 40, A: 55};
 const ANDA: Record<Setor, number> = {G: 3, D: 15, M: 18, A: 16};
 // a estratégia empurra o time: ataque total sobe, retranca recua
 const EMPURRA: Record<string, number> = {ataque: 6, retranca: -7, posse: 2, equilibrado: 0};
+/** quantos minutos dura uma jogada no campinho: a bola troca de pé uma vez nesse tempo */
+export const LANCE = 2;
 const sorteio = (...xs: (string | number)[]) => semente(...xs) % 10000 / 10000;
 const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const arred = (v: number) => Math.round(v * 10) / 10;
@@ -53,11 +58,13 @@ function marcas(P: Partida, m: number): Map<Id, NoCampo["marca"]> {
 
 /** o campinho no minuto m do seu jogo (o minuto que acabou de passar) */
 export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
-  const sd = (...xs: (string | number)[]) => sorteio(P.h, P.a, "campo", m, ...xs);
+  // os sorteios valem para a jogada inteira (LANCE minutos); um gol ou uma chance tem a sua
+  const doMinuto = P.ev.filter(e => e[0] === m && e[1] === "gol"), chance = (P.ch || []).filter(c => c[0] === m);
+  const lance = doMinuto.length || chance.length ? `m${m}` : `t${Math.ceil(m / LANCE)}`;
+  const sd = (...xs: (string | number)[]) => sorteio(P.h, P.a, "campo", lance, ...xs);
   // pressão: a posse dos últimos minutos (0,5 é equilíbrio); quem tem mais, joga mais adiantado
   const pr = P.st?.pr ?? 0.5;
   // quem tem a bola neste minuto: sorteio pela posse recente; um gol, uma chance ou uma finalização decidem
-  const doMinuto = P.ev.filter(e => e[0] === m && e[1] === "gol"), chance = (P.ch || []).filter(c => c[0] === m);
   const posse: Lado = doMinuto.length ? doMinuto[doMinuto.length - 1][3] : chance.length ? chance[chance.length - 1][1] : sd("posse") < pr ? "h" : "a";
   const ataque = doMinuto.length > 0 || chance.length > 0 || sd("chute") < 0.18;
   const mk = marcas(P, m), jog: NoCampo[] = [];
@@ -98,5 +105,5 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   // no ataque, quem está com a bola chega perto da área
   if (d && ataque) { d.x = arred(posse === "h" ? Math.max(d.x, 76 + sd("area") * 8) : Math.min(d.x, 24 - sd("area") * 8)); d.y = arred(20 + sd("ay") * 24); }
   const bola = d ? {x: arred(entre(d.x + frente * 2.2, 0.5, 99.5)), y: arred(d.y + 1.2), dono} : {x: 50, y: 32, dono: null};
-  return {jog, bola, posse, ataque};
+  return {jog, bola, posse, ataque, lance};
 }

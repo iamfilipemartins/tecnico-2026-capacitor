@@ -1,5 +1,6 @@
 // O campinho ao vivo (src/campo.ts): minuto a minuto, todo mundo dentro do campo, quem está em campo é quem o motor diz (sem
-// os expulsos e os lesionados), a bola está com quem tem a posse, e o mesmo minuto dá sempre o mesmo quadro.
+// os expulsos e os lesionados), a bola está com quem tem a posse e troca de pé uma vez por jogada (LANCE minutos), e o
+// mesmo minuto dá sempre o mesmo quadro.
 import {beforeAll, expect, test} from "vitest";
 import {motorNovo} from "../motor.js";
 
@@ -15,12 +16,13 @@ beforeAll(async () => {
 test("o campinho de cada minuto de algumas rodadas", () => {
   globalThis.reiniciarSorte(11);
   const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G;
-  let quadros = 0, ataques = 0, marcas = 0, comGol = 0; const posse = {h: 0, a: 0};
+  let mesmo = 0, quadros = 0, ataques = 0, marcas = 0, comGol = 0; const posse = {h: 0, a: 0};
   for (let rod = 0, n = 0; rod < 3 && n < 40; n++) {
     if (C.proximoPasso(G) !== "jogo") continue;
     rod++;
     const vv = A.novoAoVivo(); A.iniciarAoVivo(vv);
     const P = G.partida.A.find(p => p.h === G.t || p.a === G.t) || G.partida.A[0];
+    let ant = null;
     for (let m = 1; m <= 90; m++) {
       Ro.rodarAte(G, m, false);
       const q = F.quadroDoCampo(G, P, m), onde = `${P.h}x${P.a} ${m}'`;
@@ -43,6 +45,9 @@ test("o campinho de cada minuto de algumas rodadas", () => {
       const gol = P.ev.filter(e => e[0] === m && e[1] === "gol").pop();
       if (gol) { comGol++; expect(q.bola.dono, onde).toBe(gol[2]); expect(gol[3] === "h" ? q.bola.x > 70 : q.bola.x < 30, onde).toBe(true); }
       expect(JSON.stringify(F.quadroDoCampo(G, P, m)), onde).toBe(JSON.stringify(q));
+      // a jogada dura LANCE minutos: na mesma jogada, a bola segue com o mesmo jogador
+      if (ant && ant.lance === q.lance) { mesmo++; expect(q.bola.dono, onde).toBe(ant.bola.dono); expect(q.posse, onde).toBe(ant.posse); }
+      ant = q;
     }
     Ro.rodarAte(G, 90, false);
     A.apitoFinal(G, vv);
@@ -51,4 +56,5 @@ test("o campinho de cada minuto de algumas rodadas", () => {
   expect(posse.h).toBeGreaterThan(40); expect(posse.a).toBeGreaterThan(40);
   expect(ataques).toBeGreaterThan(20); expect(marcas).toBeGreaterThan(0);
   void comGol;
+  expect(mesmo).toBeGreaterThan(100);
 });

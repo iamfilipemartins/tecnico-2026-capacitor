@@ -1,15 +1,16 @@
 // Campinho ao vivo: o campo inteiro, deitado, logo abaixo do placar, com os 22 nas camisas da partida e a bola. Onde cada um
 // está vem do motor (@jogo/motor/campo, quadroDoCampo: a posse, a pressão, a estratégia e os lances do minuto); aqui só se
-// desenha. A cada minuto a tela recebe o quadro novo e desliza até ele no tempo de um minuto do relógio, o que dá o
+// desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura LANCE minutos do relógio: a cada
+// jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a recebe, nesse mesmo tempo, o que dá o
 // movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, quadroDoCampo} from "@jogo/motor/campo";
+import {CAMPINHO, LANCE, quadroDoCampo} from "@jogo/motor/campo";
 import {coresDaCena} from "@jogo/motor/replay";
 import {msPorMinuto} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
-import {esc, nomeC} from "@jogo/motor/texto";
-import {$, swJogo} from "./base.js";
+import {esc} from "@jogo/motor/texto";
+import {$} from "./base.js";
 import {camisa, corTxt} from "./replay.js";
 
 const {larg: W, alt: H} = CAMPINHO, ESCALA = .62;
@@ -29,13 +30,12 @@ function linhas() {
     `<circle cx="${W / 2}" cy="${m}" r="${raio}" fill="none" stroke="rgba(255,255,255,.6)" stroke-width=".35"/>` +
     [W / 2, marca, W - marca].map(x => `<circle cx="${x}" cy="${m}" r=".45" fill="rgba(255,255,255,.7)"/>`).join("");
 }
-// a moldura: o campo, a camada dos jogadores e a bola; embaixo, quem ataca para que lado
-export function campinhoHTML(P) {
+// a moldura: o campo, a camada dos jogadores e a bola
+export function campinhoHTML() {
   if (!campinhoLigado()) return "";
   return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
     `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath></defs>${linhas()}` +
-    `<g class="cpj"></g><g class="cpb"><circle r=".95" fill="#fff" stroke="#16301f" stroke-width=".3"/></g></svg>` +
-    `<p class="cpleg"><span>${swJogo(P.h, P.a, P.h)}${esc(nomeC(P.h))} <i>→</i></span><span><i>←</i> ${esc(nomeC(P.a))}${swJogo(P.h, P.a, P.a)}</span></p></div>`;
+    `<g class="cpj"></g><g class="cpb"><circle r=".95" fill="#fff" stroke="#16301f" stroke-width=".3"/></g></svg></div>`;
 }
 // as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
 const MARCA = {
@@ -51,27 +51,30 @@ function jogadorSVG(P, j, cores) {
   const borda = d ? ` style="paint-order:stroke;stroke:${tinta === "#fff" ? "#111" : "#fff"};stroke-width:.7px"` : "";
   return `<g transform="scale(${ESCALA})">${camisa(papel, c, d, "cpCam")}${p?.cam ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(p.cam)}</text>` : ""}</g>`;
 }
-/** o campinho no minuto m: cria quem chegou, tira quem saiu e manda cada um (e a bola) para o lugar do quadro novo */
+/** o campinho no minuto m: cria quem chegou, tira quem saiu, marca os lances e, numa jogada nova, manda cada um (e a bola)
+ *  para o lugar do quadro novo */
 export function campinhoNaTela(P, m, esconder) {
   const raiz = $("vivoCampo"); if (!raiz) return;
   raiz.hidden = !!esconder; if (esconder) return;
   if (raiz.dataset.m === String(m)) return;
   const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
   const q = quadroDoCampo(G, P, m), jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");
-  // o deslize dura um minuto do relógio; parado em 4x, com movimento reduzido e no primeiro quadro
+  // na mesma jogada, ninguém sai do lugar (só entram e saem jogadores e mudam as marcas)
+  const nova = raiz.dataset.lance !== q.lance; raiz.dataset.lance = q.lance;
+  // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido e no primeiro quadro
   const parado = primeiro || (G.vel || 1) >= 4 || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  raiz.style.setProperty("--cpT", parado ? "0ms" : `${msPorMinuto(G)}ms`);
+  if (nova) raiz.style.setProperty("--cpT", parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
   const cores = {h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}, vivos = new Set();
   for (const j of q.jog) {
     vivos.add(String(j.id));
     let el = jg.querySelector(`[data-id="${j.id}"]`);
     if (!el) { el = document.createElementNS("http://www.w3.org/2000/svg", "g"); el.setAttribute("class", "cj"); el.dataset.id = j.id; el.style.transition = "none"; el.innerHTML = jogadorSVG(P, j, cores) + `<g class="mk"></g><text class="cn" y="4.6"></text>`; jg.appendChild(el); el.style.transform = `translate(${j.x}px,${j.y}px)`; el.getBoundingClientRect(); el.style.transition = ""; }
-    el.style.transform = `translate(${j.x}px,${j.y}px)`;
+    if (nova) el.style.transform = `translate(${j.x}px,${j.y}px)`;
     el.classList.toggle("sai", j.marca === "vm");
     const mk = el.querySelector(".mk"), k = j.marca || ""; if (mk.dataset.k !== k) { mk.dataset.k = k; mk.innerHTML = k ? MARCA[k] : ""; }
-    const nome = q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : "", cn = el.querySelector(".cn"); if (cn.textContent !== nome) cn.textContent = nome;
+    const nome = q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : "", cn = el.querySelector(".cn"); if (nova && cn.textContent !== nome) cn.textContent = nome;
   }
   for (const el of [...jg.children]) if (!vivos.has(el.dataset.id)) el.remove();
-  bola.style.transform = `translate(${q.bola.x}px,${q.bola.y}px)`;
+  if (nova) bola.style.transform = `translate(${q.bola.x}px,${q.bola.y}px)`;
   raiz.classList.toggle("ataque", q.ataque);
 }
