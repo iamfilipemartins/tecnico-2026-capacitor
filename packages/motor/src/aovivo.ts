@@ -10,10 +10,10 @@ import {iniciarPerna, ladoDe, minhaPartida, pendente, rodarAte} from "./engine/r
 import {concluirPerna} from "./engine/temporada.ts";
 import {penaltis} from "./engine/lances.ts";
 import {empateCopa} from "./engine/copa.ts";
-import {decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
+import {REPLAY_CHANCES, REPLAY_DESLIGADO, REPLAY_MEUS, decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
 import {narracao, registrarNarracao, rodarNarrando, type Narrado} from "./narrador.ts";
 import {REPLAY_GOL} from "./data/base.ts";
-import {roteiroCobranca, roteiroGol, type Roteiro} from "./replay.ts";
+import {roteiroChance, roteiroCobranca, roteiroGol, roteiroPenaltiPerdido, type Roteiro} from "./replay.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
 
 // ---------- relógio e estado da tela ----------
@@ -36,6 +36,8 @@ export interface Festa {
   ate: number;
   l: Lado;
   rep?: {rot: Roteiro; t0: number; dur: number};
+  /** não é gol: a cena de uma grande chance perdida (ou de um pênalti perdido) */
+  chance?: boolean;
 }
 /** estado da tela do jogo ao vivo (não vai para o jogo salvo) */
 export interface AoVivo {
@@ -53,6 +55,8 @@ export interface AoVivo {
   golN: number;
   /** a tela não mostra o replay do gol (movimento reduzido no aparelho) */
   semReplay?: boolean;
+  /** a tela sabe mostrar as cenas das grandes chances (com a opção de replay que as inclui, o relógio para nelas) */
+  chances?: boolean;
   /** disputa de pênaltis: a cobrança (posição em P.pen.seq) cuja cena já passou; o resultado dela vem em seguida */
   penCena?: number;
   /** disputa de pênaltis: disparos que ainda faltam da pausa para ler o comentário, depois da cena de uma cobrança */
@@ -71,15 +75,19 @@ export const festa = (vv: AoVivo, agora: number): Festa | null => vv.gol && agor
 const esperaFesta = (vv: AoVivo, agora: number) => vv.intPend || !!festa(vv, agora);
 /** pula o resto da comemoração (toque no replay do gol): o relógio volta a andar no próximo disparo */
 export function pularFesta(vv: AoVivo, agora: number) { if (vv.gol && vv.gol.ate > agora) vv.gol.ate = agora; }
-/** o gol do lance i do seu jogo tem replay? Só nas bases que o ligam, em 1x e 2x, conforme a escolha do técnico (G.rep) */
+/** o gol do lance i do seu jogo tem replay? Só nas bases que o ligam, em 1x e 2x, conforme a escolha do técnico (G.rep:
+ *  REPLAY_TODOS e REPLAY_CHANCES, todos; REPLAY_MEUS, só os do seu time; REPLAY_DESLIGADO, nenhum) */
 export function temReplay(G: Jogo, vv: AoVivo, P: Partida, i: number): boolean {
   const e = P.ev[i]; if (!REPLAY_GOL || vv.semReplay || !e || e[1] !== "gol" || (G.vel || 1) >= 4) return false;
-  return !G.rep || (G.rep === 1 && ladoDe(P, G.clube) === e[3]);
+  return !G.rep || G.rep === REPLAY_CHANCES || (G.rep === REPLAY_MEUS && ladoDe(P, G.clube) === e[3]);
 }
 
 /** as cobranças da disputa de pênaltis têm cena? Nas bases com replay, em 1x e 2x, a não ser com o replay desligado (na
  *  disputa, "só os do meu time" mostra as duas séries) */
-export const temReplayDisputa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !vv.semReplay && (G.vel || 1) < 4 && (G.rep || 0) < 2;
+export const temReplayDisputa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !vv.semReplay && (G.vel || 1) < 4 && G.rep !== REPLAY_DESLIGADO;
+/** as grandes chances perdidas (e os pênaltis perdidos) do seu jogo têm cena? Na opção "gols e grandes chances", nas
+ *  bases com replay, em 1x e 2x, numa tela que sabe mostrá-las */
+export const temReplayChance = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.chances && !vv.semReplay && (G.vel || 1) < 4 && G.rep === REPLAY_CHANCES;
 
 /** começa o relógio dos jogos (a tela liga o dela): bola rolando, painel fechado */
 export function iniciarAoVivo(vv: AoVivo) { vv.pausa = null; vv.painel = false; vv.sel = null; }
@@ -108,6 +116,8 @@ export interface Passo {
   o: Aconteceu;
   /** gol no seu jogo neste minuto: o lado que marcou (a comemoração vai até vv.gol.ate) */
   gol: Lado | null;
+  /** começou a cena de uma grande chance (ou de um pênalti perdido) do seu jogo: o relógio espera até vv.gol.ate */
+  lance?: boolean;
   /** hora de salvar o jogo */
   salvar: boolean;
 }
@@ -127,9 +137,9 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
   if (G.partida.min >= 90 && !pendente(G)) return fimDoTempo(G, vv, null);  // troca obrigatória feita aos 90': apito (ou pênaltis), sem minuto 91
   if (Pm && vv.golP !== Pm) { vv.golP = Pm; vv.golN = Pm.gh + Pm.ga; vv.intPend = false; }  // placar antes do minuto: o gol do 1º minuto também comemora
   rodarAte(G, G.partida.min + 1, true);
-  const P = minhaPartida(G), gol = golNoPainel(G, vv, P, agora, festaMs), comemora = !!festa(vv, agora);
+  const P = minhaPartida(G), gol = golNoPainel(G, vv, P, agora, festaMs), lance = !gol && lanceNoPainel(G, vv, P, agora), comemora = !!festa(vv, agora);
   registrarNarracao(G, P, false, esperaFesta(vv, agora));
-  const m = G.partida.min, Pp = pendente(G), r: Passo = {o: "minuto", gol, salvar: false};
+  const m = G.partida.min, Pp = pendente(G), r: Passo = {o: "minuto", gol, salvar: false, ...(lance ? {lance} : {})};
   if (Pp) { vv.pausa = "lesao"; vv.painel = true; vv.sel = Pp.golPend != null ? null : Pp.pend[0]; return {...r, o: "lesao", salvar: true}; }
   if (m >= 90) { if (!comemora) return fimDoTempo(G, vv, gol); }  // gol aos 90': primeiro a comemoração
   else if (m === 45 && P) { if (comemora) vv.intPend = true; else { vv.pausa = "intervalo"; return {...r, o: "intervalo", salvar: true}; } }  // assistindo ao playoff, não para no intervalo
@@ -150,6 +160,19 @@ function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: 
   }
   vv.golP = P; vv.golN = n;
   return l;
+}
+// grande chance perdida (ou pênalti perdido) no seu jogo neste minuto, com cena: o relógio espera por ela, como no gol. Se
+// houve mais de uma no minuto, a última
+function lanceNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {
+  if (!P || !temReplayChance(G, vv)) return false;
+  const m = G.partida!.min, ch = P.ch || [];
+  let ord = -1, rot: Roteiro | null = null;
+  for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j); break; }
+  for (let i = P.ev.length - 1; i >= 0 && P.ev[i][0] === m; i--) if (P.ev[i][1] === "pp") { if (i + 1 > ord) { ord = i + 1; rot = roteiroPenaltiPerdido(G, P, i); } break; }
+  if (!rot) return false;
+  const dur = Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1));
+  vv.gol = {ate: agora + dur + 150, l: rot.l, rep: {rot, t0: agora, dur}, chance: true};
+  return true;
 }
 // fim do tempo: o seu jogo da Copa empatado vai para a disputa de pênaltis ao vivo; senão, apito final
 function fimDoTempo(G: Jogo, vv: AoVivo, gol: Lado | null): Passo {

@@ -402,10 +402,16 @@ export function narraFase(G: Jogo, P: Partida, tipo: TipoFase): Narrado {
   return fase("90'", um(F.fim, "tit"), ld ? (P.cl && um([0, 1], "cl") ? fc(um(F.fimClassico, "txt")) : f(um(ld[1] - ld[2] >= 3 ? F.fimGoleada : F.fimVence, "txt")))
     : P.pen ? f(um(F.fimPen, "txt")) : pl.gh === 0 ? um(F.fimZero, "txt") : f(um(F.fimEmp, "txt")));
 }
+/** a frase de uma grande chance: a lista (txt, lance de jogo; zag, o defensor na bola parada) e a posição nela. A cena
+ *  da chance (replay.ts, roteiroChance) sai daqui, então combina com o narrador */
+export function comoDaChance(G: Jogo, P: Partida, [m, l, tipo, autor, , nev]: Chance): {lista: "txt" | "zag"; k: number; frase: string} {
+  const C = NARRA.chance[tipo] || NARRA.chance.fora, lista = G.P[autor].s === "D" && C.zag ? "zag" : "txt";  // defensor: na bola parada, de cabeça ou de perto
+  const frases: readonly string[] = C[lista], k = semente(semente(P.h, P.a, "ch", m, l, autor, nev), "txt") % frases.length;
+  return {lista, k, frase: frases[k]};
+}
 // grande chance perdida (trave, defesa, para fora, em cima da linha): não entra na súmula, só no narrador
-export function narraChance(G: Jogo, P: Partida, [m, l, tipo, autor, gk, nev]: Chance): Narrado {
-  const s = l === "h" ? P.h : P.a, C = NARRA.chance[tipo] || NARRA.chance.fora, um = sorteador(semente(P.h, P.a, "ch", m, l, autor, nev));
-  const txts = G.P[autor].s === "D" && C.zag ? C.zag : C.txt;  // defensor: na bola parada, de cabeça ou de perto
+export function narraChance(G: Jogo, P: Partida, lance: Chance): Narrado {
+  const [m, l, tipo, autor, gk, nev] = lance, s = l === "h" ? P.h : P.a, C = NARRA.chance[tipo] || NARRA.chance.fora, um = sorteador(semente(P.h, P.a, "ch", m, l, autor, nev));
   const v = {a: esc(G.P[autor].n), g: gk != null ? esc(G.P[gk].n) : "o goleiro", t: esc(artC(s)), d: esc(doC(s))};
   // lembranças: o goleiro que segue salvando, o mesmo jogador perdendo de novo, ou o lance que valia o empate/a vitória
   const L = NARRA.lembra, ch = P.ch || [], j = ch.findIndex(c => c[0] === m && c[1] === l && c[3] === autor && c[5] === nev), antes: Chance[] = j < 0 ? [] : ch.slice(0, j);
@@ -415,7 +421,7 @@ export function narraChance(G: Jogo, P: Partida, [m, l, tipo, autor, gk, nev]: C
     : m >= 75 && d === -1 ? um(L.empate, "le") : m >= 80 && d === 0 ? um(L.vitoria, "lv") : "";
   const ic: Record<string, string> = {trave: "💥", def: "🧤", fora: "😱", linha: "🛡️"};
   return {k: `ch|${m}|${l}|${autor}|${nev}`, t: m, min: `${m}'`, cls: "chance", ic: ic[tipo] || "😱", c1: CLUBES[s].c1, kick: nomeC(s),
-    tit: preenche(um(C.tit, "tit"), v), txt: preenche(um(txts, "txt"), v) + (extra ? " " + extra : "")};
+    tit: preenche(um(C.tit, "tit"), v), txt: preenche(comoDaChance(G, P, lance).frase, v) + (extra ? " " + extra : "")};
 }
 // como foi cada cobrança perdida na disputa (defesa só se houver goleiro)
 export const tipoErro = (G: Jogo, P: Partida, i: number): "def" | "fora" | "trave" => { const x = P.pen!.seq![i], r = semente(P.h, P.a, "erro", i) % 10; return x[3] != null && !improvisado(G, x[3]) && r < 5 ? "def" : r < 8 ? "fora" : "trave"; };

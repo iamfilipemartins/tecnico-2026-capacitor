@@ -21,7 +21,8 @@ import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 // aqui ficam o desenho e os timers.
 // estado da tela: o do motor (pausa, painel de trocas, selecionado, festa do gol, intervalo pendente) e o que é só desta
 // tela: o relógio (timer) e o dedo na barra de controles (toque)
-export const vv = Object.assign(novoAoVivo(), {timer: 0});
+// chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui)
+export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true});
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); }
 export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); }
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
@@ -42,7 +43,7 @@ export function tick() {
   if (!G || vv.toque) return;
   vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const r = passo(G, vv, performance.now());
-  if (r.gol) golNoPainel();
+  if (r.gol || r.lance) golNoPainel();
   if (r.o === "nada") return;
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.o === "cobranca") { atualizarVivo(); if (r.salvar) salvar(); return; }

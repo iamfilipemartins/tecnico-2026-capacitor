@@ -800,7 +800,7 @@ export interface Jogo {
   modo?: "prep" | "jogo";
   /** velocidade do jogo ao vivo: 1, 2 ou 4 */
   vel?: number;
-  /** replay dos gols no jogo ao vivo: 0 (ou ausente) todos, 1 só os do seu time, 2 desligado */
+  /** replay no jogo ao vivo: 0 (ou ausente) todos os gols, 1 só os do seu time, 2 desligado, 3 gols e grandes chances */
   rep?: number;
   /** campinho ao vivo desligado (o jogo ao vivo mostra só o placar e os lances, sem o campo animado) */
   semCampo?: boolean;

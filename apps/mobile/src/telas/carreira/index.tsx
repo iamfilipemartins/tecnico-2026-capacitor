@@ -9,7 +9,8 @@ import Svg, {Path} from "react-native-svg";
 import {NOMES} from "@dados";
 import {ANO0, REPLAY_GOL} from "@jogo/motor/data/base";
 import {BASE, setBASE} from "@jogo/motor/estado";
-import {REPLAYS, assumirClube, escolherReplay} from "@jogo/motor/comandos";
+import {REPLAYS, REPLAY_CHANCES, assumirClube, escolherReplay} from "@jogo/motor/comandos";
+// o app ainda não mostra as cenas das grandes chances: a opção "gols e grandes chances" aparece como "todos os gols"
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
@@ -253,7 +254,7 @@ function Opcoes({G}: {G: Jogo}) {
       {REPLAY_GOL ? (
         <View style={{marginTop: 16, gap: 4}}>
           <T v="peq" tam={14} peso={600} muted>Replay dos gols</T>
-          <Seletor<number> testID="car-replay" rotulo="Replay dos gols" valor={G.rep || 0} opcoes={REPLAYS.map((rot, v) => ({v, rot}))} aoMudar={v => agir(G => escolherReplay(G, v))} />
+          <Seletor<number> testID="car-replay" rotulo="Replay dos gols" valor={G.rep === REPLAY_CHANCES ? 0 : G.rep || 0} opcoes={REPLAYS.slice(0, REPLAY_CHANCES).map((rot, v) => ({v, rot}))} aoMudar={v => agir(G => escolherReplay(G, v))} />
           <T muted style={{marginTop: 4}}>A jogada do gol, com as camisas no campinho, durante a partida ao vivo. Um toque na cena pula; na velocidade 4x ela não aparece.</T>
         </View>
       ) : null}

@@ -12,6 +12,7 @@ import {avancarDia, doC, iniciarTemporada, noC} from "./engine/pretemporada.ts";
 import {concluirCopa, copaPendente, empateCopa, iniciarCopa, jogarCopa, naCopa} from "./engine/copa.ts";
 import {penaltis} from "./engine/lances.ts";
 import {trocarClube} from "./engine/diretoria.ts";
+import {REPLAY_GOL} from "./data/base.ts";
 import type {Cobradores, Estrategia, Formacao, Id, JogadorBase, Jogo, Partida, Setor, Sigla} from "./tipos.ts";
 
 /** resposta de um comando que dá recado ao jogador */
@@ -131,7 +132,11 @@ export function ordemPenaltis(G: Jogo, i: number, v: Id | null) {
 /** velocidade do jogo ao vivo: 1x, 2x e 4x (vale para os próximos jogos também) */
 export function proximaVelocidade(G: Jogo) { G.vel = ({1: 2, 2: 4, 4: 1} as Record<number, number>)[G.vel || 1]; return G.vel; }
 /** replay dos gols no jogo ao vivo: de quais gols (o nome de cada opção, na ordem de G.rep) */
-export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado"] as const;
+// o valor de G.rep (a posição em REPLAYS): os três primeiros são os de sempre, para o jogo salvo seguir com a mesma escolha
+export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado", "Gols e grandes chances"] as const;
+export const REPLAY_TODOS = 0, REPLAY_MEUS = 1, REPLAY_DESLIGADO = 2, REPLAY_CHANCES = 3;
+/** a ordem das opções na tela (valores de G.rep) */
+export const ORDEM_REPLAYS = [REPLAY_CHANCES, REPLAY_TODOS, REPLAY_MEUS, REPLAY_DESLIGADO] as const;
 export function escolherReplay(G: Jogo, k: number) { if (k > 0 && k < REPLAYS.length) G.rep = k; else delete G.rep; }
 /** liga ou desliga o campinho ao vivo (ligado é o normal e não fica no jogo salvo) */
 export function escolherCampinho(G: Jogo, liga: boolean) { if (liga) delete G.semCampo; else G.semCampo = true; }
@@ -142,6 +147,7 @@ export function escolherCampinho(G: Jogo, liga: boolean) { if (liga) delete G.se
 export function novaCarreira(base: JogadorBase[], clube: Sigla, custom: boolean): Jogo {
   const G = novoJogo(base, clube, custom);
   G.modo = "prep";
+  if (REPLAY_GOL) G.rep = REPLAY_CHANCES;  // carreira nova: gols e grandes chances
   G.aviso = G.fase === "mercado"
     ? `Pré-temporada ${G.temp + 1}: a janela de transferências fica aberta por ${G.merc!.dias} dias. Reforce o elenco, promova ou libere os jovens da categoria de base e escolha o patrocínio na aba Mercado. Cada Próximo dia avança um dia (os outros clubes também negociam); Começar já vai direto para a rodada 1. As regras continuam na aba Carreira.`
     : "Monte o time aqui e toque em Jogar rodada 1. Antes, escolha o patrocínio na aba Mercado. As regras continuam na aba Carreira.";

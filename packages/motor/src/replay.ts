@@ -7,8 +7,8 @@
 // do gol (y = 0) até o meio-campo (y = 77,2), na mesma escala. As jogadas são escritas vindo da esquerda e espelhadas
 // por sorteio (ou pelo lado que a frase diz).
 import {GOL_CORES, LIM_COR, corGoleiro, distCor, uniformesDoJogo, type Kit} from "./uniformes.ts";
-import {NARRA, comoDoGol, goleiroAte, narraCobranca, semente, tipoErro, type GrupoGol} from "./narrador.ts";
-import type {Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
+import {NARRA, comoDaChance, comoDoGol, goleiroAte, narraCobranca, narraEvento, semente, tipoErro, type GrupoGol} from "./narrador.ts";
+import type {Chance, Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
 
 // ---------- o roteiro ----------
 /** onde um ator está num instante (t de 0 a 1 na cena) */
@@ -28,6 +28,10 @@ export interface AtorCena {
 export type CoresCamisa = [corpo: string, mangas: string];
 /** como termina uma cobrança da disputa */
 export type FimCobranca = "gol" | "def" | "trave" | "fora";
+/** como termina um lance: as da cobrança e a bola tirada em cima da linha (grande chance) */
+export type FimLance = FimCobranca | "linha";
+/** os tipos de grande chance perdida (P.ch) */
+export type TipoChance = Chance[2];
 export interface Roteiro {
   /** o lance (posição em P.ev), o lado que marcou e a jogada (a marca dela na tabela JOGADAS) */
   i: number;
@@ -46,7 +50,10 @@ export interface Roteiro {
   /** cobrança da disputa de pênaltis (a posição em P.pen.seq; aí i é -1) e como ela termina; sem fim, é gol. Nos erros,
    *  tGol é o instante em que a bola para no goleiro, bate na trave ou sai */
   disp?: number;
-  fim?: FimCobranca;
+  /** grande chance perdida (a posição em P.ch; aí i é -1). No pênalti perdido no jogo, i é o lance "pp" e só fim diz
+   *  que ele não entrou */
+  ch?: number;
+  fim?: FimLance;
   /** as camisas: quem ataca, quem defende e o goleiro. um: o clube de quem está com a camisa 1 (a tela desenha as
    *  listras e faixas dela, desenhoCamisa); null, o visitante que trocou de camisa: lisa, nas cores dadas */
   cores: {at: CoresCamisa; def: CoresCamisa; gol: string; um: {at: Sigla | null; def: Sigla | null}};
@@ -155,6 +162,8 @@ interface Ctx {
   gk: string;
   /** a próxima etapa pede a bola pelo alto (peito, voleio, cabeça) */
   ar: boolean;
+  /** a finalização não entra (grande chance): como termina */
+  fim?: FimLance;
 }
 // defensores da jogada, do primeiro que aparece na frente da bola ao último; nenhum em cima do goleiro
 function zaga(c: Ctx, ...pts: [number, number][]) {
@@ -566,6 +575,10 @@ function chute(c: Ctx, tipo: string, dest: string, gk = "") {
   C.toque(t0);
   if (tipo !== "desvio") abre(c, t0, bx, by, gx, 0);
   if (tipo === "peixe") C.vai("a", t0, t0 + 0.22, c.x + (gx - c.x) * 0.3, c.y - 4.5, "out");
+  if (c.fim && c.fim !== "gol") {
+    perde(c, c.fim, {t0, tL, bx, by, gx, alto, hL: alto ? 0.8 : tipo === "cab" ? 0.15 : 0, pico: tipo === "cob" ? 0.95 : tipo === "curva" ? 0.3 : 0, modo, g, vel: VEL[tipo] || 110});
+    return;
+  }
   // o goleiro
   if (modo === "sai") {  // sai nos pés do atacante; a bola passa ao lado dele
     const fx = lerp(g[0], bx, 0.45), fy = Math.min(11, lerp(g[1], by, 0.45));
@@ -584,6 +597,54 @@ function chute(c: Ctx, tipo: string, dest: string, gk = "") {
     C.tGol = tL;
   }
   rede(C, gx, alto);
+}
+// a grande chance que não entra: o goleiro pega (ou fecha o ângulo e a bola bate nele), a bola explode na trave (ou no
+// travessão, se ia pelo alto), sai rente à trave (ou por cima) ou um defensor tira em cima da linha. tGol é o instante em
+// que tudo se decide: a bola na mão do goleiro, na trave, na linha de fundo ou no pé do zagueiro
+interface Chute {t0: number; tL: number; bx: number; by: number; gx: number; alto: boolean; hL: number; pico: number; modo: string; g: [number, number]; vel: number}
+function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto, hL, pico, modo, g, vel}: Chute) {
+  const {C} = c, lado = gx < 50 ? -1 : 1;
+  // o goleiro que sai nos pés: fecha o ângulo e fica para trás
+  const sai = () => { const fx = lerp(g[0], bx, 0.45), fy = Math.min(11, lerp(g[1], by, 0.45)); C.vai("g", t0 - 0.34, t0, fx, fy, "out"); C.vai("g", t0, t0 + 0.22, fx + (gx < fx ? 1.6 : -1.6), fy + 0.6, "out"); };
+  if (fim === "def" && modo === "sai") {  // o goleiro sai nos pés e a bola bate no corpo dele
+    const fx = lerp(g[0], bx, 0.5), fy = Math.min(11, lerp(g[1], by, 0.5)), tD = t0 + Math.max(0.1, dist(bx, by, fx, fy) / vel);
+    C.vai("g", t0 - 0.34, t0, fx, fy, "out");
+    C.bolaVai(t0, tD, fx, fy + 0.8); C.toque(tD); C.tGol = tD; C.gx = fx;
+    C.bolaVai(tD, tD + 0.45, fx + lado * 9, fy + 9, 0.35, 0);
+  } else if (fim === "def") {  // voa no canto e espalma para fora da área do gol
+    const sx = lerp(50, gx, 0.9), sy = alto ? 1.7 : 2.2, tD = lerp(t0, tL, 0.9);
+    C.vai("g", t0 + 0.03, tD, sx, sy, "out");
+    C.bolaVai(t0, tD, sx, sy, pico, hL); C.toque(tD); C.tGol = tD; C.gx = sx;
+    C.bolaVai(tD, tD + 0.45, sx + lado * 10, 7.5, 0.3, 0);
+  } else if (fim === "trave") {  // na trave (no travessão, se ia pelo alto) e a bola volta para a área
+    const px = alto ? entre(gx, CAMPO.gol[0] + 1.5, CAMPO.gol[1] - 1.5) : lado < 0 ? CAMPO.gol[0] : CAMPO.gol[1];
+    if (modo === "sai") sai(); else C.vai("g", t0 + 0.07, tL + 0.08, lerp(g[0], gx, 0.55), 2.3, "out");
+    C.bolaVai(t0, tL, px, 0.3, pico, alto ? 1 : hL); C.toque(tL); C.tGol = tL; C.gx = px; C.alto = alto;
+    C.bolaVai(tL, tL + 0.5, lerp(px, 50, 0.45), 11.5, 0.3, 0);
+  } else if (fim === "fora") {  // rente à trave ou por cima do gol
+    const fx = alto ? entre(gx, CAMPO.gol[0] + 1, CAMPO.gol[1] - 1) : lado < 0 ? CAMPO.gol[0] - 2.2 : CAMPO.gol[1] + 2.2;
+    if (modo === "sai") sai(); else C.vai("g", t0 + 0.07, tL + 0.08, lerp(g[0], gx, 0.45), 2.3, "out");
+    C.bolaVai(t0, tL, fx, 0, pico, alto ? 1.25 : hL); C.tGol = tL; C.gx = fx; C.alto = alto;
+    C.bolaVai(tL, tL + 0.3, fx + (fx - 50) * 0.15, -5.4, 0, alto ? 1.25 : 0);
+  } else {  // o goleiro já foi; o defensor mais perto chega antes da bola e tira em cima da linha
+    const tS = lerp(t0, tL, 0.92), lx = lerp(bx, gx, 0.97);
+    if (modo === "sai") sai(); else C.vai("g", t0 + 0.03, tS, lerp(g[0], gx, 0.4), 2.6, "out");
+    // quem chega mais folgado (o caminho até a linha no tempo que ele tem livre); ninguém a tempo: um defensor que já
+    // fazia a cobertura do gol
+    const livre = (k: string) => C.q(k)[C.q(k).length - 1][0], folga = (k: string) => { const [x, y] = C.em(k, livre(k)); return dist(x, y, lx, 1.6) / Math.max(0.05, tS - livre(k)); };
+    const ds = [...C.atores.keys()].filter(k => k[0] === "d" && livre(k) < tS - 0.2).sort((p, q) => folga(p) - folga(q));
+    let z = ds[0];
+    if (!z || folga(z) > 45) { z = "d" + ([...C.atores.keys()].filter(k => k[0] === "d").length + 1); C.novo(z, lx - lado * 6, 7.5); }
+    const [zx, zy] = C.em(z, livre(z));
+    C.vai(z, Math.max(livre(z), tS - Math.max(0.3, dist(zx, zy, lx, 1.6) / 35)), tS, lx + lado * 0.4, 1.6, "out");
+    C.bolaVai(t0, tS, lx, 1, pico, Math.min(hL, 0.4)); C.toque(tS); C.tGol = tS; C.gx = lx;
+    C.bolaVai(tS, tS + 0.45, lx + lado * 15, 13, 0.45, 0); C.vai(z, tS, tS + 0.45, lx + lado * 2, 3, "out");
+  }
+}
+// quem perdeu a chance para e lamenta
+function lamenta(C: Cena) {
+  const t = C.tGol + 0.15, [ax, ay] = C.em("a", t);
+  C.vai("a", t, t + 0.55, ax + (ax < 50 ? -1.5 : 1.5), ay + 2.4, "out");
 }
 // a bola morre na rede
 function rede(C: Cena, gx: number, alto: boolean) {
@@ -686,8 +747,16 @@ function comemora(c: Ctx) {
 const sorteioDe = (sd: number) => (marca: string) => semente(sd, marca) % 1000 / 1000;
 /** monta a cena de uma jogada da tabela (sem o elenco); espelha: a jogada vem da direita */
 export function montarCena(jogada: string, sd: number, temB: boolean): Omit<Roteiro, "i" | "l" | "cores"> {
-  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: temB ? "b" : "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false};
-  const etapas = jogada.split(" ").filter(x => x[0] !== "@"), preso = jogada.includes("@E") ? false : jogada.includes("@D") ? true : null;
+  const c = jogar(jogada, sd, temB);
+  comemora(c);
+  return fecha(c.C, jogada, ladoDa(jogada) ?? c.r("lado") < 0.5, CAUDA);
+}
+// o lado que a frase prende (@E, @D); null: sorteado
+const ladoDa = (jogada: string) => jogada.includes("@E") ? false : jogada.includes("@D") ? true : null;
+// as etapas da jogada, até a bola decidir o lance (fim: a finalização não entra)
+function jogar(jogada: string, sd: number, temB: boolean, fim?: FimLance): Ctx {
+  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: temB ? "b" : "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false, fim};
+  const etapas = jogada.split(" ").filter(x => x[0] !== "@");
   etapas.forEach((etapa, j) => {
     const [nome, ...p] = etapa.split(":"), prox = etapas[j + 1] || "";
     c.ar = prox === "peito" || prox === "chap" || prox.startsWith("x:vol") || prox.startsWith("x:cab");
@@ -703,8 +772,7 @@ export function montarCena(jogada: string, sd: number, temB: boolean): Omit<Rote
     else if (nome === "x") chute(c, p[0], p[1], p[2]);
     else acao(c, nome);
   });
-  comemora(c);
-  return fecha(C, jogada, preso ?? r("lado") < 0.5, CAUDA);
+  return c;
 }
 // espelha (a jogada foi escrita vindo da esquerda), põe o tempo de 0 a 1 e arredonda
 function fecha(C: Cena, jogada: string, esp: boolean, cauda: number): Omit<Roteiro, "i" | "l" | "cores"> {
@@ -746,13 +814,17 @@ export function roteiroGol(G: Jogo, P: Partida, i: number): Roteiro | null {
   const cg = comoDoGol(G, P, i), jogada = JOGADAS[cg.grupo][cg.k]; if (!jogada) return null;
   const l = e[3], o: Lado = l === "h" ? "a" : "h", sd = semente(P.h, P.a, i, e[0], "replay"), r = sorteioDe(sd);
   const cena = montarCena(jogada, sd, !!cg.ast);
-  // o resto do elenco: do time que ataca, quem não está no lance; do que defende, primeiro os defensores
-  const mistura = (ids: Id[], marca: string) => ids.map((id, j) => [id, r(marca + j)] as const).sort((x, y) => x[1] - y[1]).map(x => x[0]);
-  const setor: Record<Setor, number> = {D: 0, M: 1, A: 2, G: 3};
-  const meus = mistura(emCampoNoLance(P, l, i).filter(id => id !== e[2] && id !== e[4] && id !== goleiroAte(G, P, l, i)), "c");
-  const deles = mistura(emCampoNoLance(P, o, i).filter(id => id !== cg.gid), "d").sort((x, y) => setor[G.P[x].s] - setor[G.P[y].s]);
-  for (const at of cena.atores) at.id = at.papel === "a" ? e[2] : at.papel === "b" ? cg.ast?.id ?? null : at.papel === "g" ? cg.gid : (at.papel === "c" ? meus : deles).shift() ?? null;
+  escalar(G, P, cena, l, i, r, e[2], e[4] ?? null, cg.gid);
   return {...cena, i, l, cores: coresDaCena(P, l)};
+}
+// os jogadores da cena: quem finaliza (a), quem deu o passe (b), o goleiro (g) e, no resto do elenco, do time que ataca
+// quem não está no lance e, do que defende, primeiro os defensores; i: o lance (quem estava em campo logo depois dele)
+function escalar(G: Jogo, P: Partida, cena: Pick<Roteiro, "atores">, l: Lado, i: number, r: (marca: string) => number, a: Id, b: Id | null, gk: Id | null) {
+  const o: Lado = l === "h" ? "a" : "h", setor: Record<Setor, number> = {D: 0, M: 1, A: 2, G: 3};
+  const mistura = (ids: Id[], marca: string) => ids.map((id, j) => [id, r(marca + j)] as const).sort((x, y) => x[1] - y[1]).map(x => x[0]);
+  const meus = mistura(emCampoNoLance(P, l, i).filter(id => id !== a && id !== b && id !== goleiroAte(G, P, l, i)), "c");
+  const deles = mistura(emCampoNoLance(P, o, i).filter(id => id !== gk), "d").sort((x, y) => setor[G.P[x].s] - setor[G.P[y].s]);
+  for (const at of cena.atores) at.id = at.papel === "a" ? a : at.papel === "b" ? b : at.papel === "g" ? gk : (at.papel === "c" ? meus : deles).shift() ?? null;
 }
 /** depois da cobrança: o tempo de ver no que deu (s) */
 const CAUDA_COB = 1.1;
@@ -783,6 +855,54 @@ export function roteiroCobranca(G: Jogo, P: Partida, k: number): Roteiro | null 
   for (const at of cena.atores) at.id = at.papel === "a" ? cobrador : at.papel === "g" ? gk ?? null : null;
   return {...cena, i: -1, l, disp: k, cores: coresDaCena(P, l)};
 }
+// ---------- as grandes chances perdidas ----------
+// Na mesma ordem das listas de NARRA.chance, já com as de NARRA_MAIS (txt: lance de jogo; zag: o defensor na bola
+// parada). A jogada é a de um gol
+// (as mesmas etapas da tabela JOGADAS), e o fim do lance diz o que acontece com a finalização. "alto": no travessão ou
+// por cima do gol
+export const JOGADAS_CHANCE: Record<TipoChance, {txt: readonly string[]; zag: readonly string[]}> = {
+  trave: {txt: ["pas:curto:ea dom x:rast:cz", "solo:longe x:bomba:alto", "pas:rola:ea x:prim:c",
+      "pas:curto:ea dom x:col:c", "solo:longe aj x:bomba:alto", "cruz:ponta:A:m x:cab:c", "pas:rola:area x:rast:c", "solo:ea x:bomba:alto"],
+    zag: ["cruz:esc:A:m x:cab:alto", "cruz:esc:A:1 x:cab:c", "sobra:esc:bate:perto x:prim:c"]},
+  def: {txt: ["pas:enfia:costas av x:saida:c:sai", "pas:curto:ea dom x:col:ang", "pas:troca:pa x:prim:c",
+      "cruz:ponta:A:1 x:cab:c", "pas:enfia:area dom x:rast:c:sai", "pas:curto:ea dom x:col:ang", "solo:longe x:bomba:c", "pas:enfia:costas av x:cob:m:sai"],
+    zag: ["cruz:esc:A:m x:cab:c", "cruz:fal:A:1 x:cab:ang", "sobra:esc:bate:perto x:prim:m"]},
+  fora: {txt: ["pas:enfia:costas av x:col:c", "cruz:fundo:R:pa x:emp:c", "cruz:ponta:A:m x:cab:c",
+      "pas:rola:ea x:prim:c", "pas:curto:area dom x:bate:alto", "pas:curto:ea dom x:col:c", "sobra:nada:bate:pa x:prim:c", "pas:enfia:costas av x:rast:c"],
+    zag: ["cruz:esc:A:m x:cab:alto", "cruz:esc:A:1 x:cab:c", "sobra:esc:cai:pa x:prim:alto"]},
+  linha: {txt: ["pas:curto:area dom x:col:c", "solo:ea dri1 x:rast:c",
+      "pas:enfia:costas av x:cob:m:sai", "solo:int dri1 x:rast:c", "cruz:ponta:A:m x:cab:c:sai"],
+    zag: ["cruz:esc:A:2 x:cab:c", "cruz:fal:A:1 x:cab:c"]}};
+/** depois de uma grande chance: o tempo de ver no que deu (s) */
+const CAUDA_CHANCE = 1.2;
+/** monta a cena de uma grande chance (sem o elenco): a jogada da tabela e como ela termina */
+export function montarChance(jogada: string, fim: TipoChance, sd: number): Omit<Roteiro, "i" | "l" | "cores"> {
+  const c = jogar(jogada, sd, false, fim);
+  lamenta(c.C);
+  return {...fecha(c.C, jogada, ladoDa(jogada) ?? c.r("lado") < 0.5, CAUDA_CHANCE), fim};
+}
+/** o roteiro da grande chance j (posição em P.ch): a jogada da frase do narrador, com quem finalizou, o goleiro e quem
+ *  estava em campo; sempre a mesma cena para a mesma chance */
+export function roteiroChance(G: Jogo, P: Partida, j: number): Roteiro | null {
+  const x = P.ch?.[j]; if (!x) return null;
+  const [m, l, tipo, autor, gk, nev] = x, como = comoDaChance(G, P, x), jogada = JOGADAS_CHANCE[tipo]?.[como.lista][como.k]; if (!jogada) return null;
+  const sd = semente(P.h, P.a, "chance", j, m), cena = montarChance(jogada, tipo, sd);
+  escalar(G, P, cena, l, nev - 1, sorteioDe(sd), autor, null, gk);
+  return {...cena, i: -1, l, ch: j, cores: coresDaCena(P, l)};
+}
+/** o roteiro do pênalti perdido no lance i (null: o lance não é um pênalti perdido): a cobrança da frase do narrador, com
+ *  quem estava em campo em volta da área */
+export function roteiroPenaltiPerdido(G: Jogo, P: Partida, i: number): Roteiro | null {
+  const e = P.ev[i]; if (!e || e[1] !== "pp") return null;
+  const [m, , autor, l, gk, tipo] = e, fim = (tipo === "def" || tipo === "trave" ? tipo : "fora") as Exclude<FimCobranca, "gol">;
+  const sd = semente(P.h, P.a, "pp", i, m), r = sorteioDe(sd), frase = narraEvento(G, P, i, true)?.txt || "";
+  const C = new Cena(), c: Ctx = {C, r, q: "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false}, v = jeitoCobranca(fim, frase, r);
+  penalti(c, v, false, fim); lamenta(C);
+  const cena = {...fecha(C, `pen:${v}`, r("lado") < 0.5, CAUDA_CHANCE), fim};
+  escalar(G, P, cena, l, i, r, autor, null, (gk as Id | null) ?? null);
+  return {...cena, i, l, cores: coresDaCena(P, l)};
+}
+
 /** onde cada um está num instante da cena (t de 0 a 1): os atores, na ordem do roteiro, e a bola */
 export function quadroEm(rot: Pick<Roteiro, "atores" | "bola">, t: number): {atores: [number, number][]; bola: [number, number, number]} {
   const em = <T extends number[]>(q: T[], n: number): number[] => {
