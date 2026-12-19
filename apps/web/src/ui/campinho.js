@@ -58,12 +58,20 @@ export function campinhoNaTela(P, m, esconder) {
   raiz.hidden = !!esconder; if (esconder) return;
   if (raiz.dataset.m === String(m)) return;
   const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
-  const q = quadroDoCampo(G, P, m), jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");
-  // na mesma jogada, ninguém sai do lugar (só entram e saem jogadores e mudam as marcas)
-  const nova = raiz.dataset.lance !== q.lance; raiz.dataset.lance = q.lance;
+  const q = quadroDoCampo(G, P, m);
   // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido e no primeiro quadro
   const parado = primeiro || (G.vel || 1) >= 4 || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (nova) raiz.style.setProperty("--cpT", parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
+  // a jogada que sai do meio depois de uma saída de bola começa na saída, mesmo se ela não chegou a ser desenhada (o
+  // relógio andou logo depois da cena do gol, com o campinho escondido): a saída aparece na hora e a bola sai dela
+  const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
+  if (!parado && k >= 0 && raiz.dataset.lance !== q.lance && raiz.dataset.lance !== `s${k}`) { desenhar(raiz, P, quadroDoCampo(G, P, k), "0ms"); raiz.getBoundingClientRect(); }
+  desenhar(raiz, P, q, parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
+}
+function desenhar(raiz, P, q, tempo) {
+  const jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");
+  // na mesma jogada, ninguém sai do lugar (só entram e saem jogadores e mudam as marcas)
+  const nova = raiz.dataset.lance !== q.lance; raiz.dataset.lance = q.lance;
+  if (nova) raiz.style.setProperty("--cpT", tempo);
   const cores = {h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}, vivos = new Set();
   for (const j of q.jog) {
     vivos.add(String(j.id));

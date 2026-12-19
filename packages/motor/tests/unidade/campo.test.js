@@ -1,6 +1,6 @@
 // O campinho ao vivo (src/campo.ts): minuto a minuto, todo mundo dentro do campo, quem está em campo é quem o motor diz (sem
 // os expulsos e os lesionados), a bola está com quem tem a posse e troca de pé uma vez por jogada (LANCE minutos), e o
-// mesmo minuto dá sempre o mesmo quadro.
+// mesmo minuto dá sempre o mesmo quadro. No começo de cada tempo e depois de um gol, a saída de bola no meio do campo.
 import {beforeAll, expect, test} from "vitest";
 import {motorNovo} from "../motor.js";
 
@@ -13,16 +13,34 @@ beforeAll(async () => {
   F = await import("../../src/campo.ts");
 });
 
+const outro = l => l === "h" ? "a" : "h";
+// a saída de bola do time l: cada time no seu lado, a bola na marca do meio com alguém do time da saída e o outro time fora
+// do círculo central
+function confereSaida(F, P, q, m, l, onde) {
+  expect(q.lance, onde).toBe(`s${m}`); expect(q.posse, onde).toBe(l); expect(q.ataque, onde).toBe(false);
+  expect([q.bola.x, q.bola.y], onde).toEqual([50, 32]);
+  expect(P.L[l].on, onde).toContain(q.bola.dono);
+  for (const j of q.jog.filter(j => j.marca !== "vm")) {
+    expect(j.l === "h" ? j.x <= 50 : j.x >= 50, `${onde} ${j.id}`).toBe(true);
+    if (j.l !== l) expect(Math.hypot(j.x - 50, j.y - 32), `${onde} ${j.id}`).toBeGreaterThanOrEqual(F.CAMPINHO.raio);
+  }
+}
+
 test("o campinho de cada minuto de algumas rodadas", () => {
   globalThis.reiniciarSorte(11);
   const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G;
-  let mesmo = 0, quadros = 0, ataques = 0, marcas = 0, comGol = 0; const posse = {h: 0, a: 0};
+  let mesmo = 0, quadros = 0, ataques = 0, marcas = 0, comGol = 0, saidas = 0, depois = 0; const posse = {h: 0, a: 0};
   for (let rod = 0, n = 0; rod < 3 && n < 40; n++) {
     if (C.proximoPasso(G) !== "jogo") continue;
     rod++;
     const vv = A.novoAoVivo(); A.iniciarAoVivo(vv);
     const P = G.partida.A.find(p => p.h === G.t || p.a === G.t) || G.partida.A[0];
-    let ant = null;
+    // antes do apito inicial, a saída do time sorteado; no intervalo, a do outro, para o 2º tempo
+    const s0 = F.saidaDeBola(P, 0), q0 = F.quadroDoCampo(G, P, 0);
+    expect(["h", "a"], "saída").toContain(s0);
+    confereSaida(F, P, q0, 0, s0, `${P.h}x${P.a} 0'`); saidas++;
+    expect(F.saidaDeBola(P, 45)).toBe(outro(s0));
+    let ant = q0;
     for (let m = 1; m <= 90; m++) {
       Ro.rodarAte(G, m, false);
       const q = F.quadroDoCampo(G, P, m), onde = `${P.h}x${P.a} ${m}'`;
@@ -41,9 +59,14 @@ test("o campinho de cada minuto de algumas rodadas", () => {
       const d = q.jog.find(j => j.id === q.bola.dono);
       expect(d, onde).toBeTruthy(); expect(d.l, onde).toBe(q.posse);
       expect(Math.hypot(d.x - q.bola.x, d.y - q.bola.y), onde).toBeLessThan(4);
-      // num minuto de gol, a bola é de quem marcou, perto do gol do adversário
-      const gol = P.ev.filter(e => e[0] === m && e[1] === "gol").pop();
-      if (gol) { comGol++; expect(q.bola.dono, onde).toBe(gol[2]); expect(gol[3] === "h" ? q.bola.x > 70 : q.bola.x < 30, onde).toBe(true); }
+      // no intervalo, a saída do 2º tempo; num minuto de gol, a saída de quem sofreu o gol; nos outros, nenhuma
+      const gol = P.ev.filter(e => e[0] === m && e[1] === "gol").pop(), s = F.saidaDeBola(P, m);
+      if (m === 45) { expect(s, onde).toBe(outro(s0)); confereSaida(F, P, q, m, s, onde); saidas++; }
+      else if (gol) { comGol++; expect(s, onde).toBe(outro(gol[3])); confereSaida(F, P, q, m, s, onde); saidas++; }
+      else expect(s, onde).toBe(null);
+      // nos dois minutos depois de uma saída (sem gol nem chance), a bola é de quem deu a saída, na mesma jogada
+      const k = [m - 1, m - 2].find(k => k >= 0 && F.saidaDeBola(P, k));
+      if (!s && k != null && !(P.ch || []).some(c => c[0] === m)) { depois++; expect(q.posse, onde).toBe(F.saidaDeBola(P, k)); expect(q.lance, onde).toBe(`p${k + 1}`); }
       expect(JSON.stringify(F.quadroDoCampo(G, P, m)), onde).toBe(JSON.stringify(q));
       // a jogada dura LANCE minutos: na mesma jogada, a bola segue com o mesmo jogador
       if (ant && ant.lance === q.lance) { mesmo++; expect(q.bola.dono, onde).toBe(ant.bola.dono); expect(q.posse, onde).toBe(ant.posse); }
@@ -55,6 +78,6 @@ test("o campinho de cada minuto de algumas rodadas", () => {
   expect(quadros).toBe(270);
   expect(posse.h).toBeGreaterThan(40); expect(posse.a).toBeGreaterThan(40);
   expect(ataques).toBeGreaterThan(20); expect(marcas).toBeGreaterThan(0);
-  void comGol;
+  expect(saidas).toBe(6 + comGol); expect(depois).toBeGreaterThan(8);
   expect(mesmo).toBeGreaterThan(100);
 });
