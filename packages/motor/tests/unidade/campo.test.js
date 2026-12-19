@@ -1,6 +1,7 @@
 // O campinho ao vivo (src/campo.ts): minuto a minuto, todo mundo dentro do campo, quem está em campo é quem o motor diz (sem
 // os expulsos e os lesionados), a bola está com quem tem a posse e troca de pé uma vez por jogada (LANCE minutos), e o
-// mesmo minuto dá sempre o mesmo quadro. No começo de cada tempo e depois de um gol, a saída de bola no meio do campo.
+// mesmo minuto dá sempre o mesmo quadro. No começo de cada tempo e depois de um gol, a saída de bola no meio do campo. Os
+// atacantes: o centroavante sozinho no meio, a dupla perto do meio e, com 3, os pontas abertos.
 import {beforeAll, expect, test} from "vitest";
 import {motorNovo} from "../motor.js";
 
@@ -29,7 +30,22 @@ function confereSaida(F, P, q, m, l, onde) {
 test("o campinho de cada minuto de algumas rodadas", () => {
   globalThis.reiniciarSorte(11);
   const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G;
-  let mesmo = 0, quadros = 0, ataques = 0, marcas = 0, comGol = 0, saidas = 0, depois = 0; const posse = {h: 0, a: 0};
+  let mesmo = 0, quadros = 0, ataques = 0, marcas = 0, comGol = 0, saidas = 0, depois = 0; const posse = {h: 0, a: 0}, linhaAtaque = {1: 0, 2: 0, 3: 0, abertos: 0};
+  // a linha de ataque: o centroavante sozinho fica no meio (a não ser com a bola, num ataque); a dupla, perto do meio; com 3
+  // ou mais, os pontas abertos
+  const confereAtaque = (q, onde) => {
+    for (const l of ["h", "a"]) {
+      const at = q.jog.filter(j => j.l === l && j.s === "A" && j.marca !== "vm"), n = Math.min(3, at.length);
+      if (!n) continue;
+      linhaAtaque[n]++;
+      for (const j of at) {
+        const dy = Math.abs(j.y - 32), comBola = q.ataque && q.bola.dono === j.id;
+        if (n === 1 && !comBola) expect(dy, `${onde} ${l} centroavante`).toBeLessThanOrEqual(1.5);
+        if (n === 2) expect(dy, `${onde} ${l} dupla`).toBeLessThanOrEqual(12);
+      }
+      if (n === 3 && at.some(j => Math.abs(j.y - 32) > 20)) linhaAtaque.abertos++;
+    }
+  };
   for (let rod = 0, n = 0; rod < 3 && n < 40; n++) {
     if (C.proximoPasso(G) !== "jogo") continue;
     rod++;
@@ -38,13 +54,13 @@ test("o campinho de cada minuto de algumas rodadas", () => {
     // antes do apito inicial, a saída do time sorteado; no intervalo, a do outro, para o 2º tempo
     const s0 = F.saidaDeBola(P, 0), q0 = F.quadroDoCampo(G, P, 0);
     expect(["h", "a"], "saída").toContain(s0);
-    confereSaida(F, P, q0, 0, s0, `${P.h}x${P.a} 0'`); saidas++;
+    confereSaida(F, P, q0, 0, s0, `${P.h}x${P.a} 0'`); saidas++; confereAtaque(q0, `${P.h}x${P.a} 0'`);
     expect(F.saidaDeBola(P, 45)).toBe(outro(s0));
     let ant = q0;
     for (let m = 1; m <= 90; m++) {
       Ro.rodarAte(G, m, false);
       const q = F.quadroDoCampo(G, P, m), onde = `${P.h}x${P.a} ${m}'`;
-      quadros++; posse[q.posse]++; if (q.ataque) ataques++;
+      quadros++; posse[q.posse]++; if (q.ataque) ataques++; confereAtaque(q, onde);
       for (const l of ["h", "a"]) {
         const ids = q.jog.filter(j => j.l === l && j.marca !== "vm").map(j => j.id).sort();
         expect(ids, `${onde} ${l}`).toEqual([...P.L[l].on].sort());
@@ -79,5 +95,6 @@ test("o campinho de cada minuto de algumas rodadas", () => {
   expect(posse.h).toBeGreaterThan(40); expect(posse.a).toBeGreaterThan(40);
   expect(ataques).toBeGreaterThan(20); expect(marcas).toBeGreaterThan(0);
   expect(saidas).toBe(6 + comGol); expect(depois).toBeGreaterThan(8);
+  expect(linhaAtaque[1]).toBeGreaterThan(0); expect(linhaAtaque[2]).toBeGreaterThan(50); expect(linhaAtaque.abertos).toBe(linhaAtaque[3]);
   expect(mesmo).toBeGreaterThan(100);
 });

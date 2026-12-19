@@ -39,6 +39,8 @@ const LINHA: Record<Setor, number> = {G: 4.5, D: 22, M: 40, A: 55};
 const ANDA: Record<Setor, number> = {G: 3, D: 15, M: 18, A: 16};
 // a estratégia empurra o time: ataque total sobe, retranca recua
 const EMPURRA: Record<string, number> = {ataque: 6, retranca: -7, posse: 2, equilibrado: 0};
+// a linha de ataque com 1 ou 2: a distância do meio até o atacante mais aberto
+const MEIA_ATAQUE: Record<number, number> = {1: 0, 2: 9};
 /** quantos minutos dura uma jogada no campinho: a bola troca de pé uma vez nesse tempo */
 export const LANCE = 2;
 const sorteio = (...xs: (string | number)[]) => semente(...xs) % 10000 / 10000;
@@ -77,8 +79,10 @@ function formar(G: Jogo, P: Partida, l: Lado, forca: number, empurra: number, sd
     const ids = por[s], n = ids.length;
     ids.forEach((id, j) => {
       const base = LINHA[s] + (s === "G" ? 0 : ANDA[s] * entre(forca, -1, 1.2) + empurra);
-      // espalhados na largura; quem é único na linha fica no meio, com uma folga para o lado
-      const y0 = n === 1 ? 32 : 6 + (52 / (n - 1)) * j, ox = (sd(id, "x") - 0.5) * (s === "G" ? 1.5 : 5), oy = (sd(id, "y") - 0.5) * (s === "G" ? 4 : 7);
+      // espalhados na largura; quem é único na linha fica no meio, com uma folga para o lado. No ataque, a dupla fica perto do
+      // meio e o centroavante sozinho, bem no meio; com 3 ou mais, os pontas abertos
+      const meia = s === "A" && n <= 2 ? MEIA_ATAQUE[n] : 26, central = s === "A" && n <= 2;
+      const y0 = n === 1 ? 32 : 32 - meia + (2 * meia / (n - 1)) * j, ox = (sd(id, "x") - 0.5) * (s === "G" ? 1.5 : 5), oy = (sd(id, "y") - 0.5) * (s === "G" ? 4 : central ? 3 : 7);
       let x = base + ox, y = y0 + oy;
       if (s !== "G") x = entre(x, 8, 88); else x = entre(x, 1.5, 12);
       x = l === "h" ? x : 100 - x; y = l === "h" ? y : 64 - y;
