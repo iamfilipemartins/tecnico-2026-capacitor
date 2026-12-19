@@ -31,11 +31,6 @@ const {esc: ESC, larg: LARG, alt: ALT} = DESENHO, FUNDO = CAMPO.fundo, nativo = 
 // as linhas da metade do campo (nas medidas do motor: 0 a 100 de largura, a linha do gol em 0) e a rede atrás do gol
 const LINHAS = `M0 0H100V${FUNDO}H0ZM20.35 0V24.26H79.65V0M36.53 0V8.09H63.47V0M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26M36.54 ${FUNDO}A13.46 13.46 0 0 1 63.46 ${FUNDO}M0 1.5A1.5 1.5 0 0 0 1.5 0M98.5 0A1.5 1.5 0 0 0 100 1.5`;
 const FD = -CAMPO.rede, REDE = Array.from({length: 8}, (_, i) => `M${(45.82 + i * 1.2).toFixed(2)} ${FD}V0`).join("") + [1, 2, 3].map(k => `M44.62 ${(FD * k / 4).toFixed(2)}H55.38`).join("");
-// a malha da rede por cima da bola dentro do gol: fios na diagonal, cortados no círculo da bola (raio 1,35)
-const MALHA = [-1, 1].flatMap(d => [-2, -1, 0, 1, 2].map(k => {
-  const c = k * 0.8, L = Math.sqrt(1.3 ** 2 - c * c / 2) / Math.SQRT2, cx = c / 2, cy = -d * c / 2;
-  return `M${(cx - L).toFixed(3)} ${(cy - d * L).toFixed(3)}L${(cx + L).toFixed(3)} ${(cy + d * L).toFixed(3)}`;
-})).join("");
 const PathAnimado = Animated.createAnimatedComponent(Path);
 
 /** camisa lisa nas cores dadas (o visitante de camisa trocada) ou a de goleiro (faixa no peito); também no campinho ao vivo */
@@ -95,11 +90,12 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
     if (!larg) return null;
     const px = (x: number, y: number) => { const [X, Y] = pontoCena(inv, x, y); return [u * (X - ox), u * (Y - oy)] as const; };
     const atores = rot.atores.map(a => ({a, x: faixaDe(t, a.q.map(p => [p[0], px(p[1], p[2])[0] - 3.7 * u] as const)), y: faixaDe(t, a.q.map(p => [p[0], px(p[1], p[2])[1] - 4 * u] as const))}));
-    // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca. Dentro do gol, a bola fica menor e a malha
-    // da rede aparece por cima dela
+    // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca. Dentro do gol, a bola fica menor e por baixo
+    // da rede: na hora do gol, a bola em campo some (fora) e a de dentro do gol aparece no mesmo lugar (dentro)
+    const g = rot.tGol, troca = (a: number) => t.interpolate({inputRange: [0, g, g + 1e-4, 1 + 2e-4], outputRange: [a, a, 1 - a, 1 - a], extrapolate: "clamp"});
     const B = rot.bola, dentro = (p: readonly number[]) => es && p[2] < 0 ? DESENHO.dentro : 1, bola = {
       x: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] - 1.35 * u] as const)), y: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] - (p[3] * 1.6 + 1.35) * u] as const)),
-      s: faixaDe(t, B.map(p => [p[0], (1 + p[3] * 0.55) * dentro(p)] as const)), ml: faixaDe(t, B.map(p => [p[0], dentro(p) < 1 ? 1 : 0] as const)),
+      s: faixaDe(t, B.map(p => [p[0], (1 + p[3] * 0.55) * dentro(p)] as const)), fora: es ? troca(1) : 1, dentro: troca(0),
       sx: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] + (p[3] * 1.2 - 1.25) * u] as const)), sy: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] + (0.1 + p[3] * 1.4) * u] as const)),
       so: faixaDe(t, B.map(p => [p[0], 1 - p[3] * 0.45] as const)), ss: faixaDe(t, B.map(p => [p[0], dentro(p)] as const))
     };
@@ -109,7 +105,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
       x: faixaDe(t, V.map(v => [v[0], u * z(v) * (ox - v[1]) + larg / 2 * (z(v) - 1)] as const)), y: faixaDe(t, V.map(v => [v[0], u * z(v) * (oy - v[2]) + H / 2 * (z(v) - 1)] as const)),
       s: faixaDe(t, V.map(v => [v[0], z(v)] as const))
     };
-    const g = rot.tGol, gol = t.interpolate({inputRange: [0, g, Math.min(1, g + 60 / rep.dur) + 1e-4, 1 + 2e-4], outputRange: [0, 0, 1, 1], extrapolate: "clamp"});
+    const gol = t.interpolate({inputRange: [0, g, Math.min(1, g + 60 / rep.dur) + 1e-4, 1 + 2e-4], outputRange: [0, 0, 1, 1], extrapolate: "clamp"});
     // o fundo da rede: estufa onde a bola bate e fica um pouco marcado onde ela parou
     const r0 = redeCena(es?.x), rede = es ? {chao: faixaDe(tr, es.q.map(([a, b]) => [a, redeCena(es.x, b).chao] as const)), contorno: faixaDe(tr, es.q.map(([a, b]) => [a, redeCena(es.x, b).contorno] as const))} : r0;
     return {atores, bola, cam, gol, rede};
@@ -137,8 +133,15 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
       </Animated.View>
     );
   };
-  // as faixas do gramado andam com a câmera
+  // as faixas do gramado andam com a câmera; o gol (e as medidas do motor) fica em cima ou, no gol do adversário, embaixo
   const faixas = Array.from({length: 6}, (_, i) => <Rect key={i} x={-DESENHO.lado} y={oy + i * 13 + 6.5} width={LARG} height={6.5} fill={c.campo2} />);
+  const noGol = inv ? `translate(100 ${FUNDO * ESC}) scale(-1 ${-ESC})` : `scale(1 ${ESC})`;
+  // a bola (a em campo ou a de dentro do gol), visível conforme op
+  const bolaNa = (op: number | Animated.AnimatedInterpolation<number>) => m && (
+    <Animated.View style={[estilos.ator, estilos.bola, {width: 2.7 * u, height: 2.7 * u, borderRadius: 1.35 * u, borderWidth: Math.max(1, 0.35 * u), opacity: op, transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
+      <View style={{width: 0.95 * u, height: 0.95 * u, borderRadius: 0.5 * u, backgroundColor: "#16301f"}} />
+    </Animated.View>
+  );
   return (
     <Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : cha ? `Chance de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`
         : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`}
@@ -146,11 +149,19 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
       <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: c.campo1}]} pointerEvents="none">
         {m ? (
           <Animated.View style={{position: "absolute", left: 0, top: 0, width: larg, height: H, transform: [{translateX: m.cam.x}, {translateY: m.cam.y}, {scale: m.cam.s}]}}>
+            {/* de baixo para cima: o campo, a sombra da bola, a bola dentro do gol, a rede, os jogadores e a bola em campo (por
+                cima de todos). Quando a bola cruza a linha, ela passa a ser a de dentro do gol, que a rede cobre (malha e borda) */}
             <Svg width={larg} height={H} viewBox={`${ox} ${oy} ${LARG} ${ALT}`} accessible={false}>
               {faixas}
-              <Grupo transform={inv ? `translate(100 ${FUNDO * ESC}) scale(-1 ${-ESC})` : `scale(1 ${ESC})`}>
+              <Grupo transform={noGol}>
                 <Path d={LINHAS} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth={0.42} />
                 <Circle cx={50} cy={16.18} r={0.55} fill="rgba(255,255,255,.6)" />
+              </Grupo>
+            </Svg>
+            <Animated.View style={[estilos.ator, {width: 2.5 * u, height: 1.6 * u, borderRadius: u, backgroundColor: "rgba(0,0,0,.3)", opacity: m.bola.so, transform: [{translateX: m.bola.sx}, {translateY: m.bola.sy}, {scale: m.bola.ss}]}]} />
+            {es ? bolaNa(m.bola.dentro) : null}
+            <Svg width={larg} height={H} viewBox={`${ox} ${oy} ${LARG} ${ALT}`} accessible={false} style={estilos.ator}>
+              <Grupo transform={noGol}>
                 <PathAnimado d={m.rede.chao} fill="rgba(255,255,255,.14)" />
                 <Path d={REDE} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth={0.14} />
                 <PathAnimado d={m.rede.contorno} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={0.35} />
@@ -158,17 +169,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
               </Grupo>
             </Svg>
             {m.atores.map(ator)}
-            <Animated.View style={[estilos.ator, {width: 2.5 * u, height: 1.6 * u, borderRadius: u, backgroundColor: "rgba(0,0,0,.3)", opacity: m.bola.so, transform: [{translateX: m.bola.sx}, {translateY: m.bola.sy}, {scale: m.bola.ss}]}]} />
-            <Animated.View style={[estilos.ator, estilos.bola, {width: 2.7 * u, height: 2.7 * u, borderRadius: 1.35 * u, borderWidth: Math.max(1, 0.35 * u), transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
-              <View style={{width: 0.95 * u, height: 0.95 * u, borderRadius: 0.5 * u, backgroundColor: "#16301f"}} />
-            </Animated.View>
-            {es ? (
-              <Animated.View style={[estilos.ator, {width: 2.7 * u, height: 2.7 * u, opacity: m.bola.ml, transform: [{translateX: m.bola.x}, {translateY: m.bola.y}, {scale: m.bola.s}]}]}>
-                <Svg width={2.7 * u} height={2.7 * u} viewBox="-1.35 -1.35 2.7 2.7" accessible={false}>
-                  <Path d={MALHA} stroke="rgba(22,48,31,.5)" strokeWidth={0.13} />
-                </Svg>
-              </Animated.View>
-            ) : null}
+            {bolaNa(m.bola.fora)}
           </Animated.View>
         ) : null}
         {m ? (
