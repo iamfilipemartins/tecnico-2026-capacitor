@@ -8,7 +8,7 @@
 import {memo, useEffect, useMemo, useRef, useState} from "react";
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, ClipPath, Defs, Ellipse, G as Grupo, Path, RadialGradient, Rect, Stop} from "react-native-svg";
-import {festa, type Festa} from "@jogo/motor/aovivo";
+import {festa, tempoDaCena, type Festa} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
 import {doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
@@ -103,21 +103,21 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
   const inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], pp = e?.[1] === "pp", min = cha ? cha[0] : e ? e[0] : 0;
   const autor = G.P[cob ? P.pen!.seq![rot.disp!][1] : cha ? cha[3] : e![2]], perdeu = !!rot.fim && rot.fim !== "gol";
   const [em3D, setEm3D] = useState(tem3D);
-  const [larg, setLarg] = useState(0), t = useRef(new Animated.Value(Math.max(0, Math.min(1, (performance.now() - rep.t0) / rep.dur)))).current;
+  const [larg, setLarg] = useState(0), t = useRef(new Animated.Value(tempoDaCena(rep, performance.now()) / rep.dur)).current;
   // a rede que estufa onde a bola bate (só no gol): o caminho do fundo muda com o tempo da cena, que para isso anda também
   // fora do driver nativo (tr; na web, é o próprio t)
   const es = useMemo(() => perdeu ? null : estufaCena(rot), [rot, perdeu]), tr = useRef(nativo ? new Animated.Value(0) : t).current;
   // o tempo da cena anda sozinho até o fim (a tela pode ser refeita no meio: continua de onde estava)
   useEffect(() => {
-    if (!larg) return;
-    const agora = performance.now(), de = Math.max(0, Math.min(1, (agora - rep.t0) / rep.dur)), duration = Math.max(0, rep.t0 + rep.dur - agora);
+    if (!larg || em3D) return;  // em 3D, quem move o tempo é a cena (Quadro3D)
+    const foi = tempoDaCena(rep, performance.now()), de = foi / rep.dur, duration = rep.dur - foi;
     t.setValue(de);
     const anda = Animated.timing(t, {toValue: 1, duration, easing: Easing.linear, useNativeDriver: nativo});
     const rede = tr !== t && es ? Animated.timing(tr, {toValue: 1, duration, easing: Easing.linear, useNativeDriver: false}) : null;
     if (rede) tr.setValue(de);
     anda.start(); rede?.start();
     return () => { anda.stop(); rede?.stop(); };
-  }, [larg, rep, t, tr, es]);
+  }, [larg, rep, t, tr, es, em3D]);
   // u: quantos pontos da tela vale uma unidade do desenho; H: a altura da cena
   const u = larg / LARG, H = larg * ALT / LARG, [ox, oy] = origemCena(inv);
   const m = useMemo(() => {
@@ -187,7 +187,7 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
         : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`}
       onPress={pularReplay} onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w !== larg) setLarg(w); }} style={estilos.rep}>
       <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: em3D ? "#123524" : c.campo1}]} pointerEvents="none">
-        {em3D && larg ? <Quadro3D key={larg} rot={rot} dur={rep.dur} t0={rep.t0} larg={larg} alt={H} numeros={quem.numeros} nomes={quem.nomes} aoFalhar={() => setEm3D(false)} /> : null}
+        {em3D && larg ? <Quadro3D key={larg} rep={rep} tempo={t} larg={larg} alt={H} numeros={quem.numeros} nomes={quem.nomes} aoFalhar={() => setEm3D(false)} /> : null}
         {m && !em3D ? (
           <Animated.View style={{position: "absolute", left: 0, top: 0, width: larg, height: H, transform: [{translateX: m.cam.x}, {translateY: m.cam.y}, {scale: m.cam.s}]}}>
             {/* de baixo para cima: o campo, a sombra da bola, a bola dentro do gol, a rede, os jogadores e a bola em campo (por

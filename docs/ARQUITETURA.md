@@ -30,9 +30,14 @@ packages/motor/bench/    medição de uma temporada no Node e no Hermes (docs/DE
 packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o que uma base exporta)
 packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay em 3D, sem DOM; a tela dá o renderer
 ├─ corpo.ts              o corpo dos jogadores: a malha, o esqueleto e a aparência (sorteada pelo id)
-├─ movimento.ts          as posturas: correr, chutar, cabecear, defender, comemorar, a partir do roteiro do motor
-├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama
-├─ cena.ts               o campo, o gol e a rede, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
+├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
+├─ movimento.ts          as posturas: correr, chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
+├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo
+├─ voo.ts                o caminho da bola: o do roteiro até o chute e, dali em diante, a mesma direção e velocidade até a rede
+├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
+├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama, a rede
+├─ aquecer.ts            o preparo antes do primeiro lance: as formas, as pinturas e uma cena de molde
+├─ cena.ts               o campo, os jogadores, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
 └─ opcoes.ts             as camisas, os calções e as meias a partir do roteiro
 apps/web/src/            @jogo/web (JavaScript)
 ├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)

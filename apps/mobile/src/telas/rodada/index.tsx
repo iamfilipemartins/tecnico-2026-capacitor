@@ -2,6 +2,7 @@
 // da temporada no fim dela, o placar do seu jogo com os lances, as estatísticas, o público e o craque, o playoff, as
 // escalações com as notas, as manchetes e os resultados da rodada (e da Copa). Sem o seu time (Copa assistida, final), só
 // os resultados. Versão web: pJogo em resumos.js
+import {useEffect} from "react";
 import {StyleSheet, Text, View} from "react-native";
 import {meuJogo} from "@jogo/motor/consultas";
 import {divDe} from "@jogo/motor/engine/temporada";
@@ -17,6 +18,7 @@ import {Narrados} from "./Narrados";
 import {Resultados} from "./Resultados";
 import type {LinhaRes} from "./logica";
 import {Playoff, ResumoTemporada} from "./Temporada";
+import {prepara3D} from "../aovivo/Replay3D";
 
 /** manchetes do fim da rodada */
 function Manchetes({G}: {G: Jogo}) {
@@ -47,6 +49,7 @@ function Rodada({G}: {G: Jogo}) {
 }
 
 export function TelaRodada() {
+  useEffect(prepara3D, []);  // os replays em 3D ficam prontos antes do próximo jogo
   const G = useJogo()!, meu = meuJogo(G);  // a casca só abre a tela com o jogo aberto
   return (
     // a casca tem 16 em cima; a versão web, 4: cada bloco usa a margem dela

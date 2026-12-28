@@ -6,6 +6,8 @@ test("partida ao vivo: pausa, troca, velocidade, intervalo, apito e pular", asyn
   const erros = [];
   page.on("pageerror", e => erros.push(e.message));
   page.on("console", m => { if (m.type() === "error") erros.push(m.text()); });
+  // a mesma sorte em toda execução: uma lesão do seu time nos primeiros minutos trocaria a pausa pela troca obrigatória
+  await page.addInitScript(() => { let s = 2026; Math.random = () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
   await page.clock.install({time: new Date("2026-12-16T12:00:00Z")});
   await page.clock.pauseAt(new Date("2026-12-16T12:00:01Z"));  // o relógio só anda com runFor
   await page.goto("./");

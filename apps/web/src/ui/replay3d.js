@@ -1,32 +1,52 @@
 // Replay em 3D: a cena de @jogo/cena3d (o campo, o gol, os jogadores e a bola) desenhada com WebGL no lugar do replay visto
 // de cima (replay.js), que fica para quem não tem WebGL ou só tem o desenhado pelo processador, lento demais. A biblioteca
-// 3D vem à parte, buscada quando o jogo ao vivo começa (prepara3D), e um renderer só serve para todas as cenas.
+// 3D vem à parte, buscada antes de o jogo ao vivo começar (prepara3D), e um renderer só serve para todas as cenas.
 
 const PROP = 106 / 74.5, esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-let mod = null, buscando = null, ren = null, falhou = false;
-/** busca a biblioteca 3D e deixa o renderer pronto; sem WebGL, não faz nada (o replay fica no desenho visto de cima) */
+let mod = null, buscando = null, ren = null, falhou = false, molde = null;
+const respira = () => new Promise(r => setTimeout(r, 0));  // devolve a vez à tela entre um passo e outro
+/** busca a biblioteca 3D e deixa tudo pronto (o renderer e, com uma cena de molde que fica guardada, os programas da placa
+ *  de vídeo), para o primeiro lance abrir na hora; sem WebGL, não faz nada (o replay fica no desenho visto de cima) */
 export function prepara3D() {
   if (ren || falhou || buscando) return buscando;
-  return buscando = import("./tres.js").then(m => {
+  return buscando = import("./tres.js").then(async m => {
     const canvas = document.createElement("canvas"), contexto = canvas.getContext("webgl2", {antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true});
     const info = contexto?.getExtension("WEBGL_debug_renderer_info"), placa = info ? String(contexto.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
     if (!contexto || /swiftshader|llvmpipe|software|basic render/i.test(placa)) { falhou = true; return; }
     const r = new m.WebGLRenderer({canvas, context: contexto, antialias: true}); r.shadowMap.enabled = true; r.shadowMap.type = m.PCFShadowMap;
     // o navegador tomou a placa de vídeo de volta: daqui em diante, o desenho visto de cima
     canvas.addEventListener("webglcontextlost", () => { falhou = true; ren = null; });
-    mod = m; ren = r;
+    for (const faz of m.passosDoPreparo()) { await respira(); faz(); }
+    // os programas do campo e dos corpos saem do compileAsync, sem travar a tela; os da sombra, dos dois primeiros quadros de
+    // uma cena nova, que fica guardada
+    r.setPixelRatio(1); r.setSize(320, Math.round(320 / PROP)); await respira();
+    const primeira = m.cenaDeMolde(PROP); await r.compileAsync(primeira.cena, primeira.camera);
+    molde = m.cenaDeMolde(PROP); for (let i = 0; i < 2; i++) r.render(molde.cena, molde.camera); primeira.livrar();
+    if (!falhou) { mod = m; ren = r; }
   }).catch(() => { falhou = true; }).finally(() => { buscando = null; });
 }
+/** deixa o 3D pronto antes do jogo começar, quando o aparelho está à toa */
+let marcado = false;
+export function aquece3D() { if (marcado) return; marcado = true; (window.requestIdleCallback || (f => setTimeout(f, 600)))(() => prepara3D(), {timeout: 3000}); }
 export const tem3D = () => !!ren;
-/** a cena dentro de raiz (os mesmos textos de cenaSVG), andando no tempo da comemoração. dur: quanto dura (ms); desde:
- *  quanto já passou; aoGol: chamado quando a bola entra. Devolve quem para (parar) e quem posiciona (irPara) */
-export function cena3D(raiz, rot, {numeros = {}, rotulos = {}, rodape = "Replay", grito = "GOOOL!", dur, desde = 0, aoGol}) {
-  const errou = !!rot.fim && rot.fim !== "gol";
-  raiz.innerHTML = `<span class="repq v3"><span class="rep3" aria-hidden="true"></span><span class="rep3n" aria-hidden="true">${Object.entries(rotulos).map(([k, n]) => `<span data-k="${esc(k)}">${esc(n)}</span>`).join("")}</span>` +
-    `<span class="repgol${errou ? " erro" : ""}"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
+/** ainda preparando: a promessa de quando acaba (null: pronto, ou não há 3D) */
+export const chegando3D = () => ren || falhou ? null : buscando;
+// o quadro da cena com os textos (os nomes e o grito)
+const quadroHTML = ({rotulos = {}, rodape = "Replay", grito = "GOOOL!"}, errou) => `<span class="repq v3"><span class="rep3" aria-hidden="true"></span><span class="rep3n" aria-hidden="true">${Object.entries(rotulos).map(([k, n]) => `<span data-k="${esc(k)}">${esc(n)}</span>`).join("")}</span>` +
+  `<span class="repgol${errou ? " erro" : ""}" style="opacity:0"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
+/** o quadro vazio, enquanto o 3D acaba de ser preparado */
+export function espera3D(raiz, rodape) { raiz.innerHTML = quadroHTML({rodape}, false); }
+// num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
+const PASSO = 80;
+/** a cena dentro de raiz (os mesmos textos de cenaSVG). O tempo dela só começa a contar com o primeiro quadro na tela. dur:
+ *  quanto dura (ms); desde: quanto já passou; atrasar(ms): avisa que a cena esperou pelo aparelho; aoGol: chamado quando a
+ *  bola entra. Devolve quem para (parar) e quem posiciona (irPara) */
+export function cena3D(raiz, rot, {numeros = {}, rotulos, rodape, grito, dur, desde = 0, atrasar, aoGol}) {
+  const chamou = performance.now(), errou = !!rot.fim && rot.fim !== "gol";
+  raiz.innerHTML = quadroHTML({rotulos, rodape, grito}, errou);
   const quadro = raiz.querySelector(".repq"), gol = raiz.querySelector(".repgol"), nomes = [...raiz.querySelectorAll(".rep3n span")], toque = matchMedia("(pointer: coarse)").matches;
-  const c = mod.criarCena(rot, mod.opcoesDaCena(rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048})), inicio = performance.now() - desde;
-  let larg = 0, laco = 0, aviso = 0, nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = 0;
+  const c = mod.criarCena(rot, mod.opcoesDaCena(rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
+  let larg = 0, laco = 0, tempo = desde, nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
   raiz.querySelector(".rep3").appendChild(ren.domElement);
   const desenha = t => {
     const w = quadro.clientWidth, h = quadro.clientHeight; if (!w || !ren) return;
@@ -37,12 +57,15 @@ export function cena3D(raiz, rot, {numeros = {}, rotulos = {}, rodape = "Replay"
     for (const el of nomes) { const p = t < rot.tGol + 250 / dur ? c.nome(el.dataset.k) : null; el.style.opacity = p ? 1 : 0; if (p) el.style.transform = `translate(${Math.round(p[0] * w * 10) / 10}px,${Math.round(p[1] * h * 10) / 10}px) translate(-50%,-100%)`; }
   };
   const anda = () => {
-    const agora = performance.now(), t = Math.min(1, (agora - inicio) / dur); desenha(t);
-    // aparelho que não acompanha: menos nitidez (os primeiros quadros, que preparam tudo, não contam)
-    if (++n > 6 && antes && agora - antes > 40 && ++lento === 12 && nitidez > 1) { nitidez = 1; larg = 0; }
-    antes = agora; laco = t < 1 ? requestAnimationFrame(anda) : 0;
+    // os dois primeiros quadros ficam parados: são os que enviam tudo à placa de vídeo
+    const agora = performance.now(), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, foi), era = tempo; antes = agora;
+    tempo = Math.min(dur, tempo + passo); if (foi > passo) atrasar?.(foi - passo);
+    desenha(tempo / dur);
+    if (aoGol && !errou && era < rot.tGol * dur && tempo >= rot.tGol * dur) aoGol();
+    // aparelho que não acompanha: menos nitidez
+    if (n > 8 && foi > 40 && ++lento % 12 === 0 && nitidez > 0.75) { nitidez = nitidez > 1 ? 1 : 0.75; larg = 0; }
+    laco = tempo < dur ? requestAnimationFrame(anda) : 0;
   };
   anda();
-  if (aoGol && !errou && rot.tGol * dur > desde) aviso = setTimeout(aoGol, rot.tGol * dur - desde);
-  return {parar() { clearTimeout(aviso); cancelAnimationFrame(laco); c.livrar(); }, irPara(t) { cancelAnimationFrame(laco); desenha(t); }};
+  return {parar() { cancelAnimationFrame(laco); c.livrar(); }, irPara(t) { cancelAnimationFrame(laco); desenha(t); }};
 }

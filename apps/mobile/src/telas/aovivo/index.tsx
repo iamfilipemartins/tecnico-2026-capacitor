@@ -26,6 +26,7 @@ import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
 import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
 import {Replay} from "./Replay";
+import {prepara3D} from "./Replay3D";
 import {Campinho, campinhoLigado} from "./Campinho";
 
 export {BarraVivo} from "./Controles";
@@ -49,6 +50,7 @@ function Estadio({P}: {P: Partida}) {
 /** o seu jogo, minuto a minuto */
 function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
+  useEffect(prepara3D, []);
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
   const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
   // painel de trocas aberto pelo botão Trocas: a tela vai até ele

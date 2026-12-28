@@ -1,7 +1,7 @@
 // Veio do artefato Técnico 2026, dividido em módulos; mantido à mão.
 import {JOGO} from "../marca.js";
 import {G, S} from "../estado.js";
-import {ANO0, CLUBES} from "@jogo/motor/data/base";
+import {ANO0, CLUBES, REPLAY_GOL} from "@jogo/motor/data/base";
 import {MOT, escalarAuto, indices, mandoDe, probs} from "@jogo/motor/engine/nucleo";
 import {EST, GASTO_POS, estDe, estInicialIA, mediasGols, multEst} from "@jogo/motor/engine/estrategia";
 import {escUsuario} from "@jogo/motor/engine/rodada";
@@ -12,6 +12,7 @@ import {$, BOLA, TELA_GRANDE, camisa, compProx, kitNoJogo, pct100} from "./base.
 import {esc, nomeC, txt} from "@jogo/motor/texto";
 import {pJogo} from "./resumos.js";
 import {pAoVivo, vv} from "./vivo.js";
+import {aquece3D} from "./replay3d.js";
 import {desenharFicha, fv, pMerc} from "./ficha.js";
 import {nomeCurto, pEsc, pTab} from "./painel.js";
 import {pCal} from "./calendario.js";
@@ -51,6 +52,7 @@ export function render() {
   // avisos (começo de temporada, pré-temporada, novidades...) aparecem no topo de qualquer aba da preparação
   if (G.aviso && S.aba !== "jogo") $("painel").insertAdjacentHTML("afterbegin", `<div class="aviso">${esc(G.aviso)}</div>`);
   if (entrou && S.aba === "cal") rolarProx();
+  if (REPLAY_GOL && !G.partida) aquece3D();  // os replays em 3D ficam prontos antes do próximo jogo
 }
 // leva o próximo jogo para o meio da tela (o topo e a barra de baixo não cobrem)
 export function rolarProx() {

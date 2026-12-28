@@ -4,7 +4,7 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {abrirAoVivo, abrirTrocas, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, passo, pausar, pularDisputa, pularFesta, pularParaOFim} from "@jogo/motor/aovivo";
+import {abrirAoVivo, abrirTrocas, festa, tempoDaCena, type CenaNaTela, type Festa, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, passo, pausar, pularDisputa, pularFesta, pularParaOFim} from "@jogo/motor/aovivo";
 import type {Jogo} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
@@ -47,8 +47,17 @@ export function tick() {
 function golNoPainel() {
   const g = vv.gol; if (!g) return;
   clearTimeout(golV);
-  if (!g.chance) { if (g.rep) golV = setTimeout(() => plataforma.vibrar(), g.rep.rot.tGol * g.rep.dur); else plataforma.vibrar(); }
-  clearTimeout(golT); golT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, g.ate - performance.now()) + 30);
+  if (!g.chance) { if (g.rep) vibraNoGol(g, g.rep); else plataforma.vibrar(); }
+  esperaFim();
+}
+// a cena pode esperar pelo aparelho (atrasarFesta): a hora de vibrar e a de redesenhar são conferidas de novo ao chegar
+function vibraNoGol(g: Festa, rep: CenaNaTela) {
+  const falta = rep.rot.tGol * rep.dur - tempoDaCena(rep, performance.now());
+  golV = setTimeout(() => { if (!festa(vv, performance.now()) || vv.gol !== g) return; if (rep.rot.tGol * rep.dur - tempoDaCena(rep, performance.now()) > 30) vibraNoGol(g, rep); else plataforma.vibrar(); }, Math.max(0, falta));
+}
+function esperaFim() {
+  clearTimeout(golT);
+  golT = setTimeout(() => { if (festa(vv, performance.now())) esperaFim(); else if (G?.partida) avisar(); }, Math.max(0, (vv.gol?.ate ?? 0) - performance.now()) + 30);
 }
 /** toque na cena (do gol ou da chance): pula o resto dela */
 export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); clearTimeout(golV); avisar(); }

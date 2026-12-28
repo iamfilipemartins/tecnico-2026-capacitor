@@ -16,9 +16,9 @@ import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {festa, pularFesta} from "@jogo/motor/aovivo";
+import {atrasarFesta, festa, pularFesta, tempoDaCena} from "@jogo/motor/aovivo";
 import {animarCena, cenaSVG} from "./replay.js";
-import {cena3D, tem3D} from "./replay3d.js";
+import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
 import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
@@ -52,12 +52,18 @@ export function painelVivo(P, rot, disp, m) {
 export function golNoPainel() {
   const g = vv.gol; if (!g) return;
   if (!g.rep) vibrar();
-  clearTimeout(vv.golT); vv.golT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, g.ate - performance.now()) + 30);
+  esperaFim();
+}
+// a cena pode esperar pelo aparelho (atrasarFesta): se a comemoração ainda não acabou, espera mais
+function esperaFim() {
+  clearTimeout(vv.golT);
+  vv.golT = setTimeout(() => { if (festa(vv, performance.now())) esperaFim(); else if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, (vv.gol?.ate ?? 0) - performance.now()) + 30);
 }
 // replay do gol: a cena do motor logo abaixo do placar enquanto dura a comemoração; nesse tempo o bloco do jogo mostra só
 // o placar (classe emrep: estratégias, relógio, eventos e estatísticas somem). O seu time ataca para cima; o gol do
 // adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
 let cenaViva = null;
+const ESPERA_3D = 2500;  // ms: quanto o primeiro lance espera, no máximo, pelo 3D
 // o que aparece na cena quando a jogada se resolve
 const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!", linha: "TIROU!"};
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
@@ -80,12 +86,20 @@ export function replayNaTela(P) {
   el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : cha ? `Chance de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`
     : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`);
   const rodape = cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, grito = GRITOS[rot.fim || "gol"];
-  // em 3D; sem WebGL (ou enquanto a biblioteca não chegou), a cena vista de cima
-  if (tem3D()) { cenaViva = cena3D(el, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde: agora - r.t0, aoGol: vibrar}); return; }
-  // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
-  const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
-  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape, grito});
-  cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde: agora - r.t0, aoGol: vibrar});
+  // em 3D; sem WebGL, a cena vista de cima. Se o 3D ainda está sendo preparado, a cena espera um pouco por ele
+  const abre = () => {
+    const desde = tempoDaCena(r, performance.now());
+    if (tem3D()) { cenaViva = cena3D(el, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar}); return; }
+    // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
+    const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
+    el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape, grito});
+    cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde, aoGol: vibrar});
+  }, chegando = chegando3D();
+  if (!chegando) return abre();
+  let esperando = true; atrasarFesta(vv, r, ESPERA_3D, agora); espera3D(el, rodape);
+  const chega = () => { const foi = performance.now() - agora; esperando = false; atrasarFesta(vv, r, foi - ESPERA_3D, performance.now()); };
+  cenaViva = {parar() { if (esperando) chega(); }};
+  Promise.race([chegando, new Promise(f => setTimeout(f, ESPERA_3D - 100))]).then(() => { if (esperando) { chega(); abre(); } });
 }
 // toque no replay: pula o resto da comemoração
 export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(vv.golT); atualizarVivo(); }

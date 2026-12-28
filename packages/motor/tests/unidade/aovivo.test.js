@@ -50,6 +50,20 @@ function ate(G, vv, rel, cond) {
 const ultimaNarr = P => P.narr.at(-1).slice(0, 2);
 
 describe("partida ao vivo (aovivo.ts)", () => {
+  test("a cena que espera pelo aparelho segue de onde estava, e a comemoração acaba mais tarde", () => {
+    const rep = {rot: {}, t0: 1000, dur: 4000}, vv = {...A.novoAoVivo(), gol: {ate: 5150, l: "h", rep}};
+    expect(A.tempoDaCena(rep, 1500)).toBe(500);
+    // o preparo levou 900 ms: a cena continua no começo
+    A.atrasarFesta(vv, rep, 900, 1900);
+    expect(A.tempoDaCena(rep, 1900)).toBe(0); expect(A.tempoDaCena(rep, 2900)).toBe(1000);
+    expect(A.festa(vv, 6000)).toBe(vv.gol); expect(A.festa(vv, 6050)).toBeNull();
+    // o que se reservou a mais volta
+    A.atrasarFesta(vv, rep, 2500, 2900); A.atrasarFesta(vv, rep, -2300, 3100); expect(vv.gol.ate).toBe(6250); expect(A.tempoDaCena(rep, 3100)).toBe(1000);
+    // outra cena, ou a cena já pulada: nada
+    A.atrasarFesta(vv, {...rep}, 900, 3100); expect(vv.gol.ate).toBe(6250);
+    A.pularFesta(vv, 3200); A.atrasarFesta(vv, rep, 900, 3300); expect(A.festa(vv, 3300)).toBeNull();
+    expect(A.tempoDaCena(rep, 99999)).toBe(4000); expect(A.tempoDaCena(rep, 0)).toBe(0);
+  });
   test("minuto a minuto: salva de 10 em 10, para no intervalo e apita aos 90'", () => {
     const G = jogoNovo(11, "TEM", {lesao: 0, vermelho: 0, segundo: 0}), vv = comecar(G), rel = {t: 0}, P = R.minhaPartida(G);
     expect(A.msPorMinuto(G)).toBe(A.MIN_MS);

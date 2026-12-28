@@ -3,10 +3,11 @@
 // de instantes.
 import {Vector3} from "three";
 import {describe, expect, test} from "vitest";
-import {JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca, quadroEm} from "@jogo/motor/replay";
+import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {pintarBola, pintarCamisa} from "../src/camisa.ts";
-import {MEDIDAS, cameraEm, criarCena} from "../src/cena.ts";
-import {instante, prepararElenco} from "../src/movimento.ts";
+import {MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
+import {aparenciaDe, criarJogador} from "../src/corpo.ts";
+import {alcancar, instante, posar, prepararElenco} from "../src/movimento.ts";
 import {opcoesDaCena} from "../src/opcoes.ts";
 import {CLUBES} from "@jogo/motor/data/base";
 
@@ -16,15 +17,14 @@ const gols = frasesComJogada().map((f, i) => com(montarCena(f.jogada, i + 3, tru
 const outras = [...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.txt, ...l.zag].map((j, i) => com(montarChance(j, fim, i + 5)))),
   ...["gol", "def", "trave", "fora"].flatMap(fim => ["ang", "alto", "meio", "desloca", "firme"].map((v, i) => com(montarCobranca(fim, v, i + 1))))];
 const abre = r => criarCena(r, opcoesDaCena(r, {dur: r.dur, proporcao: 106 / 74.5, sombra: 64}));
-const alturaDaBola = h => h * MEDIDAS.alto + MEDIDAS.bola;
 
 describe("a cena em 3D", () => {
   test("a bola fica na tela, do passe ao fim do lance, e o gol aparece na finalização", () => {
     const c = abre(gols[0]), v = new Vector3(), fora = [];
-    for (const [n, r] of [...gols, ...outras].entries()) for (let k = 0; k <= 30; k++) {
-      const t = k / 30 * (r.fim && r.fim !== "gol" ? r.tGol : 1), {de, para} = cameraEm(r, t), [x, y, h] = quadroEm(r, t).bola;
+    for (const [n, r] of [...gols, ...outras].entries()) for (let k = 0, voo = vooDa(r); k <= 30; k++) {
+      const t = k / 30 * (r.fim && r.fim !== "gol" ? r.tGol : 1), {de, para} = cameraEm(r, voo, t), [x, y, h] = voo.bola(t);
       c.camera.position.set(...de); c.camera.lookAt(...para); c.camera.updateMatrixWorld();
-      v.set(x, alturaDaBola(h), y).project(c.camera);
+      v.set(x, h, y).project(c.camera);
       if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) fora.push([n, r.jogada, r.fim ?? "gol", t.toFixed(2), v.x.toFixed(2), v.y.toFixed(2)].join(" "));
       if (Math.abs(t - r.tGol) < 0.02) { v.set(50, 2, 0).project(c.camera); expect(Math.abs(v.x), r.jogada).toBeLessThan(1); expect(Math.abs(v.y), r.jogada).toBeLessThan(1); }
     }
@@ -33,10 +33,10 @@ describe("a cena em 3D", () => {
   test("a bola: na proporção dos corpos, e o chute no ângulo entra por baixo do travessão", () => {
     const real = MEDIDAS.bola / MEDIDAS.corpo;  // o raio em metros, na escala dos jogadores
     expect(real).toBeGreaterThan(0.105); expect(real).toBeLessThan(0.15);
-    for (const r of gols) expect(alturaDaBola(quadroEm(r, r.tGol).bola[2]) + MEDIDAS.bola, r.jogada).toBeLessThan(MEDIDAS.trave);
+    for (const r of gols) expect(vooDa(r).bola(r.tGol)[2] + MEDIDAS.bola, r.jogada).toBeLessThan(MEDIDAS.trave);
   });
   test("os corpos: pés no chão, cabeça na altura de gente, a mesma cena em qualquer ordem", () => {
-    const r = gols[27], c = abre(r), v = new Vector3(), corpos = c.cena.children.filter(o => o.isGroup), osso = (o, n) => o.getObjectByName(n).getWorldPosition(v).y / MEDIDAS.corpo;
+    const r = gols[27], c = abre(r), v = new Vector3(), corpos = c.cena.children.filter(o => o.getObjectByName("quadril")), osso = (o, n) => o.getObjectByName(n).getWorldPosition(v).y / MEDIDAS.corpo;
     expect(corpos.length).toBe(r.atores.length);
     const foto = t => { c.ir(t); c.cena.updateMatrixWorld(true); return corpos.map(o => ["cabeca", "peE", "peD", "punhoE"].map(n => osso(o, n))); };
     const antes = foto(0.3);
@@ -48,13 +48,41 @@ describe("a cena em 3D", () => {
     expect(foto(0.3)).toEqual(antes);
     c.livrar();
   });
-  test("quem toca na bola está junto dela; no gol, ela não atravessa o goleiro", () => {
+  test("quem toca na bola está junto dela", () => {
     for (const r of gols) {
-      const el = prepararElenco(r, r.dur, MEDIDAS.corpo);
+      const el = prepararElenco(r, r.dur, MEDIDAS.corpo, vooDa(r));
       el.trilhas.forEach((tr, i) => { for (const q of tr.toques) if (q.h < 0.27) { const p = instante(el, i, q.t); expect(Math.hypot(p.x - q.x, p.y - q.y) / MEDIDAS.corpo, `${r.jogada} ${r.atores[i].k}`).toBeLessThan(1.3); } });
-      const g = r.atores.findIndex(a => a.papel === "g"), p = instante(el, g, r.tGol), b = quadroEm(r, r.tGol).bola;
-      if (Math.abs(p.y - b[1]) < 3) expect(Math.abs(p.x - b[0]) / MEDIDAS.corpo, r.jogada).toBeGreaterThan(0.9);
     }
+  });
+  test("o chute segue na mesma direção e velocidade ao cruzar a linha, bate na rede e fica dentro do gol", () => {
+    const [p0, p1] = CAMPO.gol;
+    for (const r of [...gols, ...outras.filter(r => r.fim === "gol")]) {
+      const v = vooDa(r), e = 8 / r.dur, [a, b, c] = [-e, 0, e].map(d => v.bola(r.tGol + d)), d1 = b.map((x, k) => x - a[k]), d2 = c.map((x, k) => x - b[k]), n1 = Math.hypot(...d1), n2 = Math.hypot(...d2);
+      const quicou = d1[2] < -0.01 && b[2] < MEDIDAS.bola + 0.05, cos = d1.reduce((s, x, k) => s + x * d2[k], 0) / n1 / n2;
+      if (!quicou) { expect(Math.acos(Math.min(1, cos)) * 180 / Math.PI, r.jogada).toBeLessThan(10); expect(n2 / n1, r.jogada).toBeGreaterThan(0.95); expect(n2 / n1, r.jogada).toBeLessThan(1.05); }
+      expect(v.impacto, r.jogada).toBeTruthy();
+      for (let t = r.tGol; t <= 1; t += 0.004) {
+        const [x, z, h] = v.bola(t), onde = `${r.jogada} ${t.toFixed(3)}`;
+        expect(h, onde).toBeGreaterThanOrEqual(MEDIDAS.bola - 1e-3); expect(h, onde).toBeLessThan(MEDIDAS.trave); expect(z, onde).toBeGreaterThan(-CAMPO.rede - 1.7); expect(z, onde).toBeLessThan(0.01);
+        if (z < -0.5) { expect(x, onde).toBeGreaterThan(p0 - 2.6); expect(x, onde).toBeLessThan(p1 + 2.6); }
+      }
+      const fim = v.bola(1); expect(fim[0], r.jogada).toBeGreaterThan(p0); expect(fim[0], r.jogada).toBeLessThan(p1);
+    }
+  });
+  test("o goleiro: na defesa, a mão (ou o corpo) chega na bola; no gol, ela não atravessa o corpo dele; ninguém entra no chão", () => {
+    const j = criarJogador(aparenciaDe(3), {textura: null, calcao: "#111", meia: "#111", gola: "#111", luva: "#fff"}), v = new Vector3(), E = MEDIDAS.corpo, planos = {}, ruim = []; j.raiz.scale.setScalar(E);
+    const partes = ["cabeca", "peito", "coluna", "quadril", "punhoE", "punhoD", "cotoveloE", "cotoveloD", "joelhoE", "joelhoD", "peE", "peD"], onde = n => j.ossos[n].getWorldPosition(new Vector3());
+    for (const r of [...gols, ...outras]) {
+      const voo = vooDa(r), el = prepararElenco(r, r.dur, E, voo), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
+      planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] = (planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] || 0) + 1;
+      const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
+      const perto = (t, lista) => { poe(t); const [x, z, h] = voo.bola(t); v.set(x, h, z); return Math.min(...lista.map(n => onde(n).distanceTo(v) / E)); };
+      if (r.fim === "def") { const d = perto(r.tGol, el.plano.tipo === "fecha" ? partes : ["punhoE", "punhoD"]); if (d > (el.plano.tipo === "fecha" ? 0.75 : 0.3)) ruim.push(`DEF ${nome} ${d.toFixed(2)}`); }
+      else if (!r.fim || r.fim === "gol") for (let ms = -60; ms <= 80; ms += 10) { const d = perto(r.tGol + ms / r.dur, partes); if (d <= 0.12) ruim.push(`${nome} ${ms} ${d.toFixed(2)} falta ${((voo.bola(r.tGol)[0] - instante(el, g, voo.chute).x) / E).toFixed(2)} h ${(voo.bola(r.tGol)[2] / E).toFixed(2)}`); }
+      for (let k = 0; k <= 30; k++) { poe(k / 30); for (const n of partes) if (onde(n).y / E < -0.06) ruim.push(`CHAO ${nome} ${n} ${k} ${(onde(n).y / E).toFixed(2)}`); }
+    }
+    expect(ruim).toEqual([]);
+    expect(Object.keys(planos).filter(k => k.startsWith("gol")).length).toBeGreaterThan(2); expect(planos["def ponte"]).toBeGreaterThan(5);
   });
   test("as pinturas: a camisa com as cores do time e o número, a bola com gomos pretos e brancos", () => {
     const pinta = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff"}), px = (t, x, y) => [...t.image.data.slice((y * t.image.width + x) * 4, (y * t.image.width + x) * 4 + 3)];

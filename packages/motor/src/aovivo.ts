@@ -30,12 +30,14 @@ export const MIN_COBRANCA = 4;
 export type Pausa = null | "manual" | "intervalo" | "lesao" | "retomar";
 /** no replay do gol, a cena anda mais depressa em 2x (em 4x não há replay) */
 export const REPLAY_2X = 0.72;
+/** a cena na tela: o roteiro, quando começou, quanto dura e quanto ela já esperou pelo aparelho (ms) */
+export interface CenaNaTela {rot: Roteiro; t0: number; dur: number; atraso?: number}
 /** gol em comemoração: até quando (no relógio de quem chama) e o lado que marcou; com replay, o roteiro da cena, quando ela
  *  começou e quanto dura (ms) */
 export interface Festa {
   ate: number;
   l: Lado;
-  rep?: {rot: Roteiro; t0: number; dur: number};
+  rep?: CenaNaTela;
   /** não é gol: a cena de uma grande chance perdida (ou de um pênalti perdido) */
   chance?: boolean;
 }
@@ -75,6 +77,14 @@ export const festa = (vv: AoVivo, agora: number): Festa | null => vv.gol && agor
 const esperaFesta = (vv: AoVivo, agora: number) => vv.intPend || !!festa(vv, agora);
 /** pula o resto da comemoração (toque no replay do gol): o relógio volta a andar no próximo disparo */
 export function pularFesta(vv: AoVivo, agora: number) { if (vv.gol && vv.gol.ate > agora) vv.gol.ate = agora; }
+/** a cena esperou ms pelo aparelho (preparar o 3D, um engasgo): ela segue de onde estava, em vez de pular um pedaço, e a
+ *  comemoração acaba mais tarde. ms negativo devolve o que não foi preciso; com a cena já acabada (ou pulada), nada */
+export function atrasarFesta(vv: AoVivo, rep: CenaNaTela, ms: number, agora: number) {
+  if (!vv.gol || vv.gol.rep !== rep || agora >= vv.gol.ate) return;
+  vv.gol.ate += ms; rep.atraso = (rep.atraso || 0) + ms;
+}
+/** quanto da cena já passou (ms, de 0 a rep.dur) */
+export const tempoDaCena = (rep: CenaNaTela, agora: number) => Math.max(0, Math.min(rep.dur, agora - rep.t0 - (rep.atraso || 0)));
 /** o gol do lance i do seu jogo tem replay? Só nas bases que o ligam, em 1x e 2x, conforme a escolha do técnico (G.rep:
  *  REPLAY_TODOS e REPLAY_CHANCES, todos; REPLAY_MEUS, só os do seu time; REPLAY_DESLIGADO, nenhum) */
 export function temReplay(G: Jogo, vv: AoVivo, P: Partida, i: number): boolean {

@@ -8,6 +8,7 @@ export interface Desenho {fundo?: string; pecas: readonly {x: number; y: number;
 export interface Camisa {corpo: string; mangas: string; tinta: string; desenho?: Desenho | null; /** a faixa no peito do goleiro */ faixa?: string}
 
 type Cor = [number, number, number];
+type Par = [number, number];
 const rgb = (h: string): Cor => { const n = new Color(h).getHex(SRGBColorSpace); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 function textura(d: Uint8Array, w: number, h: number) {
   const t = new DataTexture(d, w, h, RGBAFormat, UnsignedByteType); t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -17,20 +18,22 @@ const O = [[0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .85], [.45, 1], [.15, 1
 const TRACOS: number[][][][] = [[O], [[[.1, .2], [.34, 0], [.34, 1]]], [[[0, .2], [0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .38], [0, 1], [.6, 1]]],
   [[[0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .37], [.48, .49], [.2, .49]], [[.48, .49], [.6, .61], [.6, .85], [.45, 1], [.15, 1], [0, .85]]], [[[.44, 1], [.44, 0], [0, .72], [.6, .72]]], [[[.57, 0], [.04, 0], [.02, .45], [.15, .4], [.45, .4], [.6, .55], [.6, .85], [.45, 1], [.15, 1], [0, .85]]],
   [SEIS], [[[0, 0], [.6, 0], [.22, 1]]], [[[.15, .48], [0, .35], [0, .13], [.15, 0], [.45, 0], [.6, .13], [.6, .35], [.45, .48], [.15, .48], [0, .62], [0, .86], [.15, 1], [.45, 1], [.6, .86], [.6, .62], [.45, .48]]], [SEIS.map(([x, y]) => [.6 - x, 1 - y])]];
-const LARG = 512, ALT = 256, CORPO = Math.round(LARG * FAIXA);
-function numero(d: Uint8Array, n: number, x0: number, cy: number, alt: number, tinta: Cor, borda: Cor | null) {
-  const alg = String(n).split("").map(Number), passo = 0.82, larg = alg.length * passo - 0.22, X = x0 + CORPO / 2 - larg * alt / 2, Y = cy - alt / 2, G = 0.088;
-  const segs = alg.flatMap((a, i) => TRACOS[a].flatMap(l => l.slice(1).map((p, j) => [l[j][0] + i * passo, l[j][1], p[0] + i * passo, p[1]])));
+function numero(d: Uint8Array, LARG: number, ALT: number, n: number, x0: number, cy: number, alt: number, tinta: Cor, borda: Cor | null) {
+  const alg = String(n).split("").map(Number), passo = 0.82, larg = alg.length * passo - 0.22, X = x0 + Math.round(LARG * FAIXA) / 2 - larg * alt / 2, Y = cy - alt / 2, G = 0.088;
+  const segs = alg.flatMap((a, i) => TRACOS[a].flatMap(l => l.slice(1).map((p, j) => [l[j][0] + i * passo, l[j][1], p[0] - l[j][0], p[1] - l[j][1], (p[0] - l[j][0]) ** 2 + (p[1] - l[j][1]) ** 2])));
   for (let py = Math.max(0, Math.floor(Y - alt * .2)); py < Math.min(ALT, Y + alt * 1.2); py++) for (let px = Math.floor(X - alt * .2); px < X + (larg + .2) * alt; px++) {
-    const x = (px + .5 - X) / alt, y = (py + .5 - Y) / alt; let m = 9;
-    for (const [ax, ay, bx, by] of segs) { const ux = bx - ax, uy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy))), e = Math.hypot(x - ax - ux * k, y - ay - uy * k); if (e < m) m = e; }
-    const i = (py * LARG + px) * 4, poe = (c: Cor, r: number) => { const k = Math.max(0, Math.min(1, (r - m) * alt + .5)); if (k) for (let q = 0; q < 3; q++) d[i + q] += (c[q] - d[i + q]) * k; };
+    const x = (px + .5 - X) / alt, y = (py + .5 - Y) / alt; let q = 81;
+    for (const [ax, ay, ux, uy, l2] of segs) { const vx = x - ax, vy = y - ay; let k = (vx * ux + vy * uy) / l2; k = k < 0 ? 0 : k > 1 ? 1 : k; const ex = vx - ux * k, ey = vy - uy * k, e = ex * ex + ey * ey; if (e < q) q = e; }
+    const m = Math.sqrt(q); if (m > G + .05 + 1 / alt) continue;
+    const i = (py * LARG + px) * 4, poe = (c: Cor, r: number) => { const k = Math.max(0, Math.min(1, (r - m) * alt + .5)); if (k) for (let e = 0; e < 3; e++) d[i + e] += (c[e] - d[i + e]) * k; };
     if (borda) poe(borda, G + .045);
     poe(tinta, G);
   }
 }
-/** a pintura da camisa: a frente, as costas e as mangas lado a lado (as medidas estão em corpo.ts) */
-export function pintarCamisa(c: Camisa) {
+/** a pintura da camisa: a frente, as costas e as mangas lado a lado (as medidas estão em corpo.ts); ALT: a altura dela em
+ *  pontos (a largura é o dobro) */
+export function pintarCamisa(c: Camisa, ALT = 256) {
+  const LARG = ALT * 2, CORPO = Math.round(LARG * FAIXA);
   const d = new Uint8Array(LARG * ALT * 4), D = c.desenho, corpo = rgb(D?.fundo ?? c.corpo), mangas = rgb(D ? D.mangas ?? D.fundo ?? c.corpo : c.mangas), pecas = (D?.pecas ?? []).map(p => ({...p, c: rgb(p.cor)}));
   const f = D?.faixa, fc = f && rgb(f.cor), peito = c.faixa ? rgb(c.faixa) : null;
   // a faixa diagonal: do ombro (18,4; 2,2) à barra do outro lado (5,6; 21,8), como no desenho do motor
@@ -45,29 +48,60 @@ export function pintarCamisa(c: Camisa) {
   }
   return (n: number | null | undefined) => {
     const e = d.slice(), t = rgb(c.tinta), b = D ? rgb(c.tinta.toLowerCase() === "#fff" ? "#111" : "#fff") : null;
-    if (n != null) { numero(e, n, 0, ALT * .4, ALT * .27, t, b); numero(e, n, CORPO, ALT * .42, ALT * .42, t, b); }
+    if (n != null) { numero(e, LARG, ALT, n, 0, ALT * .4, ALT * .27, t, b); numero(e, LARG, ALT, n, CORPO, ALT * .42, ALT * .42, t, b); }
     return textura(e, LARG, ALT);
   };
 }
+// a bola, o gramado e a rede são sempre iguais: pintados uma vez só; cada cena faz a sua textura com a mesma pintura
+const prontas = new Map<string, Uint8Array>();
+const umaVez = (nome: string, pinta: () => Uint8Array) => { let d = prontas.get(nome); if (!d) prontas.set(nome, d = pinta()); return d; };
 /** a bola: os 12 gomos pretos e as costuras dos 20 brancos, no mapa da esfera */
 export function pintarBola() {
-  const W = 512, H = 256, d = new Uint8Array(W * H * 4), F = (1 + Math.sqrt(5)) / 2, V: number[][] = [];
+  const W = 512, H = 256;
+  return textura(umaVez("bola", () => bola(W, H)), W, H);
+}
+function bola(W: number, H: number) {
+  const d = new Uint8Array(W * H * 4), F = (1 + Math.sqrt(5)) / 2, V: number[][] = [];
   for (const a of [-1, 1]) for (const b of [-F, F]) V.push([0, a, b], [a, b, 0], [b, 0, a]);
   const n1 = (v: number[]) => { const l = Math.hypot(...v); return v.map(x => x / l); }, dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], P = V.map(n1), C: number[][] = [];
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) if (dot(P[i], P[j]) > .4 && dot(P[j], P[k]) > .4 && dot(P[i], P[k]) > .4) C.push(n1(P[i].map((v, q) => v + P[j][q] + P[k][q])));
   const viz = P.map(p => { const q = P.find(o => o !== p && dot(o, p) > .4)!, u = n1(q.map((v, i) => v - p[i] * dot(q, p))); return [u, [p[1] * u[2] - p[2] * u[1], p[2] * u[0] - p[0] * u[2], p[0] * u[1] - p[1] * u[0]]]; });
+  const v = [0, 0, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const fi = (x + .5) / W * Math.PI * 2, te = (y + .5) / H * Math.PI, v = [-Math.cos(fi) * Math.sin(te), -Math.cos(te), Math.sin(fi) * Math.sin(te)];
-    let i = 0; for (let k = 1; k < 12; k++) if (dot(P[k], v) > dot(P[i], v)) i = k;
-    const c = dot(P[i], v), r = Math.hypot(...v.map((q, k) => q / c - P[i][k])), a = Math.atan2(dot(v, viz[i][1]), dot(v, viz[i][0])), g = Math.PI / 5, A = ((a % (2 * g)) + 2 * g) % (2 * g), borda = r * Math.cos(A - g);
-    const s = C.map(o => dot(o, v)).sort((p, q) => q - p), costura = Math.min(Math.abs(borda - .3) / 1.2, borda > .3 ? (s[0] - s[1]) * .9 : 9);
+    const fi = (x + .5) / W * Math.PI * 2, te = (y + .5) / H * Math.PI; v[0] = -Math.cos(fi) * Math.sin(te); v[1] = -Math.cos(te); v[2] = Math.sin(fi) * Math.sin(te);
+    let i = 0, c = -9; for (let k = 0; k < 12; k++) { const e = dot(P[k], v); if (e > c) { c = e; i = k; } }
+    const r = Math.sqrt(Math.max(0, 1 / (c * c) - 1)), a = Math.atan2(dot(v, viz[i][1]), dot(v, viz[i][0])), g = Math.PI / 5, A = ((a % (2 * g)) + 2 * g) % (2 * g), borda = r * Math.cos(A - g);
+    let s0 = -9, s1 = -9; if (borda > .3) for (const o of C) { const e = dot(o, v); if (e > s0) { s1 = s0; s0 = e; } else if (e > s1) s1 = e; }
+    const costura = Math.min(Math.abs(borda - .3) / 1.2, borda > .3 ? (s0 - s1) * .9 : 9);
     const val = borda < .3 ? 26 : costura < .016 ? 120 : 248, o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = val; d[o + 3] = 255;
   }
-  return textura(d, W, H);
+  return d;
 }
 /** o gramado: um quadradinho de grama que se repete, para multiplicar a cor das faixas */
 export function pintarGrama() {
-  const N = 128, d = new Uint8Array(N * N * 4); let s = 7; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 4294967296;
+  const N = 128, t = textura(umaVez("grama", () => grama(N)), N, N); t.wrapS = t.wrapT = RepeatWrapping; return t;
+}
+function grama(N: number) {
+  const d = new Uint8Array(N * N * 4); let s = 7; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 4294967296;
   for (let i = 0; i < N * N; i++) { const v = 208 + r() * 47; d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
-  const t = textura(d, N, N); t.wrapS = t.wrapT = RepeatWrapping; return t;
+  return d;
+}
+/** a rede: um pedaço que se repete, com os fios em volta de vãos de seis lados. Duas fileiras de vãos, a segunda no meio dos
+ *  da primeira; a altura é √3 vezes a largura. Transparente fora dos fios */
+export function pintarRede() {
+  const W = 128, H = 222, t = textura(umaVez("rede", () => rede(W, H)), W, H); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t;
+}
+function rede(W: number, H: number) {
+  const d = new Uint8Array(W * H * 4), n = 2, a = W / n, FIO = 3.3;
+  // os centros dos vãos: a fileira k a cada a·√3/2; o fio é onde os dois centros mais perto estão à mesma distância
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let d1 = 1e9, d2 = 1e9; const px = x + .5, py = (y + .5) / H * a * Math.sqrt(3) * n;
+    let c1: Par = [0, 0], c2: Par = [0, 0];
+    const k0 = Math.round(py / (a * Math.sqrt(3) / 2));
+    for (let k = k0 - 2; k <= k0 + 2; k++) { const cy = k * a * Math.sqrt(3) / 2, des = (k & 1) * a / 2, q = Math.round((px - des) / a); for (let j = q - 1; j <= q + 1; j++) { const c: Par = [des + j * a, cy], e = (px - c[0]) ** 2 + (py - cy) ** 2; if (e < d1) { d2 = d1; c2 = c1; d1 = e; c1 = c; } else if (e < d2) { d2 = e; c2 = c; } } }
+    // a distância até a borda entre os dois
+    const borda = Math.abs(d2 - d1) / (2 * Math.hypot(c2[0] - c1[0], c2[1] - c1[1])), f = Math.max(0, Math.min(1, FIO - borda + .5)), i = (y * W + x) * 4, luz = 255 - 60 * Math.min(1, borda / FIO) ** 2;
+    d[i] = d[i + 1] = d[i + 2] = luz; d[i + 3] = 255 * f;
+  }
+  return d;
 }

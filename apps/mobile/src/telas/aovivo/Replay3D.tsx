@@ -4,23 +4,40 @@ import {useEffect, useRef, useState} from "react";
 import {Animated, PixelRatio, StyleSheet, Text, View} from "react-native";
 import {GLView, type ExpoWebGLRenderingContext} from "expo-gl";
 import {PCFShadowMap, WebGLRenderer} from "three";
+import {passosDoPreparo} from "@jogo/cena3d/aquecer";
 import {criarCena, type Cena3D} from "@jogo/cena3d/cena";
 import {opcoesDaCena} from "@jogo/cena3d/opcoes";
-import type {Roteiro} from "@jogo/motor/replay";
+import {atrasarFesta, tempoDaCena, type CenaNaTela} from "@jogo/motor/aovivo";
+import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {titulo} from "../../tema";
+import {vv} from "./estado";
 
 let falhou = false;
 /** a cena em 3D funciona neste aparelho (até que uma falhe) */
 export const tem3D = () => !falhou;
-interface Props {rot: Roteiro; dur: number; t0: number; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void}
+let preparado = false;
+/** monta as formas e as pinturas aos poucos, antes do jogo, para o primeiro lance não esperar por elas */
+export function prepara3D() {
+  if (preparado || falhou || !REPLAY_GOL) return;
+  preparado = true;
+  const passos = passosDoPreparo(), faz = () => { passos.shift()?.(); if (passos.length) setTimeout(faz, 40); };
+  setTimeout(faz, 1000);
+}
+// num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
+const PASSO = 80;
+/** tempo: o da cena (0 a 1), que esta tela move e o grito acompanha */
+interface Props {rep: CenaNaTela; tempo: Animated.Value; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void}
 
-export function Quadro3D({rot, dur, t0, larg, alt, numeros, nomes, aoFalhar}: Props) {
-  const vivo = useRef(true), laco = useRef(0), solta = useRef<(() => void) | null>(null);
+export function Quadro3D({rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Props) {
+  const {rot, dur} = rep, vivo = useRef(true), laco = useRef(0), solta = useRef<(() => void) | null>(null);
   const [lugares] = useState(() => Object.keys(nomes).map(k => ({k, p: new Animated.ValueXY({x: -999, y: 0}), o: new Animated.Value(0)})));
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; cancelAnimationFrame(laco.current); solta.current?.(); solta.current = null; }; }, []);
+  // desde quando a cena espera por esta tela
+  const chegou = useRef(performance.now());
   const abre = (gl: ExpoWebGLRenderingContext) => {
     let c: Cena3D | null = null, r: WebGLRenderer | null = null;
-    const desiste = () => { falhou = true; cancelAnimationFrame(laco.current); if (vivo.current) aoFalhar(); };
+    // sem 3D, a cena vista de cima começa de onde estava: o tempo desta tentativa não conta
+    const desiste = () => { const agora = performance.now(); if (!c) atrasarFesta(vv, rep, agora - chegou.current, agora); falhou = true; cancelAnimationFrame(laco.current); if (vivo.current) aoFalhar(); };
     try {
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
       // o three pede um canvas; no aparelho não há um, e o contexto já vem pronto
@@ -29,10 +46,14 @@ export function Quadro3D({rot, dur, t0, larg, alt, numeros, nomes, aoFalhar}: Pr
       r.setPixelRatio(1); r.setSize(w, h, false); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
       c = criarCena(rot, opcoesDaCena(rot, {dur, proporcao: w / h, numeros, sombra: 1024}));
     } catch { r?.dispose(); desiste(); return; }
-    const cena = c, ren = r; solta.current = () => { cena.livrar(); ren.dispose(); };
+    // o tempo só começa a contar com o primeiro quadro na tela; o que o preparo levou não é pulado
+    const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0;
+    solta.current = () => { cena.livrar(); ren.dispose(); };
     const anda = () => {
       if (!vivo.current) return;
-      const t = Math.max(0, Math.min(1, (performance.now() - t0) / dur));
+      const agora = performance.now(), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, foi); antes = agora;
+      ms = Math.min(dur, ms + passo); if (foi > passo) atrasarFesta(vv, rep, foi - passo, agora);
+      const t = ms / dur; tempo.setValue(t);
       try { cena.ir(t); ren.render(cena.cena, cena.camera); gl.endFrameEXP(); } catch { desiste(); return; }
       // os nomes acompanham as cabeças; depois do lance, saem para dar lugar ao grito
       for (const l of lugares) { const p = t < rot.tGol + 250 / dur ? cena.nome(l.k) : null; l.o.setValue(p ? 1 : 0); if (p) l.p.setValue({x: p[0] * larg - 80, y: p[1] * alt - 20}); }

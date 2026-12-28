@@ -114,6 +114,10 @@ está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D �
 (`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A pele, o cabelo e a altura de cada jogador são sorteados
 pelo id dele: não retratam ninguém. O calção e as meias usam as duas cores da camisa.
 
+O 3D é preparado antes do jogo começar (`prepara3D`: a biblioteca, as formas dos corpos e os programas da placa de vídeo).
+O tempo da cena só conta com o primeiro quadro na tela; se o aparelho engasga, a cena espera em vez de pular um pedaço, e a
+comemoração acaba mais tarde (`atrasarFesta`, no motor). Um lance que chega durante o preparo espera até 2,5 s por ele.
+
 Sem WebGL (ou só com o desenhado pelo processador), a cena é a metade do campo vista de cima, com as camisas: na web,
 `apps/web/src/ui/replay.js` (um SVG animado); no app, `apps/mobile/src/telas/aovivo/Replay.tsx` (o campo em SVG e as
 camisas, a bola e a câmera movidas pelo `Animated`, no driver nativo). A geometria do desenho e a câmera que acompanha a bola também são do motor
