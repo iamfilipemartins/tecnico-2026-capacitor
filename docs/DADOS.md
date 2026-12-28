@@ -137,6 +137,14 @@ ele contou (nem todos cabem no tempo da cena). A duração da partida não muda.
 (`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
+Antes da cena de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ela começa: é a deixa. O
+relógio espera até `DEIXA_MS` (2 s, menos em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
+quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
+parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". Até a jogada se resolver, a tela conta a partida como ela estava
+antes do lance (`partidaNaTela` e `emSuspense`), para o placar, o narrador e os lances não entregarem o resultado. Na volta de uma chance,
+a bola fica com quem a cena mostrou (`quadroDepois`). Não há deixa em 4x, sem o campinho ou o replay, com a preferência por menos
+movimento, na disputa de pênaltis nem numa tela que não a pede (`vv.deixas`). A partida é a mesma com ou sem ela.
+
 Numa substituição do seu jogo, dos dois times, o relógio para e o campinho mostra a troca na lateral, com uma tarja com os
 nomes; um toque pula. A parada é do motor (`vv.parada` em `aovivo.ts`: `TROCA_MS` para a primeira troca e `TROCA_MAIS_MS` para
 cada outra na mesma parada, mais curtas em 2x). As trocas que o técnico faz com o jogo parado aparecem juntas quando ele

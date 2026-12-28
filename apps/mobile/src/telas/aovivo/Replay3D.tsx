@@ -6,6 +6,7 @@ import {GLView, type ExpoWebGLRenderingContext} from "expo-gl";
 import {PCFShadowMap, WebGLRenderer} from "three";
 import {passosDoPreparo} from "@jogo/cena3d/aquecer";
 import {criarCena, type Cena3D} from "@jogo/cena3d/cena";
+import {compasso} from "@jogo/cena3d/compasso";
 import {opcoesDaCena} from "@jogo/cena3d/opcoes";
 import {atrasarFesta, tempoDaCena, type CenaNaTela} from "@jogo/motor/aovivo";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
@@ -51,19 +52,19 @@ export function Quadro3D({rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Prop
       c = criarCena(rot, opcoesDaCena(rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024}));
     } catch { r?.dispose(); desiste(); return; }
     // o tempo só começa a contar com o primeiro quadro na tela; o que o preparo levou não é pulado
-    const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0;
+    const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0; const compassa = compasso();
     solta.current = () => { cena.livrar(); ren.dispose(); };
-    const anda = () => {
+    const anda = (quando: number) => {
       if (!vivo.current) return;
-      const agora = performance.now(), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, foi); antes = agora;
-      ms = Math.min(dur, ms + passo); if (foi > passo) atrasarFesta(vv, rep, foi - passo, agora);
+      const agora = performance.now(), liso = compassa(quando), passo = n++ < 2 ? 0 : Math.min(PASSO, liso);
+      ms = Math.min(dur, ms + passo); if (n <= 2) atrasarFesta(vv, rep, agora - antes, agora); else if (liso > passo) atrasarFesta(vv, rep, liso - passo, agora); antes = agora;
       const t = ms / dur; tempo.setValue(t);
       try { cena.ir(t); ren.render(cena.cena, cena.camera); gl.endFrameEXP(); } catch { desiste(); return; }
       // os nomes acompanham as cabeças; depois do lance, saem para dar lugar ao grito
       for (const l of lugares) { const p = t < rot.tGol + 250 / dur ? cena.nome(l.k) : null; l.o.setValue(p ? 1 : 0); if (p) l.p.setValue({x: p[0] * larg - 80, y: p[1] * alt - 20}); }
       if (t < 1) laco.current = requestAnimationFrame(anda);
     };
-    anda();
+    anda(performance.now());
   };
   return (
     <View style={StyleSheet.absoluteFill}>

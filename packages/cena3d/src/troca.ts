@@ -3,8 +3,10 @@
 // na mesma parada, uma dupla atrás da outra. Daqui sai onde cada um está e o que faz; quem desenha é campo.ts.
 import type {Id, Lado} from "@jogo/motor/tipos";
 import {BANCOS} from "./arena.ts";
-import {aplaudindo, emPe, voltaDaCorrida} from "./movimento.ts";
-import {giro, suave, janela, type Postura} from "./postura.ts";
+import {aparenciaDe} from "./corpo.ts";
+import {aplaudindo, emPe} from "./movimento.ts";
+import {andar, criarMemoria, criarPassada, type Memoria, type Passada} from "./passada.ts";
+import {base, giro, lim, suave, janela, type Postura} from "./postura.ts";
 import type {P3} from "./estadio.ts";
 
 /** uma troca: quem entra e quem sai, e se cada um é goleiro (a camisa é outra) */
@@ -14,17 +16,17 @@ export const QUARTO = {x: 49.4, z: -1.5, placa: 2.3} as const;
 const ENTRE = 0.9, CHEGA = 1.25;
 /** quanto dura a cena de n trocas, no ritmo dela (s) */
 export const duraTroca = (n: number) => 3.1 + ENTRE * (n - 1);
-export interface NaTroca {id: Id; gol: boolean; l: Lado; x: number; z: number; dir: number; fase: number; vx: number; vz: number; postura: Postura; /** a mão que bate na do outro: onde, e quanto (0 a 1) */ mao: [P3, number]}
+export interface NaTroca {id: Id; gol: boolean; l: Lado; x: number; z: number; dir: number; vx: number; vz: number; e: number; passos: Passada; mem: Memoria; postura: Postura; /** a altura do quadril (m) */ alt: number; /** a mão que bate na do outro: onde, e quanto (0 a 1) */ mao: [P3, number]}
 
 /** a cena das duplas; E: quantas unidades vale 1 m do corpo */
 export function encenarTroca(duplas: readonly Dupla[], E: number) {
   let t = 0; const lugar = (k: number) => 53.3 + k * 1.75;
-  const novo = (q: {id: Id; gol: boolean}, l: Lado, x: number, z: number, dir: number): NaTroca => ({...q, l, x, z, dir, fase: q.id % 6, vx: 0, vz: 0, postura: emPe(0, 0), mao: [[0, 0, 0], 0]});
+  const novo = (q: {id: Id; gol: boolean}, l: Lado, x: number, z: number, dir: number): NaTroca => ({...q, l, x, z, dir, vx: 0, vz: 0, e: E * aparenciaDe(q.id).altura, passos: criarPassada(q.id), mem: criarMemoria(), postura: base, alt: 0.95, mao: [[0, 0, 0], 0]});
   const pares = duplas.map((d, k) => ({d, k, sai: novo(d.sai, d.l, lugar(0) - 7.4 - k * 0.8, 7.4 + k * 0.8, 2.6), entra: novo(d.entra, d.l, lugar(k), -0.95, -0.9)}));
   // corre até (ax, az), no máximo a v; olha: para onde vira quando está parado
   const vai = (g: NaTroca, ax: number, az: number, v: number, olha: number, dt: number) => {
     const dx = ax - g.x, dz = az - g.z, d = Math.hypot(dx, dz), vm = Math.min(v, d * 3), k = 1 - Math.exp(-dt * 7); g.vx += ((d > 0.02 ? dx / d * vm : 0) - g.vx) * k; g.vz += ((d > 0.02 ? dz / d * vm : 0) - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt;
-    const w = Math.hypot(g.vx, g.vz) / E, alvo = olha + giro(Math.atan2(g.vx, g.vz) - olha) * suave((w - 0.5) / 0.7); g.dir += giro(alvo - g.dir) * (1 - Math.exp(-dt * 9)); g.fase += w * dt / voltaDaCorrida(w) * Math.PI * 2; return w;
+    const w = Math.hypot(g.vx, g.vz) / E, alvo = olha + giro(Math.atan2(g.vx, g.vz) - olha) * suave((w - 0.5) / 0.7); g.dir += lim(giro(alvo - g.dir) * (1 - Math.exp(-dt * 9)), -6.5 * dt, 6.5 * dt); return w;
   };
   return {pares, dur: duraTroca(duplas.length),
     get tempo() { return t; },
@@ -38,7 +40,8 @@ export function encenarTroca(duplas: readonly Dupla[], E: number) {
           w = !foi ? vai(sai, u < -0.15 ? sai.x : px, u < -0.15 ? sai.z : pz, 7.6 + k * 1.7, de, dt) : sai.z > -2.5 && sai.l === "h" ? vai(sai, px - 0.2, -3.4, 4.2, 0, dt) : vai(sai, BANCOS[sai.l] + k * 1.5, -3.4, 4.2, 0, dt);
         // quem espera dá uns pulinhos para aquecer; depois do cumprimento, corre para o campo
         const v = u > CHEGA + 0.2 ? vai(entra, x + 15, 13, 13.5, 0, dt) : vai(entra, x, -0.95, 3, Math.atan2(sai.x - entra.x, sai.z - entra.z), dt), pulo = v < 0.4 && u < CHEGA - 0.35 ? 0.09 * Math.abs(Math.sin(t * 8 + k)) : 0;
-        sai.postura = aplaudindo(emPe(w, sai.fase), t, foi ? 0.9 * suave((u - CHEGA - 0.45) / 0.3) : 0); const p = emPe(v, entra.fase); entra.postura = {...p, y: p.y + pulo};
+        for (const g of [sai, entra]) andar(g.passos, g, g.e, dt);
+        const ps = emPe(sai.passos, sai.mem, sai, sai.e, t, null, null, null, p => aplaudindo(p, t, foi ? 0.9 * suave((u - CHEGA - 0.45) / 0.3) : 0)), pe = emPe(entra.passos, entra.mem, entra, entra.e, t, null, null, null, p => ({...p, y: p.y + pulo})); sai.postura = ps.postura; sai.alt = ps.alt; entra.postura = pe.postura; entra.alt = pe.alt;
         const m: P3 = [(sai.x + entra.x) / 2, 1.42 * E, (sai.z + entra.z) / 2]; sai.mao = [m, bate]; entra.mao = [m, bate];
       }
       // ninguém passa por dentro do outro (nem do quarto árbitro, que não sai do lugar)

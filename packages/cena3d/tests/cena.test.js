@@ -1,13 +1,14 @@
 // A cena em 3D: em todas as jogadas de gol, chances e cobranças, a câmera mostra a bola (e, na hora do lance, o gol), os
-// corpos ficam no chão e do tamanho de gente, quem toca na bola está junto dela, e a mesma cena sai igual em qualquer ordem
-// de instantes.
+// corpos ficam no chão e do tamanho de gente, e a mesma cena sai igual em qualquer ordem de instantes. Os movimentos (pé no
+// chão, pé na bola, limites do corpo) são conferidos em movimento.test.js.
 import {Vector3} from "three";
 import {describe, expect, test} from "vitest";
 import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {pintarBola, pintarCamisa} from "../src/camisa.ts";
 import {MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
 import {aparenciaDe, criarJogador} from "../src/corpo.ts";
-import {alcancar, instante, posar, prepararElenco} from "../src/movimento.ts";
+import {instante, prepararElenco} from "../src/elenco.ts";
+import {alcancar, posar} from "../src/movimento.ts";
 import {opcoesDaCena} from "../src/opcoes.ts";
 import {CLUBES} from "@jogo/motor/data/base";
 
@@ -48,12 +49,6 @@ describe("a cena em 3D", () => {
     expect(foto(0.3)).toEqual(antes);
     c.livrar();
   });
-  test("quem toca na bola está junto dela", () => {
-    for (const r of gols) {
-      const el = prepararElenco(r, r.dur, MEDIDAS.corpo, vooDa(r));
-      el.trilhas.forEach((tr, i) => { for (const q of tr.toques) if (q.h < 0.27) { const p = instante(el, i, q.t); expect(Math.hypot(p.x - q.x, p.y - q.y) / MEDIDAS.corpo, `${r.jogada} ${r.atores[i].k}`).toBeLessThan(1.3); } });
-    }
-  });
   test("o chute segue na mesma direção e velocidade ao cruzar a linha, bate na rede e fica dentro do gol", () => {
     const [p0, p1] = CAMPO.gol;
     for (const r of [...gols, ...outras.filter(r => r.fim === "gol")]) {
@@ -73,9 +68,9 @@ describe("a cena em 3D", () => {
     const j = criarJogador(aparenciaDe(3), {textura: null, calcao: "#111", meia: "#111", gola: "#111", luva: "#fff"}), v = new Vector3(), E = MEDIDAS.corpo, planos = {}, ruim = []; j.raiz.scale.setScalar(E);
     const partes = ["cabeca", "peito", "coluna", "quadril", "punhoE", "punhoD", "cotoveloE", "cotoveloD", "joelhoE", "joelhoD", "peE", "peD"], onde = n => j.ossos[n].getWorldPosition(new Vector3());
     for (const r of [...gols, ...outras]) {
-      const voo = vooDa(r), el = prepararElenco(r, r.dur, E, voo), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
+      const voo = vooDa(r), el = prepararElenco(r, E, voo), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
       planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] = (planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] || 0) + 1;
-      const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
+      const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
       const perto = (t, lista) => { poe(t); const [x, z, h] = voo.bola(t); v.set(x, h, z); return Math.min(...lista.map(n => onde(n).distanceTo(v) / E)); };
       if (r.fim === "def") { const d = perto(r.tGol, el.plano.tipo === "fecha" ? partes : ["punhoE", "punhoD"]); if (d > (el.plano.tipo === "fecha" ? 0.75 : 0.3)) ruim.push(`DEF ${nome} ${d.toFixed(2)}`); }
       else if (!r.fim || r.fim === "gol") for (let ms = -60; ms <= 80; ms += 10) { const d = perto(r.tGol + ms / r.dur, partes); if (d <= 0.12) ruim.push(`${nome} ${ms} ${d.toFixed(2)} falta ${((voo.bola(r.tGol)[0] - instante(el, g, voo.chute).x) / E).toFixed(2)} h ${(voo.bola(r.tGol)[2] / E).toFixed(2)}`); }

@@ -5,16 +5,16 @@ import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, passo} from "@jogo/motor/aovivo";
+import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
+import {abreJa, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {prepara3D} from "./replay3d.js";
-import {soltaCampo3D} from "./campinho3d.js";
+import {ondeEstao, soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
@@ -24,8 +24,9 @@ import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 // aqui ficam o desenho e os timers.
 // estado da tela: o do motor (pausa, painel de trocas, selecionado, festa do gol, intervalo pendente) e o que é só desta
 // tela: o relógio (timer) e o dedo na barra de controles (toque)
-// chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui)
-export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true});
+// chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui); onde: os lugares de todos no
+// campinho, para a cena de um lance sair de quem está mais perto
+export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao});
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); }
 export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); }
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
@@ -45,7 +46,7 @@ export function disputaHTML(P) {
 export function tick() {
   if (!G || vv.toque) return;
   vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  vv.trocas = S.aba === "jogo";  // a cena das substituições só para o jogo de quem está vendo o campinho
+  vv.trocas = vv.deixas = S.aba === "jogo";  // a cena das substituições e a deixa de um lance só param o jogo de quem está vendo o campinho
   const r = passo(G, vv, performance.now());
   if (r.gol || r.lance) golNoPainel();
   if (r.troca) paradaNoPainel();
@@ -55,7 +56,7 @@ export function tick() {
   if (r.salvar) salvar();
   if (r.o === "disputa") { atualizarVivo(); topo(G.clube); return; }
   if (S.aba === "jogo") { if ($("vivoBox") && !vv.pausa) atualizarVivo(); else render(); }
-  topo(G.clube);
+  if (!$("topo").hidden) topo(G.clube);  // vendo o jogo, o topo fica escondido
 }
 // jogos sem o seu time (fase da Copa ou playoff da Série B): a lista de placares ao vivo, com o relógio e a barra de controles
 export function pAssistir() {
@@ -96,39 +97,63 @@ export function pAoVivo() {
   // controles numa barra fixa no pé da tela: ficam sempre no mesmo lugar, mesmo com a lista de lances crescendo
   h += `</div><div class="barra vivobar" id="vivoTools"></div>`;
   $("painel").innerHTML = h;
-  atualizarVivo();
+  atualizarVivo(true);
 }
-export function atualizarVivo() {
+// escreve o HTML num bloco só se ele mudou, e só no pedaço que mudou (um placar, uma barra de fôlego): refazer a tela inteira a cada
+// minuto fazia o campinho engasgar
+const escrito = new WeakMap(), molde = document.createElement("template");
+function remenda(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  if (x.length !== y.length || x.some((n, i) => n.nodeName !== y[i].nodeName)) { a.replaceChildren(...y); return; }
+  x.forEach((n, i) => {
+    const m = y[i]; if (n.isEqualNode(m)) return; if (n.nodeType !== 1) { n.nodeValue = m.nodeValue; return; }
+    for (const {name} of [...n.attributes]) if (!m.hasAttribute(name)) n.removeAttribute(name);
+    for (const {name, value} of m.attributes) if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+    remenda(n, m);
+  });
+}
+const poe = (el, html) => { if (!el || escrito.get(el) === html) return; if (escrito.has(el)) { molde.innerHTML = html; remenda(el, molde.content); } else el.innerHTML = html; escrito.set(el, html); };
+// os blocos de baixo do placar (as estatísticas, as escalações e os outros jogos) são refeitos um por quadro da tela, para nenhum quadro
+// esperar por todos; o pedido novo de um bloco toma o lugar do que ainda não foi atendido
+const fila = new Map();
+let naFila = 0;
+function umBloco() { naFila = 0; const [k, faz] = fila.entries().next().value ?? []; if (!faz) return; fila.delete(k); if ($("vivoBox")) faz(); if (fila.size) naFila = requestAnimationFrame(umBloco); }
+// as escalações ficam dos dois lados do jogo na tela larga (09-telas-grandes.css) e num bloco só nas outras
+const larga = globalThis.matchMedia?.("(min-width:1100px)");
+larga?.addEventListener("change", () => { if (G?.partida && S.aba === "jogo") atualizarVivo(); });
+/** redesenha o jogo ao vivo; ja: tudo de uma vez (a tela acabou de ser montada), sem deixar os blocos de baixo para os quadros
+ *  seguintes */
+export function atualizarVivo(ja = false) {
   if (!$("vivoBox")) return;
   if (!minhaPartida(G)) {  // assistindo ao playoff da Série B
     const m = G.partida.min, bar = $("vivoTools"), chave = "assistir";
     $("vivoRel").style.width = m / 90 * 100 + "%"; $("vivoRel").parentElement.setAttribute("aria-valuenow", m);
-    $("vivoJogos").innerHTML = assistirHTML();
+    poe($("vivoJogos"), assistirHTML());
     if (bar.dataset.k !== chave) {
       bar.dataset.k = chave;
       bar.innerHTML = `<button type="button" class="pri larga" id="vivoPular">${G.partida.tipo === "copa" ? "Pular para o fim da fase" : "Pular para o fim do playoff"}</button>`;
     }
     return;
   }
-  const V = G.partida, P = minhaPartida(G), m = V.min, d = V.B.includes(P) ? "B" : "A", l = ladoDe(P, G.clube), L = P.L[l];
+  // T: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver
+  const agora = performance.now(), V = G.partida, P = minhaPartida(G), T = partidaNaTela(G, vv, agora), m = V.min, d = V.B.includes(P) ? "B" : "A", l = ladoDe(P, G.clube), L = P.L[l];
   const disp = P.penK != null && P.pen;  // na disputa, o placar das cobranças fica nas bolinhas, logo abaixo
-  if ($("estAdv")) $("estAdv").textContent = EST[estDe(P.L[ladoDe(P, G.clube) === "h" ? "a" : "h"])].n;
+  if ($("estAdv")) $("estAdv").textContent = EST[estDe(P.L[l === "h" ? "a" : "h"])].n;
   const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(c => c.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po.conf[kpo][0] : null;
-  const agPo = kpo >= 0 && G.po.perna === 1 ? ` · agregado ${G.po.ag[kpo][0] + (P.h === hiPo ? P.gh : P.ga)} × ${G.po.ag[kpo][1] + (P.h === hiPo ? P.ga : P.gh)}` : "";
-  $("vivoPl").innerHTML = painelVivo(P, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m);
-  $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
-  $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
+  const agPo = kpo >= 0 && G.po.perna === 1 ? ` · agregado ${G.po.ag[kpo][0] + (P.h === hiPo ? T.gh : T.ga)} × ${G.po.ag[kpo][1] + (P.h === hiPo ? T.ga : T.gh)}` : "";
+  poe($("vivoPl"), painelVivo(T, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + T.gh} × ${P.pi[1] + T.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m));
+  poe($("vivoPen"), disp ? disputaHTML(P) : "");
   replayNaTela(P);
-  const agora = performance.now(), troca = parada(vv, agora);
-  campinhoNaTela(P, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, rola: !!troca || (!vv.pausa && !festa(vv, agora))});
-  narrarVivo(cartaoNarrador(G, vv, performance.now()), P);
+  const troca = parada(vv, agora), leva = deixa(vv, agora);
+  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, rola: !!troca || !!leva || (!vv.pausa && !festa(vv, agora))});
+  narrarVivo(cartaoNarrador(G, vv, agora), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)
     const k = estDe(P.L[l]), at = k === "ataque", fa = folegoSetor(G, P.L[l], at ? "A" : "D"), fb = folegoSetor(G, P.L[adv], at ? "D" : "A");
     $("estFol").textContent = (at || k === "retranca") && fa != null && fb != null ? `Fôlego: ${at ? "seu ataque" : "sua defesa"} ${Math.round(fa)}% × ${at ? "defesa" : "ataque"} deles ${Math.round(fb)}%` : "";
   }
   $("vivoRel").style.width = m / 90 * 100 + "%"; $("vivoRel").parentElement.setAttribute("aria-valuenow", m);
-  $("vivoEv").innerHTML = P.ev.length ? eventos(P) : '<p class="muted" style="padding:10px 14px;margin:0">Nada ainda.</p>';
+  poe($("vivoEv"), T.ev.length ? eventos(T) : '<p class="muted" style="padding:10px 14px;margin:0">Nada ainda.</p>');
   // os botões só são refeitos quando a situação muda (pausa, intervalo, trocas feitas): recriar o botão a cada minuto fazia o toque
   // em "Pausar" se perder no celular
   const vel = `<button type="button" id="vivoVel" aria-label="Velocidade do jogo: ${G.vel || 1} vezes">${G.vel || 1}x</button>`;
@@ -142,10 +167,12 @@ export function atualizarVivo() {
       : vv.pausa ? `<button type="button" class="pri" id="vivoSeguir">${m === 0 ? "Começar" : "Continuar"}</button>${trocas}${pular}`
       : `<button type="button" class="pri" id="vivoPausa">Pausar</button>${trocas}${pular}`;
   }
-  $("vivoTroca").innerHTML = vv.painel ? trocaHTML() : "";
-  $("vivoEsc").innerHTML = escalacoesHTML(P);
-  $("vivoEscH").innerHTML = escalacoesHTML(P, "h"); $("vivoEscA").innerHTML = escalacoesHTML(P, "a");
-  for (const x of ["A", "B"]) if ($("vivo" + x)) { $("vivoT" + x).textContent = V.tipo === "copa" ? `Outros jogos da Copa · ${m}'` : `${x === d ? "Outros jogos" : "Jogos"} da Série ${x} · ${m}'`; $("vivo" + x).innerHTML = listaRes(V[x].filter(y => y !== P), m); }
+  poe($("vivoTroca"), vv.painel ? trocaHTML() : "");
+  const dosLados = !!larga?.matches; fila.clear();
+  fila.set("st", () => poe($("vivoSt"), m > 0 && T.st ? estatHTML(T, true) : ""));
+  if (dosLados) for (const [k, x] of [["vivoEscH", "h"], ["vivoEscA", "a"]]) fila.set(k, () => poe($(k), escalacoesHTML(T, x))); else fila.set("vivoEsc", () => poe($("vivoEsc"), escalacoesHTML(T)));
+  for (const x of ["A", "B"]) if ($("vivo" + x)) fila.set(x, () => { $("vivoT" + x).textContent = V.tipo === "copa" ? `Outros jogos da Copa · ${m}'` : `${x === d ? "Outros jogos" : "Jogos"} da Série ${x} · ${m}'`; poe($("vivo" + x), listaRes(V[x].filter(y => y !== P), m)); });
+  if (ja) { for (const faz of fila.values()) faz(); fila.clear(); } else naFila ||= requestAnimationFrame(umBloco);
 }
 // painel de substituição do técnico: entra jogador de qualquer posição, desde que o time mantenha o mínimo em campo
 // (1 goleiro, 3 defensores e 2 meio-campistas); goleiro só troca com goleiro, a não ser na troca obrigatória do goleiro expulso.

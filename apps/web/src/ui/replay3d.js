@@ -2,6 +2,8 @@
 // de cima (replay.js), que fica para quem não tem WebGL ou só tem o desenhado pelo processador, lento demais. A biblioteca
 // 3D vem à parte, buscada antes de o jogo ao vivo começar (prepara3D), e um renderer só serve para todas as cenas.
 
+import {compasso} from "@jogo/cena3d/compasso";
+
 const PROP = 106 / 74.5, esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 let mod = null, buscando = null, ren = null, falhou = false, moldes = null;
 const respira = () => new Promise(r => setTimeout(r, 0));  // devolve a vez à tela entre um passo e outro
@@ -51,7 +53,7 @@ export function cena3D(raiz, rot, {numeros = {}, rotulos, rodape, grito, dur, de
   raiz.innerHTML = quadroHTML({rotulos, rodape, grito}, errou);
   const quadro = raiz.querySelector(".repq"), gol = raiz.querySelector(".repgol"), nomes = [...raiz.querySelectorAll(".rep3n span")], toque = matchMedia("(pointer: coarse)").matches;
   const c = mod.criarCena(rot, mod.opcoesDaCena(rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
-  let larg = 0, laco = 0, tempo = desde, nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
+  let larg = 0, laco = 0, tempo = desde, compassa = compasso(), nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
   raiz.querySelector(".rep3").appendChild(ren.domElement);
   const desenha = t => {
     const w = quadro.clientWidth, h = quadro.clientHeight; if (!w || !ren) return;
@@ -61,16 +63,16 @@ export function cena3D(raiz, rot, {numeros = {}, rotulos, rodape, grito, dur, de
     // os nomes acompanham as cabeças; depois do lance, saem para dar lugar ao grito
     for (const el of nomes) { const p = t < rot.tGol + 250 / dur ? c.nome(el.dataset.k) : null; el.style.opacity = p ? 1 : 0; if (p) el.style.transform = `translate(${Math.round(p[0] * w * 10) / 10}px,${Math.round(p[1] * h * 10) / 10}px) translate(-50%,-100%)`; }
   };
-  const anda = () => {
+  const anda = quando => {
     // os dois primeiros quadros ficam parados: são os que enviam tudo à placa de vídeo
-    const agora = performance.now(), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, foi), era = tempo; antes = agora;
-    tempo = Math.min(dur, tempo + passo); if (foi > passo) atrasar?.(foi - passo);
+    const agora = performance.now(), liso = compassa(quando), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, liso), era = tempo; antes = agora;
+    tempo = Math.min(dur, tempo + passo); if (n <= 2) atrasar?.(foi); else if (liso > passo) atrasar?.(liso - passo);
     desenha(tempo / dur);
     if (aoGol && !errou && era < rot.tGol * dur && tempo >= rot.tGol * dur) aoGol();
     // aparelho que não acompanha: menos nitidez
     if (n > 8 && foi > 40 && ++lento % 12 === 0 && nitidez > 0.75) { nitidez = nitidez > 1 ? 1 : 0.75; larg = 0; }
     laco = tempo < dur ? requestAnimationFrame(anda) : 0;
   };
-  anda();
+  anda(chamou);
   return {parar() { cancelAnimationFrame(laco); c.livrar(); }, irPara(t) { cancelAnimationFrame(laco); desenha(t); }};
 }

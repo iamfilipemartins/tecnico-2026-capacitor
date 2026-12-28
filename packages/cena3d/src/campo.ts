@@ -5,14 +5,16 @@
 // Mundo: x e z são o x e o y do campinho (100 × 64, o mandante à esquerda), y para cima.
 import {BoxGeometry, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, SphereGeometry, Vector3, type BufferGeometry, type DataTexture, type Material} from "three";
 import {CAMPINHO, type QuadroVivo} from "@jogo/motor/campo";
+import type {Inicio} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
 import {criarArena, criarRadar, type NoRadar} from "./arena.ts";
 import {pintarBola, pintarCamisa, pintarPlaca, type Camisa} from "./camisa.ts";
 import {aparenciaDe, criarJogador, type Jogador} from "./corpo.ts";
 import {criarGol, mix} from "./estadio.ts";
 import type {Maos} from "./goleiro.ts";
-import {criarJogo, type Atleta} from "./jogadas.ts";
-import {alcancar, cabeceando, chutando, dividindo, dominando, emPe, erguendo, naEspera, posar, segurando, voltaDaCorrida} from "./movimento.ts";
+import {criarJogo, type Atleta, type JogoDoCampo} from "./jogadas.ts";
+import {alcancar, alturaDe, emPe, erguendo, naEspera, posar, segurando, type Gesto} from "./movimento.ts";
+import {andar, criarMemoria, criarPassada, marcha, suavizar, type Memoria, type Passada} from "./passada.ts";
 import {giro, lim, mistura, suave, type Postura} from "./postura.ts";
 import {QUARTO, encenarTroca, type CenaDaTroca, type Dupla} from "./troca.ts";
 
@@ -49,11 +51,18 @@ export interface Campo3D {
   passo(dt: number): void;
   /** quem está com a bola (ou a quem ela vai) e onde fica o nome dele na tela (0 a 1), embaixo dos pés */
   nome(): {id: Id; x: number; y: number} | null;
+  /** a deixa: o jogo vai, em até dur segundos, para o começo da cena de um lance */
+  levaAte(i: Inicio, dur: number): void;
+  /** a deixa em curso: se a cena já pode abrir e, na bola parada, o que houve (null: nenhuma) */
+  readonly deixa: JogoDoCampo["deixa"];
+  /** as jogadas e o corpo de cada um, para quem confere os movimentos */
+  readonly jogo: JogoDoCampo;
+  corpo(id: Id): Jogador | null;
   livrar(): void;
 }
 
-interface Corpo {id: Id; gol: boolean; j: Jogador; marca: string; sinal: Mesh | Group | null; solta(): void}
-interface Indo {c: Corpo; x: number; z: number; dir: number; fase: number}
+interface Corpo {id: Id; gol: boolean; j: Jogador; marca: string; sinal: Mesh | Group | null; mem: Memoria; /** quanto a bola está nas mãos dele (0 a 1) */ mao: number; solta(): void}
+interface Indo {c: Corpo; x: number; z: number; dir: number; vx: number; vz: number; e: number; passos: Passada}
 
 // a camisa do árbitro: a que mais se destaca das duas dos times (e dos goleiros)
 const APITO = ["#f1e13c", "#23262b", "#2fb7d6", "#ef7d3a"];
@@ -86,27 +95,31 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     const ja = corpos.get(id); if (ja && ja.gol === gol) return ja; ja?.solta();
     const k = gol ? (l === "h" ? "gh" : "ga") : l, v = op.vestes[k], textura = pinta[k](op.numero(id)), j = criarJogador(aparenciaDe(id), {textura, calcao: v.calcao, meia: v.meia, gola: v.gola, luva: gol ? "#eef1f3" : undefined}, true);
     j.raiz.scale.multiplyScalar(E); cena.add(j.raiz);
-    const c: Corpo = {id, gol, j, marca: "", sinal: null, solta() { semSinal(c); cena.remove(j.raiz); j.livrar(); textura.dispose(); if (corpos.get(id) === c) corpos.delete(id); }}; corpos.set(id, c); return c;
+    const c: Corpo = {id, gol, j, marca: "", sinal: null, mem: criarMemoria(), mao: 0, solta() { semSinal(c); cena.remove(j.raiz); j.livrar(); textura.dispose(); if (corpos.get(id) === c) corpos.delete(id); }}; corpos.set(id, c); return c;
   };
   // os dois árbitros: o do jogo e o da lateral, que só aparece com a placa
   const apito = [...APITO].sort((a, b) => Math.min(longe(b, op.vestes.h.camisa.corpo), longe(b, op.vestes.a.camisa.corpo)) - Math.min(longe(a, op.vestes.h.camisa.corpo), longe(a, op.vestes.a.camisa.corpo)))[0], preto = "#1c1f24", camisaApito = pintarCamisa({corpo: apito, mangas: apito, tinta: preto}, 64);
   const juiz = (n: number) => { const textura = guarda(camisaApito(null)), j = criarJogador(aparenciaDe(n), {textura, calcao: preto, meia: preto, gola: preto}, true); j.raiz.scale.multiplyScalar(E); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j; };
-  const arb = {j: juiz(3), x: W / 2 - 9, z: MEIO + 7, vx: 0, vz: 0, dir: Math.PI / 2, fase: 0}, quarto = juiz(8), placa = ponha(new PlaneGeometry(2.7, 1.35), new MeshBasicMaterial({map: guarda(pintarPlaca(null, null))})); quarto.raiz.visible = placa.visible = false; placa.name = "placa";
+  const arb = {j: juiz(3), x: W / 2 - 9, z: MEIO + 7, vx: 0, vz: 0, dir: Math.PI / 2, gira: 0, e: E * aparenciaDe(3).altura, passos: criarPassada(3), mem: criarMemoria()}, quarto = juiz(8), placa = ponha(new PlaneGeometry(2.7, 1.35), new MeshBasicMaterial({map: guarda(pintarPlaca(null, null))})); quarto.raiz.visible = placa.visible = false; placa.name = "placa";
   let numeros: DataTexture[] = [];
 
   // ---------- o jogo ----------
-  const jogo = criarJogo(MEDIDAS_CAMPO), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null;
-  const ponhaCorpo = (j: Jogador, x: number, z: number, dir: number, p: Postura, quadril?: [number, number], maos?: Maos) => { j.raiz.visible = true; j.raiz.position.set(x, 0, z); j.raiz.rotation.y = dir; posar(j, p, quadril); if (maos) alcancar(j, maos); };
+  const jogo = criarJogo(MEDIDAS_CAMPO, x => lim((Math.abs(x - foco) - 17.5 * op.proporcao) / 9)), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null;
+  const ponhaCorpo = (j: Jogador, x: number, z: number, dir: number, p: Postura, quadril?: [number, number], maos?: Maos, pes?: number) => { j.raiz.visible = true; j.raiz.position.set(x, 0, z); j.raiz.rotation.y = dir; posar(j, p, quadril, pes); if (maos) alcancar(j, maos); };
   /** o corpo de quem joga, no instante */
   const veste = (g: Atleta) => {
-    const c = corpo(g.id, g.l, g.s === "G"), vel = Math.hypot(g.vx, g.vz) / E, a = g.acao, u = a ? jogo.tempo - a.t : 0, solto = g.s === "G" && jogo.dono !== g; let p = solto ? naEspera(Math.min(vel, 3), g.fase) : emPe(vel, g.fase), x = g.x, z = g.z, dir = g.dir, quadril: [number, number] | undefined, maos: Maos | undefined;
-    if (a?.tipo === "chute") p = chutando(p, u, a.forca, a.direita); else if (a?.tipo === "domina") p = dominando(p, u, a.direita); else if (a?.tipo === "bote") p = dividindo(p, u, a.direita); else if (a?.tipo === "cabeca") p = cabeceando(p, u);
-    else if (a?.tipo === "segura") { p = segurando(emPe(vel, g.fase), suave(u / 0.25)); const b = bola.position; maos = {E: [[b.x, b.y, b.z], suave(u / 0.2)], D: [[b.x, b.y, b.z], suave(u / 0.2)], bola: 1}; }
-    else if (a?.tipo === "defesa") {
-      const d = jogo.defesa(g); if (d) { x = d.x; z = d.z; dir = d.dir; p = mistura(d.postura, naEspera(0, 0), d.volta); quadril = d.quadril && [d.quadril[0], d.quadril[1] * (1 - d.volta)]; maos = d.maos; }
-      else p = {...p, y: p.y + 0.07 * Math.max(0, 1 - ((jogo.tempo - a.ini + 0.1) / 0.13) ** 2)};
+    const c = corpo(g.id, g.l, g.s === "G"), a = g.acao, agora = jogo.tempo, u = a ? agora - a.t : 0, solto = g.s === "G" && jogo.dono !== g && !g.hora && !g.prox;
+    if (a?.tipo === "defesa") {
+      // no salto, o corpo inteiro é o de goleiro.ts; antes dele, um pulinho na espera
+      const d = jogo.defesa(g); if (d) { const p = suavizar(c.mem, mistura(d.postura, naEspera(marcha(g.passos, g.dir)), d.volta), a, [1, 1], agora).postura; ponhaCorpo(c.j, d.x, d.z, d.dir, p, d.quadril && [d.quadril[0], d.quadril[1] * (1 - d.volta)], d.maos, mix(c.mem.alt, alturaDe(p), suave((agora - c.mem.t) / 0.2))); return sinal(c, g, d.x, d.z); }
     }
-    ponhaCorpo(c.j, x, z, dir, p, quadril, maos);
+    const gesto: Gesto | null = a && a.tipo !== "defesa" && a.tipo !== "segura" ? {tipo: a.tipo, u, direita: a.direita, forca: a.tipo === "chute" ? a.forca : 1} : null, toque = g.prox && g.prox.t - agora < 0.14 ? g.prox : g.toque;
+    const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
+    const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => k > 0 ? segurando(p, k) : solto ? {...naEspera(p), y: pulo} : p);
+    ponhaCorpo(c.j, g.x, g.z, g.dir, postura, undefined, k > 0 ? {E: [[b.x, b.y, b.z], k], D: [[b.x, b.y, b.z], k], bola: 1} : undefined, alt); sinal(c, g, g.x, g.z);
+  };
+  // o cartão, a cruz ou a seta em cima da cabeça
+  const sinal = (c: Corpo, g: Atleta, x: number, z: number) => {
     if (c.marca !== g.marca) { semSinal(c); c.marca = g.marca; if (g.marca) { c.sinal = sinais[g.marca](); cena.add(c.sinal); } }
     if (c.sinal) { c.sinal.visible = true; c.sinal.position.set(x, 2.15 * E + 0.9, z); c.sinal.quaternion.copy(camera.quaternion); }
   };
@@ -115,10 +128,18 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     const b = jogo.bola, f = jogo.posse === "h" ? 1 : -1, ax = lim(b.x - f * 9, 12, W - 12), az = lim(b.z + (b.z > MEIO ? -9 : 9), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), vm = d < 2.5 ? 0 : Math.min(11, (d - 2) * 1.5), k = 1 - Math.exp(-dt * 4);
     arb.vx += ((d ? dx / d * vm : 0) - arb.vx) * k; arb.vz += ((d ? dz / d * vm : 0) - arb.vz) * k;
     for (const g of jogo.gente.values()) { const ex = arb.x - g.x, ez = arb.z - g.z, e = Math.hypot(ex, ez); if (e < 2.6 && e > 0.01) { arb.x += ex / e * (2.6 - e) * 4 * dt; arb.z += ez / e * (2.6 - e) * 4 * dt; } }
-    arb.x += arb.vx * dt; arb.z += arb.vz * dt; const w = Math.hypot(arb.vx, arb.vz) / E, olha = Math.atan2(b.x - arb.x, b.z - arb.z); arb.dir += giro(olha + giro(Math.atan2(arb.vx, arb.vz) - olha) * suave((w - 0.9) / 1.2) - arb.dir) * (1 - Math.exp(-dt * 7)); arb.fase += w * dt / voltaDaCorrida(w) * Math.PI * 2;
+    arb.x += arb.vx * dt; arb.z += arb.vz * dt; const w = Math.hypot(arb.vx, arb.vz) / E, olha = Math.atan2(b.x - arb.x, b.z - arb.z); vira(arb, olha + giro(Math.atan2(arb.vx, arb.vz) - olha) * suave((w - 0.9) / 1.2), dt); anda(arb, dt);
   };
+  // vira no ritmo de uma pessoa; e os passos de quem não é do jogo, em pedaços curtos
+  const vira = (g: {dir: number; gira: number}, alvo: number, dt: number) => { g.gira += (lim(giro(alvo - g.dir) * 6, -5.5, 5.5) - g.gira) * (1 - Math.exp(-dt * 12)); g.dir += g.gira * dt; };
+  const anda = (g: {x: number; z: number; dir: number; vx: number; vz: number; e: number; passos: Passada}, dt: number) => { const n = Math.max(1, Math.ceil(dt / 0.0175)); for (let i = 1; i <= n; i++) { const f = (i / n - 1) * dt; andar(g.passos, {...g, x: g.x + g.vx * f, z: g.z + g.vz * f}, g.e, dt / n); } };
   // quem saiu do jogo vai embora pela lateral dos bancos
-  const embora = (dt: number) => { for (let i = indo.length - 1; i >= 0; i--) { const g = indo[i], dz = -6 - g.z, dx = W / 2 + 3 - g.x, d = Math.hypot(dx, dz); if (g.z < -3) { g.c.solta(); indo.splice(i, 1); continue; } g.x += dx / d * 10 * dt; g.z += dz / d * 10 * dt; g.dir += giro(Math.atan2(dx, dz) - g.dir) * (1 - Math.exp(-dt * 8)); g.fase += 10 / E * dt / voltaDaCorrida(10 / E) * Math.PI * 2; } };
+  const embora = (dt: number) => {
+    for (let i = indo.length - 1; i >= 0; i--) {
+      const g = indo[i], dz = -6 - g.z, dx = W / 2 + 3 - g.x, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 4); if (g.z < -3) { g.c.solta(); indo.splice(i, 1); continue; }
+      g.vx += (dx / d * 10 - g.vx) * k; g.vz += (dz / d * 10 - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt; g.dir += lim(giro(Math.atan2(g.vx, g.vz) - g.dir) * (1 - Math.exp(-dt * 8)), -6 * dt, 6 * dt); anda(g, dt);
+    }
+  };
   // a mola da câmera: chega sem solavanco, na velocidade em que a bola vai
   const mola = (x: number, vx: number, alvo: number, dt: number, w: number) => { const a = w * w * (alvo - x) - 2 * w * vx, n = vx + a * dt; return [x + n * dt, n] as const; };
   const segue = (dt: number, corte: boolean) => {
@@ -137,8 +158,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     const b = jogo.bola, ax = b.x - antes.x, az = b.z - antes.z, anda = Math.hypot(ax, az); if (anda > 1e-4 && anda < 4) bola.quaternion.premultiply(q1.setFromAxisAngle(eixo.set(az / anda, 0, -ax / anda), Math.min(0.9, anda / RB))); antes.x = b.x; antes.z = b.z;
     bola.visible = radar.grupo.visible = true; bola.position.set(b.x, b.y, b.z); quarto.raiz.visible = placa.visible = false;
     for (const g of jogo.gente.values()) veste(g);
-    for (const g of indo) ponhaCorpo(g.c.j, g.x, g.z, g.dir, emPe(10 / E, g.fase));
-    ponhaCorpo(arb.j, arb.x, arb.z, arb.dir, emPe(Math.hypot(arb.vx, arb.vz) / E, arb.fase));
+    for (const g of indo) { const p = emPe(g.passos, g.c.mem, g, g.e, jogo.tempo); ponhaCorpo(g.c.j, g.x, g.z, g.dir, p.postura, undefined, undefined, p.alt); }
+    const pa = emPe(arb.passos, arb.mem, arb, arb.e, jogo.tempo); ponhaCorpo(arb.j, arb.x, arb.z, arb.dir, pa.postura, undefined, undefined, pa.alt);
     const d = jogo.dono; anel.visible = !!d; if (d) anel.position.set(d.x, 0.05, d.z);
     pontos.length = 0; for (const g of jogo.gente.values()) if (g.marca !== "vm") pontos.push({x: g.x, z: g.z, cor: corDe.aro, raio: 2.9}, {x: g.x, z: g.z, cor: corDe[g.l], raio: 2.25}); pontos.push({x: b.x, z: b.z, cor: corDe.aro, raio: 2.7}, {x: b.x, z: b.z, cor: corDe.bola, raio: 1.9}); radar.mostra(pontos);
   };
@@ -149,7 +170,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     camera.position.set(x - 1.6, 4.3 - baixa * 0.4, dist); camera.lookAt(x, 2.15 - baixa, -0.5); camera.updateMatrixWorld(); sol.target.position.set(x, 0, 0); sol.position.set(x - 34, 72, 40);
     // só quem está na troca aparece: a câmera está no meio do campo, e os outros ficariam na frente dela
     for (const o of corpos.values()) { o.j.raiz.visible = false; if (o.sinal) o.sinal.visible = false; } arb.j.raiz.visible = bola.visible = anel.visible = radar.grupo.visible = false;
-    for (const p of c.pares) for (const g of [p.sai, p.entra]) { const [m, f] = g.mao; ponhaCorpo(corpo(g.id, g.l, g.gol).j, g.x, g.z, g.dir, g.postura, undefined, f ? {E: [m, 0], D: [m, f], bola: 0} : undefined); }
+    for (const p of c.pares) for (const g of [p.sai, p.entra]) { const [m, f] = g.mao; ponhaCorpo(corpo(g.id, g.l, g.gol).j, g.x, g.z, g.dir, g.postura, undefined, f ? {E: [m, 0], D: [m, f], bola: 0} : undefined, g.alt); }
     const [i, sobe] = c.placa(), y = (QUARTO.placa - (1 - sobe) * 0.9) * E, zp = QUARTO.z + 0.55; placa.visible = true; placa.position.set(QUARTO.x, y, zp); placa.rotation.set(-0.06, 0.08, 0); (placa.material as MeshBasicMaterial).map = numeros[i];
     ponhaCorpo(quarto, QUARTO.x, QUARTO.z, 0.08, erguendo(sobe), undefined, {E: [[QUARTO.x + 1.02, y - 0.5, zp - 0.05], 1], D: [[QUARTO.x - 1.02, y - 0.5, zp - 0.05], 1], bola: 0});
   };
@@ -157,19 +178,22 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     if (!troca) return; const {pares} = troca.c; troca = null; for (const p of pares) if (!jogo.gente.has(p.sai.id)) corpos.get(p.sai.id)?.solta();
     for (const t of numeros) t.dispose(); numeros = []; segue(0, true);
   };
-  return {cena, camera,
+  return {cena, camera, jogo, corpo: id => corpos.get(id)?.j ?? null,
     get trocando() { return !!troca; },
     jogada(q, corte) {
       fimDaTroca(); const c = corte || !jogo.lance, {foram} = jogo.quadro(q, c);
       // quem não está mais no jogo: no corte, some; senão, sai andando
-      for (const g of foram) { const b = corpos.get(g.id); if (!b || jogo.gente.has(g.id)) continue; if (c) b.solta(); else { semSinal(b); indo.push({c: b, x: g.x, z: g.z, dir: g.dir, fase: g.fase}); } }
-      if (c) { while (indo.length) indo.pop()!.c.solta(); arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = jogo.bola.z + 8; arb.vx = arb.vz = 0; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
+      for (const g of foram) { const b = corpos.get(g.id); if (!b || jogo.gente.has(g.id)) continue; if (c) b.solta(); else { semSinal(b); indo.push({c: b, x: g.x, z: g.z, dir: g.dir, vx: g.vx, vz: g.vz, e: g.e, passos: g.passos}); } }
+      if (c) { while (indo.length) indo.pop()!.c.solta(); arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = jogo.bola.z + 8; arb.vx = arb.vz = arb.gira = 0; arb.passos.nova = true; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
     },
     troca(l, dur) {
       fimDaTroca(); if (!l.length) return desenha(); for (const d of l) { const i = indo.findIndex(g => g.c.id === d.sai.id); if (i >= 0) indo.splice(i, 1); }
       const c = encenarTroca(l, E); numeros = l.map(d => pintarPlaca(op.numero(d.sai.id), op.numero(d.entra.id))); troca = {c, ritmo: c.dur / dur}; c.passo(0.001); desenha();
     },
+    levaAte(i, dur) { fimDaTroca(); jogo.levaAte(i, dur); },
+    get deixa() { return jogo.deixa; },
     passo(dt) {
+      if (!(dt > 0)) return desenha();
       if (troca) { const {c, ritmo} = troca; for (let r = dt * ritmo; r > 0; r -= 0.02) c.passo(Math.min(0.02, r)); if (c.tempo >= c.dur) fimDaTroca(); desenha(); return; }
       jogo.passo(dt); apita(dt); embora(dt); segue(dt, false); desenha();
     },

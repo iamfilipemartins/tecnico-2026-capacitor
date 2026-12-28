@@ -6,13 +6,13 @@
 // em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, LANCE, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
+import {CAMPINHO, LANCE, quadroDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
-import {msPorMinuto} from "@jogo/motor/aovivo";
+import {msPorMinuto, ritmoDaDeixa} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
 import {$} from "./base.js";
-import {campo3D, noCampo3D, pode3D} from "./campinho3d.js";
+import {campo3D, levando3D, noCampo3D, pode3D} from "./campinho3d.js";
 import {bolaDefs, bolaSVG, camisa, corTxt} from "./replay.js";
 import {tem3D} from "./replay3d.js";
 
@@ -38,7 +38,7 @@ export function campinhoHTML() {
   if (!campinhoLigado()) return "";
   return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
     `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath>${bolaDefs("cpBola")}</defs>${linhas()}` +
-    `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg><div class="cptr" hidden></div></div>`;
+    `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg><div class="cptr" hidden></div><div class="cpav" hidden></div></div>`;
 }
 // as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
 const MARCA = {
@@ -61,20 +61,30 @@ function tarja(raiz, P, parada) {
   el.innerHTML = `<span class="ctt">${parada.duplas.length > 1 ? "Substituições" : "Substituição"}<u>toque para pular</u></span>` +
     parada.duplas.map(d => `<span class="ctl" style="--ct:${(d.l === "h" ? cores.at : cores.def)[0]}">${quem(d.entra, "ce", "▲")}${quem(d.sai, "cs", "▼")}</span>`).join("");
 }
+/** o que a bola parada é, na tarja antes da cena dela */
+export const PARADAS = {esc: "Escanteio", fal: "Falta", lat: "Lateral", pen: "Pênalti"};
+// a tarja da bola parada (null: nenhuma); depois: quanto espera para aparecer (ms)
+function avisa(raiz, parada, depois = 0) { const el = raiz.querySelector(".cpav"); if (el.hidden && !parada) return; el.hidden = !parada; el.style.animationDelay = `${depois}ms`; el.textContent = parada ? PARADAS[parada] : ""; }
 /** o campinho no minuto m: cria quem chegou, tira quem saiu, marca os lances e, numa jogada nova, manda cada um (e a bola)
  *  para o lugar do quadro novo. replay: há uma cena na tela (o campinho está escondido pelo estilo, .emrep), e em 3D o canvas
- *  é dela; rola: o jogo está andando; parada: a substituição que está na tela (a do motor) */
-export function campinhoNaTela(P, m, {esconder, replay, rola, parada}) {
+ *  é dela; rola: o jogo está andando; parada: a substituição que está na tela (a do motor); deixa: a bola vai até o começo da
+ *  cena de um lance (a do motor), e chegou é chamado quando ela chega; T: a partida como a tela a conta (partidaNaTela), que
+ *  até a cena se resolver ainda não tem o lance dela */
+export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, chegou}) {
   const raiz = $("vivoCampo"); if (!raiz) return;
-  raiz.hidden = !!esconder; tarja(raiz, P, esconder || replay ? null : parada); if (esconder || (replay && tem3D())) { raiz.dataset.esc = "1"; return; }
-  if (pode3D()) return em3D(raiz, P, m, rola, parada);
+  raiz.hidden = !!esconder; tarja(raiz, P, esconder || replay ? null : parada); if (!deixa) avisa(raiz, null); if (esconder || replay) { raiz.dataset.esc = "1"; return; }
+  if (pode3D()) return em3D(raiz, P, T, m, {rola, parada, deixa, chegou});
   // o aparelho perdeu o 3D no meio do jogo, ou não acompanha: volta o desenho
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
-  delete raiz.dataset.esc;
-  if (!trocaNova(raiz, parada) && raiz.dataset.m === String(m)) return;
-  const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
-  const q = quadroDoCampo(G, P, m);
-  // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido e no primeiro quadro
+  const voltou = !!raiz.dataset.esc; delete raiz.dataset.esc;
+  if (deixa && raiz.dataset.m) {
+    if (raiz.dataset.lance !== "deixa") { desenhar(raiz, P, quadroDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), `${deixa.dur}ms`); avisa(raiz, deixa.inicio.parada, deixa.dur * .6); }
+    return;
+  }
+  if (!voltou && !trocaNova(raiz, parada) && raiz.dataset.m === String(m)) return;
+  const primeiro = !raiz.dataset.m || voltou; raiz.dataset.m = m;
+  const q = voltou ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m);
+  // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido, no primeiro quadro e na volta de uma cena
   const parado = primeiro || (G.vel || 1) >= 4 || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   // a jogada que sai do meio depois de uma saída de bola começa na saída, mesmo se ela não chegou a ser desenhada (o
   // relógio andou logo depois da cena do gol, com o campinho escondido): a saída aparece na hora e a bola sai dela
@@ -85,9 +95,10 @@ export function campinhoNaTela(P, m, {esconder, replay, rola, parada}) {
 // uma substituição que ainda não foi desenhada
 const trocaNova = (raiz, parada) => { if (!parada || raiz.dataset.par === String(parada.t0)) return false; raiz.dataset.par = parada.t0; return true; };
 // em 3D: a cena tem o ritmo dela; daqui vão só os quadros do minuto (quadrosDaCena, no motor)
-function em3D(raiz, P, m, rola, parada) {
-  const voltou = !!raiz.dataset.esc, quadros = noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada) ? [] : quadrosDaCena(G, P, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
-  const op = {rola, parada, parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+function em3D(raiz, P, T, m, {rola, parada, deixa, chegou}) {
+  // numa deixa, o campinho segue de onde está (mesmo se a tela foi refeita no meio dela)
+  const voltou = !!raiz.dataset.esc, quadros = levando3D(deixa) || (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
+  const op = {rola, parada, deixa, ritmo: ritmoDaDeixa(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
   campo3D(raiz, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   raiz.dataset.m = m; delete raiz.dataset.esc;
 }

@@ -13,10 +13,12 @@ import {anoBase, insatisfeito} from "@jogo/motor/engine/mercado";
 import {virg1} from "@jogo/motor/engine/propostas";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
+import {inicioDaCena} from "@jogo/motor/replay";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {atrasarFesta, festa, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
+import {abrirCena, atrasarFesta, cenaNaTela, deixa, emSuspense, festa, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
+import {PARADAS} from "./campinho.js";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
 import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
@@ -47,8 +49,8 @@ export function painelVivo(P, rot, disp, m) {
   else estado = m === 0 ? "vai começar" : `${vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo"} · ${m}'`;
   return placar(P.h, P.a, rot, P.gh, P.ga, estado) + estadioVivo(P);
 }
-// gol no seu jogo: o motor começou a comemoração (o relógio espera); a tela vibra (com replay, só quando a bola entra) e
-// redesenha o painel quando ela acaba
+// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera); a tela vibra (com replay, só
+// quando a bola entra) e redesenha o painel quando a cena abre, quando a jogada se resolve e quando ela acaba
 export function golNoPainel() {
   const g = vv.gol; if (!g) return;
   if (!g.rep) vibrar();
@@ -60,10 +62,15 @@ export function paradaNoPainel() {
 }
 /** toque no campinho durante uma substituição: pula o resto dela; false se não há nenhuma */
 export function pularTroca() { if (!parada(vv, performance.now())) return false; pularParada(vv, performance.now()); clearTimeout(vv.parT); atualizarVivo(); return true; }
-// a cena pode esperar pelo aparelho (atrasarFesta): se a comemoração ainda não acabou, espera mais
+/** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já; false se não era hora */
+export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return false; abrirCena(vv, agora); atualizarVivo(); esperaFim(); return true; }
+// a próxima mudança da tela: a cena abre, a jogada se resolve (é quando o placar conta o gol) e a comemoração acaba. A cena pode
+// esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
+const fase = agora => deixa(vv, agora) ? "deixa" : emSuspense(vv, agora) ? "cena" : festa(vv, agora) ? "festa" : "";
 function esperaFim() {
+  const agora = performance.now(), era = fase(agora), g = vv.gol, r = g?.rep, ate = era === "deixa" ? r.t0 : era === "cena" ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : g?.ate ?? 0;
   clearTimeout(vv.golT);
-  vv.golT = setTimeout(() => { if (festa(vv, performance.now())) esperaFim(); else if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, (vv.gol?.ate ?? 0) - performance.now()) + 30);
+  vv.golT = setTimeout(() => { const f = fase(performance.now()); if (f !== era && G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); if (f) esperaFim(); }, Math.max(0, ate - agora) + (era === "festa" ? 30 : 4));
 }
 // replay do gol: a cena do motor logo abaixo do placar enquanto dura a comemoração; nesse tempo o bloco do jogo mostra só
 // o placar (classe emrep: estratégias, relógio, eventos e estatísticas somem). O seu time ataca para cima; o gol do
@@ -75,11 +82,13 @@ const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA 
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
-  const agora = performance.now(), g = festa(vv, agora), r = g && g.rep;
+  const agora = performance.now(), r = cenaNaTela(vv, agora);
   if (!r) { $("vivoBox")?.classList.remove("emrep", "emdisp"); if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
   $("vivoBox")?.classList.add("emrep");
   $("vivoBox")?.classList.toggle("emdisp", r.rot.disp != null);
-  const chave = `${r.rot.disp ?? ""}|${r.rot.ch ?? ""}|${r.rot.i}|${r.t0}`; if (el.dataset.k === chave && el.firstChild) return;
+  const chave = `${r.rot.disp ?? ""}|${r.rot.ch ?? ""}|${r.rot.i}|${r.t0}`, suspense = emSuspense(vv, agora);
+  // a mesma cena: quando a jogada se resolve, o rodapé diz no que deu
+  if (el.dataset.k === chave && el.firstChild) { const t = el.querySelector(".repl span"); if (!suspense && t && el.dataset.fim && t.textContent !== el.dataset.fim) t.textContent = el.dataset.fim; return; }
   pararReplay();
   // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita (na disputa de pênaltis, o cobrador e o
   // goleiro; na grande chance, quem finalizou e, se ele defendeu, o goleiro; no pênalti perdido, o cobrador e o goleiro)
@@ -89,9 +98,10 @@ export function replayNaTela(P) {
   const numeros = {}, rotulos = {};
   for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && citaGoleiro)) rotulos[a.k] = nomeCurto(p.n); }
   el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
-  el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : cha ? `Chance de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`
-    : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`);
-  const rodape = cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, grito = GRITOS[rot.fim || "gol"];
+  // até a jogada se resolver, o rodapé só diz de quem é o ataque
+  const ini = cob ? null : inicioDaCena(rot).parada, ataque = `${ini ? `${PARADAS[ini]} para ${artC(s)}` : `Ataque ${doC(s)}`}`;
+  el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `${ataque}, aos ${min} minutos. Toque para pular`);
+  const fim = el.dataset.fim = cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, rodape = suspense ? `${min}' · ${ataque}` : fim, grito = GRITOS[rot.fim || "gol"];
   // em 3D; sem WebGL, a cena vista de cima. Se o 3D ainda está sendo preparado, a cena espera um pouco por ele
   const abre = () => {
     const desde = tempoDaCena(r, performance.now());

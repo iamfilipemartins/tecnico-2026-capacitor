@@ -15,6 +15,8 @@ const ouvintes = new Set<() => void>();
 const assinar = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
 export function avisar() { versao++; for (const f of ouvintes) f(); }
 /** o jogo aberto (null antes de escolher o clube); a tela redesenha quando ele muda */
+/** conta as mudanças do jogo: um número novo a cada aviso */
+export const useVersao = () => useSyncExternalStore(assinar, () => versao);
 export function useJogo(): Jogo | null { useSyncExternalStore(assinar, () => versao); return G; }
 
 export function salvar() { if (G) salvarLocal(plataforma.armazem, G, BASE); }

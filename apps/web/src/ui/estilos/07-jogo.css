@@ -559,10 +559,12 @@ span.rs small{display:block;font-size:11px;line-height:1.1;text-align:center;whi
 
 .ev2 small{white-space:normal;overflow:visible}
 
-main:has(> .barra){display:flex;flex-direction:column;padding-bottom:0}
-main:has(> .barra) > *{flex-shrink:0}
-main:has(> .barra) > .barra{margin-top:auto}
-main:has(> .barra) > :nth-last-child(2){margin-bottom:24px}
+/* combarra: a tela tem uma barra fixa no pé (acoes.js põe a classe). Era main:has(> .barra), que fazia o navegador recalcular o
+   estilo da página inteira a cada mudança em qualquer canto dela */
+main.combarra{display:flex;flex-direction:column;padding-bottom:0}
+main.combarra > *{flex-shrink:0}
+main.combarra > .barra{margin-top:auto}
+main.combarra > :nth-last-child(2){margin-bottom:24px}
 
 .mbusca .tat-sel{grid-template-columns:repeat(2,minmax(0,1fr))}
 
@@ -667,6 +669,9 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .repgol.erro b{color:#fff;font-size:clamp(30px,11cqw,56px)}
 .rep:hover{background:#0f3b25}
 .rep[hidden]{display:none}
+/* do campinho para a cena do lance: uma passagem curta */
+.emrep:not(.emdisp) .rep{animation:repabre .2s ease-out both}
+@keyframes repabre{from{opacity:.15}}
 .repq{display:block;position:relative;aspect-ratio:106/74.5;container-type:inline-size;background:repeating-linear-gradient(180deg,light-dark(#30955a,#1d5c35) 0 12.5%,light-dark(#2b8a50,#1a5531) 12.5% 25%)}
 .repsvg{display:block;width:100%;height:100%}
 .rep .at,.rep .bl,.rep .sb,.rep .cam{will-change:transform}
@@ -713,7 +718,10 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .ctl i{font-style:normal;font-size:11px}.ctl small{font:600 12px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;color:#b9cabf}
 .ctl b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ce i{color:#54f080}.cs i{color:#ff6a5c}
-@media (prefers-reduced-motion:reduce){.cptr{animation:none}}
+/* a bola parada que vem aí, antes da cena dela */
+.cpav{position:absolute;left:50%;top:10px;translate:-50% 0;padding:5px 14px 4px;border-radius:999px;background:rgba(9,22,16,.88);color:#fff;font:700 17px/1.2 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.03em;white-space:nowrap;pointer-events:none;animation:cptr .22s cubic-bezier(.2,.8,.3,1) both}
+.cpav[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.cptr,.cpav{animation:none}}
 .cpv{position:relative}
 .cpv.v3{aspect-ratio:106/70;background:#0d2a1c}
 .cpv.v3>svg,.cpv:not(.v3) :is(.cp3,.cp3n){display:none}

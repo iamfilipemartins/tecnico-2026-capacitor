@@ -8,12 +8,12 @@
 import {memo, useEffect, useMemo, useRef, useState} from "react";
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, ClipPath, Defs, Ellipse, G as Grupo, Path, RadialGradient, Rect, Stop} from "react-native-svg";
-import {festa, tempoDaCena, type Festa} from "@jogo/motor/aovivo";
+import {cenaNaTela, emSuspense, tempoDaCena, type Festa} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
-import {doC} from "@jogo/motor/engine/pretemporada";
+import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {comoDoGol} from "@jogo/motor/narrador";
-import {BOLA, CAMPO, DESENHO, cameraCena, estufaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
+import {BOLA, CAMPO, DESENHO, cameraCena, estufaCena, inicioDaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
 import {nomeC, txt} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
@@ -21,6 +21,7 @@ import {texto, titulo, useCores} from "../../tema";
 import {vv} from "./estado";
 import {pularReplay} from "./relogio";
 import {Quadro3D, tem3D} from "./Replay3D";
+import {PARADAS} from "./paradas";
 
 type Rep = NonNullable<Festa["rep"]>;
 // o que aparece na cena quando a jogada se resolve
@@ -92,17 +93,18 @@ function faixaDe<V extends number | string>(t: Animated.Value, q: (readonly [num
 /** a cena entre o narrador e o placar, enquanto dura a comemoração com replay (senão, nada): do gol, de uma grande chance
  *  perdida, de um pênalti perdido no jogo ou de uma cobrança da disputa */
 export function Replay({G, P}: {G: Jogo; P: Partida}) {
-  const rep = festa(vv, performance.now())?.rep;
+  const agora = performance.now(), rep = cenaNaTela(vv, agora);
   // uma cobrança da disputa de pênaltis (rot.disp), uma chance de P.ch (rot.ch) ou um lance do jogo (o gol ou o pênalti perdido)
   const tem = rep && (rep.rot.disp != null ? !!P.pen?.seq?.[rep.rot.disp] : rep.rot.ch != null ? !!P.ch?.[rep.rot.ch] : !!P.ev[rep.rot.i]);
-  return rep && tem ? <Cena key={`${rep.rot.disp ?? ""}|${rep.rot.ch ?? ""}|${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} /> : null;
+  return rep && tem ? <Cena key={`${rep.rot.disp ?? ""}|${rep.rot.ch ?? ""}|${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} suspense={emSuspense(vv, agora)} /> : null;
 }
 
-const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
+// suspense: a jogada ainda não se resolveu, e o rodapé só diz de quem é o ataque
+const Cena = memo(function Cena({G, P, rep, suspense}: {G: Jogo; P: Partida; rep: Rep; suspense: boolean}) {
   const c = useCores(), rot = rep.rot, cob = rot.disp != null, cha = rot.ch != null ? P.ch![rot.ch] : null, e = cob || cha ? null : P.ev[rot.i];
   const inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], pp = e?.[1] === "pp", min = cha ? cha[0] : e ? e[0] : 0;
   const autor = G.P[cob ? P.pen!.seq![rot.disp!][1] : cha ? cha[3] : e![2]], perdeu = !!rot.fim && rot.fim !== "gol";
-  const [em3D, setEm3D] = useState(tem3D);
+  const [em3D, setEm3D] = useState(tem3D), ataque = useMemo(() => { const ini = cob ? null : inicioDaCena(rot).parada; return ini ? `${PARADAS[ini]} para ${artC(s)}` : `Ataque ${doC(s)}`; }, [rot, cob, s]);
   const [larg, setLarg] = useState(0), t = useRef(new Animated.Value(tempoDaCena(rep, performance.now()) / rep.dur)).current;
   // a rede que estufa onde a bola bate (só no gol): o caminho do fundo muda com o tempo da cena, que para isso anda também
   // fora do driver nativo (tr; na web, é o próprio t)
@@ -182,9 +184,11 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
       <BolaDesenho tam={2.7 * u} />
     </Animated.View>
   );
+  // do campinho para a cena: uma passagem curta
+  const [abre] = useState(() => new Animated.Value(cob ? 1 : 0.15));
+  useEffect(() => { Animated.timing(abre, {toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: nativo}).start(); }, [abre]);
   return (
-    <Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : cha ? `Chance de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`
-        : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`}
+    <Animated.View style={{opacity: abre}}><Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `${ataque}, aos ${min} minutos. Toque para pular`}
       onPress={pularReplay} onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w !== larg) setLarg(w); }} style={estilos.rep}>
       <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: em3D ? "#123524" : c.campo1}]} pointerEvents="none">
         {em3D && larg ? <Quadro3D key={larg} rep={rep} tempo={t} larg={larg} alt={H} numeros={quem.numeros} nomes={quem.nomes} aoFalhar={() => setEm3D(false)} /> : null}
@@ -220,10 +224,10 @@ const Cena = memo(function Cena({G, P, rep}: {G: Jogo; P: Partida; rep: Rep}) {
         ) : null}
       </View>
       <View style={estilos.rodape} pointerEvents="none">
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={estilos.rodTxt}>{cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={estilos.rodTxt}>{suspense ? `${min}' · ${ataque}` : cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`}</Text>
         <Text maxFontSizeMultiplier={1.3} style={estilos.rodPular}>toque para pular</Text>
       </View>
-    </Pressable>
+    </Pressable></Animated.View>
   );
 });
 

@@ -16,7 +16,7 @@ import {apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, v
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
-import {conta, pularReplay, pularTroca} from "./painel.js";
+import {abreJa, conta, pularReplay, pularTroca} from "./painel.js";
 import {gcMostrar} from "./campanha.js";
 import {BASE0, salvar} from "../save/persistencia.js";
 import {abrirDaLista, apagarDaLista, carregarCodigo, codigoDoJogo, guardarNaLista, lerArquivo, listaHTML, salvarJogo, toast} from "../save/jogos-salvos.js";
@@ -47,11 +47,13 @@ $("pickTudo").addEventListener("click", () => {
   pularPreTemporada(G); S.aba = "esc";
   render(); salvar(); scrollTo(0, 0);
 });
+// a tela com uma barra fixa no pé (um filho direto do painel) tem a classe combarra (07-jogo.css)
+{ const p = $("painel"), confere = () => p.classList.toggle("combarra", [...p.children].some(e => e.classList.contains("barra"))); new MutationObserver(confere).observe(p, {childList: true}); confere(); }
 // dedo na barra de controles do jogo: segura o relógio até soltar (no máximo 1,5 s)
 $("painel").addEventListener("pointerdown", e => { if (e.target.closest("#vivoTools")) { vv.toque = true; clearTimeout(vv.tq); vv.tq = setTimeout(() => vv.toque = false, 1500); } });
 for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { if (vv.toque) setTimeout(() => vv.toque = false, 60); });
 $("painel").addEventListener("click", e => {
-  if (G && G.partida && e.target.closest("#vivoCampo")) { pularTroca(); return; }  // substituição na tela: um toque pula
+  if (G && G.partida && e.target.closest("#vivoCampo")) { pularTroca() || abreJa(); return; }  // um toque pula a substituição que está na tela, ou abre já a cena do lance
   const t = e.target.closest("button"); if (!t) return;
   if (G && G.partida) {
     // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho

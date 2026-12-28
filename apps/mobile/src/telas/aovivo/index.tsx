@@ -3,16 +3,16 @@
 // seu jogo, o painel de trocas, as escalações e os outros jogos da rodada minuto a minuto. Sem o seu time (fase da Copa, playoff da Série B), a lista de
 // placares ao vivo. Os controles ficam na barra de baixo (Controles.tsx). Versão web: pAoVivo, atualizarVivo, pAssistir e
 // assistirHTML em vivo.js
-import {useEffect, useRef} from "react";
+import {memo, useDeferredValue, useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
 import {ESTADIOS, FINAL_COPA} from "@dados";
-import {cartaoNarrador, festa, parada} from "@jogo/motor/aovivo";
+import {cartaoNarrador, cenaNaTela, deixa, festa, parada, partidaNaTela} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {Aviso, Placar, T} from "../../componentes";
-import {useJogo} from "../../jogo";
+import {useJogo, useVersao} from "../../jogo";
 import {useRolagem} from "../../rolagem";
 import {texto, useTinta} from "../../tema";
 import {Bloco} from "../rodada/Bloco";
@@ -52,7 +52,9 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
   useEffect(prepara3D, []);
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
-  const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora);
+  const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora), leva = deixa(vv, agora);
+  // Pt: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver
+  const Pt = partidaNaTela(G, vv, agora) ?? P;
   const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
   // painel de trocas aberto pelo botão Trocas: a tela vai até ele
   useEffect(() => {
@@ -62,8 +64,8 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   });
   // o rótulo do painel: competição e, na Copa, o agregado; no playoff, o agregado da volta; senão, a série; e o clássico
   const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(x => x.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po!.conf[kpo][0] : null;
-  const agPo = kpo >= 0 && G.po!.perna === 1 ? ` · agregado ${G.po!.ag[kpo][0] + (P.h === hiPo ? P.gh : P.ga)} × ${G.po!.ag[kpo][1] + (P.h === hiPo ? P.ga : P.gh)}` : "";
-  const rot = `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + P.gh} × ${P.pi[1] + P.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`;
+  const agPo = kpo >= 0 && G.po!.perna === 1 ? ` · agregado ${G.po!.ag[kpo][0] + (P.h === hiPo ? Pt.gh : Pt.ga)} × ${G.po!.ag[kpo][1] + (P.h === hiPo ? Pt.ga : Pt.gh)}` : "";
+  const rot = `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + Pt.gh} × ${P.pi[1] + Pt.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`;
   // o tempo e o minuto, à direita do rótulo do placar; na disputa, o placar das cobranças
   const np = disp ? placarDisputa(P) : null, st = np ? `pênaltis ${np.h} × ${np.a}` : m === 0 ? "vai começar" : vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo";
   const estado = np || m === 0 ? st : `${st} · ${m}'`;
@@ -73,26 +75,39 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
       <View style={estilos.sec}>
         <Narrador n={cartaoNarrador(G, vv, agora)} h={P.h} a={P.a} />
         <Replay G={G} P={P} />
-        <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
+        <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={Pt.gh} ga={Pt.ga} estado={estado} leitura={`${nomeC(P.h)} ${Pt.gh}, ${nomeC(P.a)} ${Pt.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />
-            {campinhoLigado(G) ? <Campinho G={G} P={P} m={m} esconder={disp || !!comemora?.rep} rola={!!naTroca || (!vv.pausa && !comemora)} parada={naTroca} /> : null}
+            {campinhoLigado(G) ? <Campinho G={G} P={P} T={Pt} m={m} esconder={disp || !!cenaNaTela(vv, agora)} rola={!!naTroca || !!leva || (!vv.pausa && !comemora)} parada={naTroca} deixa={leva} /> : null}
             <EstVivo G={G} P={P} />
             {disp ? <Disputa P={P} /> : null}
             <Relogio m={m} />
-            {P.ev.length ? <Eventos G={G} j={P} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
-            {m > 0 && P.st ? <Estatisticas j={P} vivo /> : null}
+            {Pt.ev.length ? <Eventos G={G} j={Pt} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}
+            {m > 0 && Pt.st ? <Estatisticas j={Pt} vivo /> : null}
         </Placar>
         <View ref={troca} collapsable={false}>{vv.painel ? <PainelTrocas /> : null}</View>
       </View>
-      <Bloco titulo="Escalações"><Escalacoes G={G} j={P} /></Bloco>
+      <DeBaixo G={G} P={P} />
+    </View>
+  );
+}
+
+// as escalações e os outros jogos, embaixo do placar: a cada minuto, são redesenhados depois dele e aos pedaços, para o campinho não
+// esperar por eles (vez: a mudança do jogo que elas mostram)
+const DeBaixo = ({G, P}: {G: Jogo; P: Partida}) => <Blocos G={G} P={P} vez={useDeferredValue(useVersao())} />;
+const Blocos = memo(function Blocos({G, P}: {G: Jogo; P: Partida; vez: number}) {
+  const V = G.partida; if (!V) return null;  // o apito final chegou antes deste desenho
+  const m = V.min, d = V.B.includes(P) ? "B" : "A", Pt = partidaNaTela(G, vv, performance.now()) ?? P;
+  return (
+    <>
+      <Bloco titulo="Escalações"><Escalacoes G={G} j={Pt} /></Bloco>
       {(d === "A" ? ["A", "B"] as const : ["B", "A"] as const).filter(x => V[x].length > (x === d ? 1 : 0)).map(x => (
         <Bloco key={x} titulo={V.tipo === "copa" ? `Outros jogos da Copa · ${m}'` : `${x === d ? "Outros jogos" : "Jogos"} da Série ${x} · ${m}'`}>
           <Resultados jogos={V[x].filter(y => y !== P)} clube={G.clube} agora={m} testID={`vivo${x}`} />
         </Bloco>
       ))}
-    </View>
+    </>
   );
-}
+});
 
 /** jogos sem o seu time (fase da Copa ou playoff da Série B): a lista de placares ao vivo. Ao abrir (ou ao voltar do segundo
  *  plano), o relógio anda sozinho */

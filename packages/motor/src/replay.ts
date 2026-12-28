@@ -7,6 +7,7 @@
 // do gol (y = 0) até o meio-campo (y = 77,2), na mesma escala. As jogadas são escritas vindo da esquerda e espelhadas
 // por sorteio (ou pelo lado que a frase diz).
 import {GOL_CORES, LIM_COR, corGoleiro, distCor, uniformesDoJogo, type Kit} from "./uniformes.ts";
+import {CAMPINHO, COM_A_BOLA, taticaDe} from "./campo.ts";
 import {NARRA, comoDaChance, comoDoGol, goleiroAte, narraCobranca, narraEvento, semente, tipoErro, type GrupoGol} from "./narrador.ts";
 import type {Chance, Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
 
@@ -101,14 +102,18 @@ const lerp = (a: number, b: number, s: number) => a + (b - a) * s;
 const dist = (x0: number, y0: number, x1: number, y1: number) => Math.hypot(x1 - x0, y1 - y0);
 const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** a bola nos pés: à frente da camisa, do lado do gol */
-const PE = 3.4;
+export const PE = 3.4;
 /** depois do gol: a corrida da comemoração (s) */
 const CAUDA = 1.5;
+/** até quanto alguém corre com a bola (unidades por segundo, antes do RITMO: uns 8 m/s na cena) */
+const LEVA = 25.5;
 
 class Cena {
   atores = new Map<string, AtorCena>();
   bola: QuadroBola[] = [];
   toques: number[] = [];
+  /** quando a bola vai no pé de alguém */
+  levou: [number, number][] = [];
   tGol = 0;
   gx = 50;
   alto = false;
@@ -143,10 +148,26 @@ class Cena {
   }
   /** a bola acompanha quem a conduz, entre t0 e t1 */
   conduz(k: string, t0: number, t1: number) {
+    this.levou.push([t0, t1]);
     const ts = [t0, ...this.q(k).map(x => x[0]).filter(t => t > t0 + 1e-3 && t < t1 - 1e-3), t1];
     for (const t of ts) { const [x, y] = this.em(k, t); this.bolaEm(t, x, y - PE); }
   }
   toque(t: number) { this.toques.push(t); }
+  /** quando alguém leva a bola mais depressa do que uma pessoa corre, ou toca nela e precisa estar longe demais no toque
+   *  seguinte, a cena anda mais devagar ali: do instante escrito para o da cena */
+  ritmo(): (t: number) => number {
+    const lentos: [t0: number, t1: number, quanto: number][] = [], lim = (t0: number, t1: number, d: number, v: number) => { if (t1 > t0 + 1e-3 && d / v > t1 - t0) lentos.push([t0, t1, d / v / (t1 - t0) - 1]); }, B = this.bola;
+    for (let j = 1; j < B.length; j++) if (this.levou.some(([u, v]) => B[j - 1][0] >= u - 1e-6 && B[j][0] <= v + 1e-6)) lim(B[j - 1][0], B[j][0], dist(B[j - 1][1], B[j - 1][2], B[j][1], B[j][2]), LEVA);
+    // os encontros de cada um com a bola, em ordem
+    const de = new Map<string, [number, number, number]>(), ts = [...this.toques, ...this.levou.flat(), ...B.map(p => p[0])].filter(t => t <= this.tGol).sort((x, y) => x - y);
+    for (const t of ts) {
+      let j = B.length - 1; while (j > 0 && B[j][0] > t + 1e-6) j--;
+      const p = B[j], n = B[j + 1] ?? p, s = entre((t - p[0]) / (n[0] - p[0] || 1), 0, 1), bx = lerp(p[1], n[1], s), by = lerp(p[2], n[2], s); if (lerp(p[3], n[3], s) > 0.1) continue;
+      for (const [k, a] of this.atores) { if (a.papel === "g") continue; const [x, y] = this.em(k, t); if (Math.abs(x - bx) > 0.6 || Math.abs(Math.abs(y - by) - PE) > 0.6) continue; const u = de.get(k); if (u) lim(u[0], t, dist(u[1], u[2], bx, by), LEVA * 0.92); de.set(k, [t, bx, by]); }
+    }
+    const cortes = [...new Set([0, ...lentos.flatMap(l => [l[0], l[1]])])].sort((x, y) => x - y), mais = [0]; for (let j = 1; j < cortes.length; j++) mais.push(mais[j - 1] + (cortes[j] - cortes[j - 1]) * Math.max(0, ...lentos.filter(l => l[0] <= cortes[j - 1] + 1e-9 && l[1] >= cortes[j] - 1e-9).map(l => l[2])));
+    return t => { const j = cortes.findIndex(c => c > t); return j <= 0 ? t + (j < 0 ? mais[mais.length - 1] : 0) : t + mais[j - 1] + (mais[j] - mais[j - 1]) * (t - cortes[j - 1]) / (cortes[j] - cortes[j - 1]); };
+  }
 }
 
 /** a jogada em andamento: a cena, o sorteio dela, quem dá o passe (b, ou um companheiro quando o gol não tem
@@ -787,7 +808,7 @@ function jogar(jogada: string, sd: number, temB: boolean, fim?: FimLance): Ctx {
 }
 // espelha (a jogada foi escrita vindo da esquerda), põe o tempo de 0 a 1 e arredonda
 function fecha(C: Cena, jogada: string, esp: boolean, cauda: number): Omit<Roteiro, "i" | "l" | "cores"> {
-  const T = C.tGol + cauda, X = (x: number) => Math.round((esp ? 100 - x : x) * 10) / 10, N = (v: number) => Math.round(v * 10) / 10, Tn = (t: number) => Math.round(Math.min(1, t / T) * 1e4) / 1e4;
+  const quando = C.ritmo(), tGol = quando(C.tGol), T = tGol + cauda, X = (x: number) => Math.round((esp ? 100 - x : x) * 10) / 10, N = (v: number) => Math.round(v * 10) / 10, Tn = (t: number) => Math.round(Math.min(1, quando(t) / T) * 1e4) / 1e4;
   const ordem: Record<Papel, number> = {d: 0, c: 1, g: 2, b: 3, a: 4};
   return {jogada, dur: Math.round(T * 1000 * RITMO),
     atores: [...C.atores.values()].sort((p, q) => ordem[p.papel] - ordem[q.papel]).map(at => ({...at, q: at.q.map(([t, x, y]): Quadro => [Tn(t), X(x), N(y)])})),
@@ -820,22 +841,67 @@ export function coresDaCena(P: Pick<Partida, "h" | "a">, l: Lado): Roteiro["core
 // A cena é escrita em segundos "de jogo" e mostrada mais devagar, para dar tempo de acompanhar a jogada.
 export const RITMO = 1.7;
 
-export function roteiroGol(G: Jogo, P: Partida, i: number): Roteiro | null {
+export function roteiroGol(G: Jogo, P: Partida, i: number, onde: Onde = null): Roteiro | null {
   const e = P.ev[i]; if (!e || e[1] !== "gol") return null;
   const cg = comoDoGol(G, P, i), jogada = JOGADAS[cg.grupo][cg.k]; if (!jogada) return null;
   const l = e[3], o: Lado = l === "h" ? "a" : "h", sd = semente(P.h, P.a, i, e[0], "replay"), r = sorteioDe(sd);
   const cena = montarCena(jogada, sd, !!cg.ast);
-  escalar(G, P, cena, l, i, r, e[2], e[4] ?? null, cg.gid);
+  escalar(G, P, cena, l, i, r, e[2], e[4] ?? null, cg.gid, onde);
   return {...cena, i, l, cores: coresDaCena(P, l)};
 }
-// os jogadores da cena: quem finaliza (a), quem deu o passe (b), o goleiro (g) e, no resto do elenco, do time que ataca
-// quem não está no lance e, do que defende, primeiro os defensores; i: o lance (quem estava em campo logo depois dele)
-function escalar(G: Jogo, P: Partida, cena: Pick<Roteiro, "atores">, l: Lado, i: number, r: (marca: string) => number, a: Id, b: Id | null, gk: Id | null) {
-  const o: Lado = l === "h" ? "a" : "h", setor: Record<Setor, number> = {D: 0, M: 1, A: 2, G: 3};
-  const mistura = (ids: Id[], marca: string) => ids.map((id, j) => [id, r(marca + j)] as const).sort((x, y) => x[1] - y[1]).map(x => x[0]);
-  const meus = mistura(emCampoNoLance(P, l, i).filter(id => id !== a && id !== b && id !== goleiroAte(G, P, l, i)), "c");
-  const deles = mistura(emCampoNoLance(P, o, i).filter(id => id !== gk), "d").sort((x, y) => setor[G.P[x].s] - setor[G.P[y].s]);
-  for (const at of cena.atores) at.id = at.papel === "a" ? a : at.papel === "b" ? b : at.papel === "g" ? gk : (at.papel === "c" ? meus : deles).shift() ?? null;
+// o ponto (x, y) da cena no campo inteiro do campinho, no ataque do time l
+const noCampinho = (l: Lado, x: number, y: number): [number, number] => { const u = 100 - y / CAMPO.fundo * 50, z = CAMPINHO.alt * x / 100; return l === "h" ? [u, z] : [100 - u, CAMPINHO.alt - z]; };
+/** onde está cada jogador no campinho da tela, agora (null: ela não sabe) */
+export type Onde = ReadonlyMap<Id, readonly [x: number, y: number]> | null;
+/** a que distância de um ponto da cena cada jogador está; sem saber onde, a que ele costuma estar com a bola em (x, y): o lugar
+ *  dele no time, puxado para o lado dela (de quem não está mais em campo, o do setor) */
+function lugares(G: Jogo, P: Partida, l: Lado, x: number, y: number, onde: Onde): (id: Id, time: Lado, px: number, py: number) => number {
+  const t = taticaDe(G, P), [bx, bz] = noCampinho(l, x, y), {sobe, abre, fecha} = COM_A_BOLA;
+  return (id, d, px, py) => {
+    const [qx, qz] = noCampinho(l, px, py), ja = onde?.get(id); if (ja) return dist(ja[0], ja[1], qx, qz);
+    const s = G.P[id].s, meu = d === l, k = t[id]?.[meu ? "com" : "sem"] ?? [(d === "h" ? 1 : -1) * {G: -45, D: -28, M: -8, A: 8}[s] + 50, CAMPINHO.alt / 2];
+    return dist(k[0] + (bx - 50) * sobe[s], k[1] + (bz - CAMPINHO.alt / 2) * (meu ? abre : fecha)[s], qx, qz);
+  };
+}
+// a cena vista do outro lado do campo
+function espelhar(c: Pick<Roteiro, "atores" | "bola" | "gx">) { const X = (x: number) => Math.round((100 - x) * 10) / 10; for (const a of c.atores) for (const q of a.q) q[1] = X(q[1]); for (const q of c.bola) q[1] = X(q[1]); c.gx = X(c.gx); }
+// os jogadores da cena: quem finaliza (a), quem deu o passe (b), o goleiro (g) e, no resto do elenco, quem está (ou costuma
+// estar) mais perto de onde a cena começa (na defesa, de preferência os defensores); i: o lance (quem estava em campo logo
+// depois dele). Quando a frase não diz o lado da jogada, ela vem do lado em que esses jogadores estão
+function escalar(G: Jogo, P: Partida, cena: Pick<Roteiro, "atores" | "bola" | "gx" | "jogada">, l: Lado, i: number, r: (marca: string) => number, a: Id, b: Id | null, gk: Id | null, onde: Onde = null) {
+  const o: Lado = l === "h" ? "a" : "h", extra: Record<Setor, number> = {D: 0, M: 9, A: 28, G: 60}, gol = goleiroAte(G, P, l, i);
+  const livres = {c: emCampoNoLance(P, l, i).filter(id => id !== a && id !== b && id !== gol), d: emCampoNoLance(P, o, i).filter(id => id !== gk)};
+  const daBola = (at: AtorCena) => dist(at.q[0][1], at.q[0][2], cena.bola[0][1], cena.bola[0][2]);
+  if (ladoDa(cena.jogada) == null && !cena.jogada.startsWith("pen")) {
+    // quem toca na bola primeiro pesa mais
+    const custo = () => {
+      const de = lugares(G, P, l, cena.bola[0][1], cena.bola[0][2], onde);
+      return cena.atores.reduce((s, at) => {
+        const [, x, y] = at.q[0], id = at.papel === "a" ? a : at.papel === "b" ? b : null, comeca = daBola(at) < 5;
+        if (id != null) return s + de(id, l, x, y) * (comeca ? 3 : 1);
+        return comeca && (at.papel === "c" || at.papel === "d") ? s + 3 * Math.min(60, ...livres[at.papel].map(id => de(id, at.papel === "d" ? o : l, x, y))) : s;
+      }, 0);
+    };
+    const daqui = custo(); espelhar(cena); if (custo() > daqui + (r("lado do time") - 0.5) * 6) espelhar(cena);
+  }
+  // quem começa com a bola escolhe primeiro
+  const de = lugares(G, P, l, cena.bola[0][1], cena.bola[0][2], onde);
+  for (const at of [...cena.atores].sort((p, q) => daBola(p) - daBola(q))) {
+    if (at.papel !== "c" && at.papel !== "d") { at.id = at.papel === "a" ? a : at.papel === "b" ? b : gk; continue; }
+    const l2 = livres[at.papel], d = at.papel === "d", [, x, y] = at.q[0]; let m = -1, n = 1e9;
+    l2.forEach((id, j) => { const k = de(id, d ? o : l, x, y) + (d ? extra[G.P[id].s] : 0); if (k < n) { n = k; m = j; } }); at.id = m < 0 ? null : l2.splice(m, 1)[0];
+  }
+}
+/** bola parada: escanteio, falta, lateral ou pênalti */
+export type BolaParada = "esc" | "fal" | "lat" | "pen";
+/** como uma cena começa, nas medidas do campinho: o time que tem a bola e quem está com ela (null: ninguém do elenco), onde ela
+ *  está, onde está cada um e, na bola parada, qual é (aí a jogada anterior acaba com a bola saindo, ou com a falta) */
+export interface Inicio {l: Lado; id: Id | null; bola: [x: number, y: number]; parada: BolaParada | null; gente: {id: Id; l: Lado; x: number; y: number}[]}
+export function inicioDaCena(rot: Roteiro): Inicio {
+  const [, bx, by] = rot.bola[0], o: Lado = rot.l === "h" ? "a" : "h", [nome, tipo] = rot.jogada.split(" ")[0].split(":"), parada = nome === "pen" ? "pen" : nome === "fal" || tipo === "fal" ? "fal" : tipo === "esc" || tipo === "bp" ? "esc" : tipo === "lat" ? "lat" : null;
+  const perto = rot.atores.filter(a => a.papel !== "g").map(a => ({a, d: Math.abs(dist(a.q[0][1], a.q[0][2], bx, by) - PE)})).sort((p, q) => p.d - q.d)[0]?.a;
+  return {l: perto?.papel === "d" ? o : rot.l, id: perto?.id ?? null, bola: noCampinho(rot.l, bx, by), parada,
+    gente: rot.atores.filter(a => a.id != null).map(a => { const [x, y] = noCampinho(rot.l, a.q[0][1], a.q[0][2]); return {id: a.id!, l: a.papel === "d" || a.papel === "g" ? o : rot.l, x, y}; })};
 }
 /** depois da cobrança: o tempo de ver no que deu (s) */
 const CAUDA_COB = 1.1;
@@ -894,11 +960,11 @@ export function montarChance(jogada: string, fim: TipoChance, sd: number): Omit<
 }
 /** o roteiro da grande chance j (posição em P.ch): a jogada da frase do narrador, com quem finalizou, o goleiro e quem
  *  estava em campo; sempre a mesma cena para a mesma chance */
-export function roteiroChance(G: Jogo, P: Partida, j: number): Roteiro | null {
+export function roteiroChance(G: Jogo, P: Partida, j: number, onde: Onde = null): Roteiro | null {
   const x = P.ch?.[j]; if (!x) return null;
   const [m, l, tipo, autor, gk, nev] = x, como = comoDaChance(G, P, x), jogada = JOGADAS_CHANCE[tipo]?.[como.lista][como.k]; if (!jogada) return null;
   const sd = semente(P.h, P.a, "chance", j, m), cena = montarChance(jogada, tipo, sd);
-  escalar(G, P, cena, l, nev - 1, sorteioDe(sd), autor, null, gk);
+  escalar(G, P, cena, l, nev - 1, sorteioDe(sd), autor, null, gk, onde);
   return {...cena, i: -1, l, ch: j, cores: coresDaCena(P, l)};
 }
 /** o roteiro do pênalti perdido no lance i (null: o lance não é um pênalti perdido): a cobrança da frase do narrador, com

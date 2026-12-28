@@ -4,15 +4,15 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {abrirAoVivo, abrirTrocas, festa, tempoDaCena, type CenaNaTela, type Festa, continuar as continuarNoMotor, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
-import type {Jogo} from "@jogo/motor/tipos";
+import {abrirAoVivo, abrirCena, abrirTrocas, continuar as continuarNoMotor, deixa, emSuspense, festa, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import type {Jogo, Lado} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
 import {gravarPendentes} from "../../plataforma/armazem";
 import {vv} from "./estado";
 import {anunciarGol} from "./anuncio";
 
-let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined, golV: ReturnType<typeof setTimeout> | undefined, parT: ReturnType<typeof setTimeout> | undefined;
+let timer: ReturnType<typeof setInterval> | null = null, golT: ReturnType<typeof setTimeout> | undefined, parT: ReturnType<typeof setTimeout> | undefined;
 // preferência do aparelho por menos movimento: o gol é comemorado sem a cena (replay)
 let menosMovimento = false;
 void AccessibilityInfo.isReduceMotionEnabled().then(v => { menosMovimento = v; }).catch(() => {});
@@ -35,39 +35,40 @@ export function tick() {
   if (toque) return;
   vv.semReplay = menosMovimento;
   const r = passo(G, vv, performance.now());
-  if (r.gol || r.lance) golNoPainel();
-  if (r.gol) anunciarGol(G, r.gol);
+  if (r.gol || r.lance) golNoPainel(r.gol);
   if (r.troca) esperaTroca();
   if (r.o === "nada") { if (r.troca) avisar(); return; }
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.salvar) salvar();
   avisar();
 }
-// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera); no gol, vibra (com
-// replay, na hora em que a bola entra); e redesenha o painel quando ela acaba
-function golNoPainel() {
-  const g = vv.gol; if (!g) return;
-  clearTimeout(golV);
-  if (!g.chance) { if (g.rep) vibraNoGol(g, g.rep); else plataforma.vibrar(); }
-  esperaFim();
-}
-// a cena pode esperar pelo aparelho (atrasarFesta): a hora de vibrar e a de redesenhar são conferidas de novo ao chegar
-function vibraNoGol(g: Festa, rep: CenaNaTela) {
-  const falta = rep.rot.tGol * rep.dur - tempoDaCena(rep, performance.now());
-  golV = setTimeout(() => { if (!festa(vv, performance.now()) || vv.gol !== g) return; if (rep.rot.tGol * rep.dur - tempoDaCena(rep, performance.now()) > 30) vibraNoGol(g, rep); else plataforma.vibrar(); }, Math.max(0, falta));
-}
+// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera). O gol vibra e é falado
+// pelo leitor de tela na hora em que a bola entra (sem replay, já); a tela se redesenha quando a cena abre, quando a jogada se
+// resolve e quando ela acaba
+let porContar: Lado | null = null;
+function conta(vibra: boolean) { const l = porContar; porContar = null; if (!l || !G?.partida) return; if (vibra) plataforma.vibrar(); anunciarGol(G, l); }
+function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!vv.gol.rep) conta(true); esperaFim(); }
+/** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já */
+export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return; abrirCena(vv, agora); avisar(); esperaFim(); }
+// a próxima mudança da tela. A cena pode esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
+const fase = (agora: number) => deixa(vv, agora) ? "deixa" : emSuspense(vv, agora) ? "cena" : festa(vv, agora) ? "festa" : "";
 function esperaFim() {
+  const agora = performance.now(), era = fase(agora), r = vv.gol?.rep, ate = r && era === "deixa" ? r.t0 : r && era === "cena" ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : vv.gol?.ate ?? 0;
   clearTimeout(golT);
-  golT = setTimeout(() => { if (festa(vv, performance.now())) esperaFim(); else if (G?.partida) avisar(); }, Math.max(0, (vv.gol?.ate ?? 0) - performance.now()) + 30);
+  golT = setTimeout(() => {
+    const f = fase(performance.now()); if (!G?.partida) return;
+    if (f !== "deixa" && f !== "cena") conta(true);
+    if (f !== era) avisar(); if (f) esperaFim();
+  }, Math.max(0, ate - agora) + (era === "festa" ? 30 : 4));
 }
 /** toque na cena (do gol ou da chance): pula o resto dela */
-export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); clearTimeout(golV); avisar(); }
+export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); conta(false); avisar(); }
 // substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
 function esperaTroca() { clearTimeout(parT); parT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30); }
 /** toque no campinho durante uma substituição: pula o resto dela */
 export function pularTroca() { if (!parada(vv, performance.now())) return; pularParada(vv, performance.now()); clearTimeout(parT); avisar(); }
 /** apito final: o motor já fechou os jogos do dia; a tela para o relógio, salva e mostra o resumo da rodada */
-export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(golV); clearTimeout(parT); salvar(); topo(); avisar(); }
+export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(parT); porContar = null; salvar(); topo(); avisar(); }
 
 // ---------- toques da barra de controles ----------
 export function pausarVivo() { pausar(vv, "manual"); avisar(); }

@@ -1,4 +1,4 @@
-// A cena do replay em 3D: o campo, o gol com a rede que estufa, os jogadores (corpo.ts, movimento.ts), a bola, a luz e a
+// A cena do replay em 3D: o campo, o gol com a rede que estufa, os jogadores (corpo.ts, elenco.ts), a bola, a luz e a
 // câmera. O roteiro é o do motor (@jogo/motor/replay). Quem usa dá um renderer do three e chama ir(t), com t de 0 a 1.
 // Mundo: x de 0 a 100 na largura do campo, z da linha do gol (0) ao meio-campo (77,2), negativo atrás do gol, y para cima.
 import {BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3, type BufferGeometry, type Material, type Texture} from "three";
@@ -6,7 +6,8 @@ import {CAMPO, type Roteiro} from "@jogo/motor/replay";
 import {pintarBola, pintarCamisa, pintarGrama, type Camisa} from "./camisa.ts";
 import {aparenciaDe, criarJogador, type Uniforme} from "./corpo.ts";
 import {Chao, criarGol, mix, type MedidasGol, type P3} from "./estadio.ts";
-import {ALTO, alcancar, instante, posar, prepararElenco} from "./movimento.ts";
+import {ALTO, instante, prepararElenco} from "./elenco.ts";
+import {alcancar, posar} from "./movimento.ts";
 import {criarVoo, type Voo} from "./voo.ts";
 
 /** quantas unidades do campo vale 1 m do corpo (o campo tem 0,68 m por unidade; os jogadores são um pouco
@@ -86,7 +87,7 @@ export function criarCena(rot: Roteiro, op: OpcoesCena): Cena3D {
   const banca = new MeshLambertMaterial({color: "#1a4a34"}); for (let i = 0; i < 6; i++) ponha(new BoxGeometry(260, 1.8, 3), banca, 50, 0.9 + i * 1.8, -17 - i * 3);
   const voo = vooDa(rot), gol = criarGol(GOL); cena.add(gol.grupo); livres.push({dispose: gol.livrar});
   // os jogadores
-  const pinta = {at: pintarCamisa(op.camisas.at), def: pintarCamisa(op.camisas.def), gol: pintarCamisa(op.camisas.gol)}, elenco = prepararElenco(rot, op.dur, CORPO, voo);
+  const pinta = {at: pintarCamisa(op.camisas.at), def: pintarCamisa(op.camisas.def), gol: pintarCamisa(op.camisas.gol)}, elenco = prepararElenco(rot, CORPO, voo);
   const gente = rot.atores.map((a, i) => {
     const l = a.papel === "g" ? "gol" : a.papel === "d" ? "def" : "at", un: Uniforme = {textura: guarda(pinta[l](op.numeros?.[a.k])), calcao: op.calcoes[l][0], meia: op.calcoes[l][1], gola: op.golas[l], luva: l === "gol" ? "#eef1f3" : undefined};
     const j = criarJogador(aparenciaDe(a.id ?? i * 31 + rot.i), un); j.raiz.scale.multiplyScalar(CORPO); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j;
@@ -94,12 +95,12 @@ export function criarCena(rot: Roteiro, op: OpcoesCena): Cena3D {
   const bola = ponha(new SphereGeometry(RB, 32, 24), new MeshStandardMaterial({map: guarda(pintarBola()), roughness: 0.4})); bola.castShadow = true;
   // quanto a bola já rolou em cada instante: o giro dela é o mesmo em qualquer ordem de instantes
   const NB = 200, giros = [new Quaternion()], q1 = new Quaternion(), eixo = new Vector3();
-  for (let i = 1; i <= NB; i++) { const a = voo.bola((i - 1) / NB), b = voo.bola(i / NB), dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), q = giros[i - 1].clone(); if (d > 1e-4) q.premultiply(q1.setFromAxisAngle(eixo.set(dz / d, 0, -dx / d), Math.min(0.9, d / RB))); giros.push(q); }
+  for (let i = 1; i <= NB; i++) { const a = elenco.bola((i - 1) / NB), b = elenco.bola(i / NB), dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), q = giros[i - 1].clone(); if (d > 1e-4) q.premultiply(q1.setFromAxisAngle(eixo.set(dz / d, 0, -dx / d), Math.min(0.9, d / RB))); giros.push(q); }
   const v = new Vector3();
   return {cena, camera,
     ir(t) {
-      gente.forEach((j, i) => { const m = instante(elenco, i, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril); if (m.maos) alcancar(j, m.maos); });
-      const [bx, bz, bh] = voo.bola(t), g = Math.min(NB - 1, Math.floor(t * NB)); bola.position.set(bx, bh, bz); bola.quaternion.slerpQuaternions(giros[g], giros[g + 1], Math.min(1, t * NB - g));
+      gente.forEach((j, i) => { const m = instante(elenco, i, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); if (m.maos) alcancar(j, m.maos); });
+      const [bx, bz, bh] = elenco.bola(t), g = Math.min(NB - 1, Math.floor(t * NB)); bola.position.set(bx, bh, bz); bola.quaternion.slerpQuaternions(giros[g], giros[g + 1], Math.min(1, t * NB - g));
       gol.rede(voo.impacto && t >= rot.tGol ? {bola: t >= voo.impacto.t - 0.002 ? [bx, bh, bz] : null, raio: RB * 1.15, onda: voo.onda(t), p: voo.impacto.p} : null);
       const {de, para} = cameraEm(rot, voo, t); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld();
       sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 22, 46, para[2] + 26);

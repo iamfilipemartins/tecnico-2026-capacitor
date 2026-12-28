@@ -14,13 +14,17 @@ export interface Voo {
   onda(t: number): number;
   /** o instante do último toque antes do lance */
   chute: number;
+  /** o raio da bola */
+  raio: number;
 }
 // a gravidade do replay (unidades por s²): a de verdade, na escala dos corpos, com a cena mais lenta que o jogo; quanto a
 // bola perde ao quicar e ao rolar
-const G = 11, QUICA = 0.5, ATRITO = 0.9, PLACA = -10.7;
+const G = 11, QUICA = 0.5, ATRITO = 0.9, PLACA = -10.7, PELO_ALTO = 0.36;
 /** alto: quantas unidades vale h = 1 no roteiro; rb: o raio da bola */
 export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number): Voo {
-  const s1 = rot.dur / 1000, tg = rot.tGol, fim = rot.fim ?? "gol", tk = Math.max(0, ...rot.toques.filter(q => q < tg - 1e-3)), B = rot.bola;
+  // no voleio, a bola já caiu até a altura que o pé alcança
+  const chute = Math.max(0, ...rot.toques.filter(q => q < rot.tGol - 1e-3)); if (rot.jogada.includes("x:vol")) rot = {...rot, bola: rot.bola.map(p => Math.abs(p[0] - chute) < 2e-4 && p[3] > PELO_ALTO ? [p[0], p[1], p[2], PELO_ALTO] : p)};
+  const s1 = rot.dur / 1000, tg = rot.tGol, fim = rot.fim ?? "gol", tk = chute, B = rot.bola;
   // o chute no roteiro: uma reta, ou uma parábola em pedaços; os três pontos dão a curva inteira
   const i0 = Math.max(0, B.findIndex(p => p[0] >= tk - 2e-4)), i1 = Math.max(i0 + 1, B.findIndex(p => p[0] >= tg - 2e-4)), a = B[i0], b = B[i1] ?? B[B.length - 1], n = i1 - i0, m = n > 2 ? B[i0 + 2] : null, t0 = a[0], T = Math.max(1e-4, b[0] - t0), sm = m ? (m[0] - t0) / T : 0.5;
   const curva = (k: 1 | 2 | 3) => { const c0 = a[k], c1 = b[k], cm = m ? m[k] : (c0 + c1) / 2, q = (cm - c0 - (c1 - c0) * sm) / (sm * sm - sm); return [c0, c1 - c0 - q, q]; };
@@ -65,7 +69,7 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
     if (fim === "fora" && z < -14) { vz = vx = 0; }
   }
   const em = (A: Float32Array, t: number) => { const p = Math.max(0, Math.min(N - 1.001, (t - tg) * s1 / dt)), i = Math.floor(p); return A[i] + (A[i + 1] - A[i]) * (p - i); };
-  return {impacto, chute: t0,
+  return {impacto, chute: t0, raio: rb,
     bola(t) {
       if (t >= tg) return [em(X, t), em(Z, t), em(H, t)];
       if (t > t0) { const s = (t - t0) / T; return [val(cx, s), val(cz, s), Math.max(0, val(ch, s)) + rb]; }

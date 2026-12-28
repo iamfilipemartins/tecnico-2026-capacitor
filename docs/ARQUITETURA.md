@@ -31,7 +31,10 @@ packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o qu
 packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campinho ao vivo em 3D, sem DOM; a tela dá o renderer
 ├─ corpo.ts              o corpo dos jogadores: a malha, o esqueleto e a aparência (sorteada pelo id)
 ├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
-├─ movimento.ts          as posturas: correr, chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
+├─ passada.ts            andar, trotar e correr: o pé de apoio preso no chão, a inclinação e a passagem de um gesto para outro
+├─ elenco.ts             por onde anda cada um no replay: o caminho até a bola, do toque para trás, no limite do que alguém corre
+├─ compasso.ts           o tempo de cada quadro, sem o tremor das horas da tela
+├─ movimento.ts          as posturas: chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
 ├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo
 ├─ voo.ts                o caminho da bola: o do roteiro até o chute e, dali em diante, a mesma direção e velocidade até a rede
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
