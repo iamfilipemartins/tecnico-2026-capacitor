@@ -49,3 +49,11 @@ describe("o chute", () => {
     const arma = j => chutando(CINTURA, -0.14, 1.6, true, j); expect(arma("forte").jD).toBeGreaterThan(arma("passe").jD * 1.4); expect(arma("forte").qD).toBeLessThan(arma("passe").qD - 0.2);
   });
 });
+
+test("a barreira fica ombro a ombro, e a bola passa por cima, ao lado ou por baixo dela, nunca por dentro de alguém", () => {
+  for (const v of ["ang", "cima", "efeito", "baixo", "cantog", "cai", "quica"]) for (let sd = 1; sd <= 6; sd++) {
+    const {r, voo, el} = abre(com(montarCena(`fal:${v}`, sd, true))), b = r.barreira.map(k => r.atores.findIndex(a => a.k === k)), x = b.map(i => instante(el, i, 0).x / E).sort((p, q) => p - q);
+    for (let i = 1; i < x.length; i++) { expect(x[i] - x[i - 1], `${v} ${sd}`).toBeGreaterThan(0.6); expect(x[i] - x[i - 1], `${v} ${sd}`).toBeLessThan(1); }
+    if (v !== "baixo") for (let t = voo.chute; t < r.tGol; t += 0.002) { const [bx, bz, bh] = voo.bola(t); if (bh / E < 1.95) for (const i of b) { const p = instante(el, i, t); expect(Math.hypot(p.x - bx, p.y - bz) / E, `${v} ${sd} ${t.toFixed(2)}`).toBeGreaterThan(0.45); } }
+  }
+});

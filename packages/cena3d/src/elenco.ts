@@ -125,10 +125,16 @@ function aBola(toques: Toque[], voo: Voo, dura: number): (t: number) => [number,
     const u = !p ? (q?.solto ? 0 : 1) : q ? lim((s - p.s) / (q.s - p.s)) : lim((s - p.s) / 0.5); return [x + P[0] + (N[0] - P[0]) * u, z + P[1] + (N[1] - P[1]) * u, y];
   };
 }
+/** a barreira ombro a ombro: no roteiro, ela tem o espaço do desenho visto de cima, com as camisas bem maiores do que um corpo */
+const OMBRO = 0.79;  // m entre um e outro
+function fechaBarreira(rot: Roteiro, E: number): Roteiro {
+  const b = rot.barreira, x0 = (k: string) => rot.atores.find(a => a.k === k)!.q[0][1]; if (!b) return rot;
+  const x = b.map(x0), passo = Math.abs(x[1] - x[0]); return {...rot, atores: rot.atores.map(a => { const i = b.indexOf(a.k); if (i < 0) return a; const d = (x[i] - x[1]) * (OMBRO * E / passo - 1); return {...a, q: a.q.map(([t, px, ...r]) => [t, px + d, ...r] as typeof a.q[number])}; })};
+}
 /** prepara a cena: os toques, o caminho e para onde cada um olha. escala: quantas unidades do campo vale 1 m do corpo; voo: por
  *  onde a bola vai (voo.ts) */
-export function prepararElenco(rot: Roteiro, escala: number, voo: Voo): Elenco {
-  const E = escala, dura = rot.dur / 1000, n = Math.ceil(dura * FPS), dt = dura / n, toques = osToques(rot, voo, E, n, dura), lance = lanceDele(rot),
+export function prepararElenco(roteiro: Roteiro, escala: number, voo: Voo): Elenco {
+  const E = escala, rot = fechaBarreira(roteiro, E), dura = rot.dur / 1000, n = Math.ceil(dura * FPS), dt = dura / n, toques = osToques(rot, voo, E, n, dura), lance = lanceDele(rot),
     // o goleiro se firma pouco antes do chute e fica onde está até saltar: o caminho dele no roteiro, dali em diante, é o do salto (goleiro.ts)
     firme = rot.salto ? Math.min(rot.salto.t, voo.chute) - 0.16 / dura : 1, Q = Array.from({length: n + 1}, (_, k) => { const q = quadroEm(rot, k / n).atores; return k / n > firme ? q.map((p, i) => rot.atores[i].papel === "g" ? quadroEm(rot, firme).atores[i] : p) : q; }), noTempo = (s: number) => lim(Math.round(s / dt), 0, n);
   const atores = rot.atores.map((a, i): Ator => {

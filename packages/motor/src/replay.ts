@@ -53,6 +53,9 @@ export interface Roteiro {
   alto: boolean;
   /** no gol, onde ela entra de verdade: gx fica longe da trave o bastante para a bola do desenho visto de cima, que é grande */
   canto?: number;
+  /** quem está na barreira. No roteiro, ela tem o espaço das camisas do desenho visto de cima; em 3D, fica ombro a ombro, em volta
+   *  do segundo dela (packages/cena3d/src/elenco.ts), e é por essa que a bola passa */
+  barreira?: string[];
   /** a finalização que quica antes do gol: o instante do quique */
   quica?: number;
   /** o salto do goleiro: quando ele sai do chão e para onde vai (nos atores ele desliza até lá, para a vista de cima). bola:
@@ -162,7 +165,7 @@ class Cena {
   gx = 50;
   alto = false;
   segura = false;
-  canto: number | null = null;
+  canto: number | null = null; barreira: string[] | null = null;
   quica: number | null = null;
   salto: Roteiro["salto"] | null = null;
   /** põe alguém em campo (a chave diz o papel: a, b, g, c1, c2..., d1, d2...) */
@@ -367,7 +370,7 @@ function rebote(c: Ctx, de: string, para: string) {
   C.novo("g", 49.5, 2.6); C.novo("d1", de === "fal" ? 39.6 : 44, 14.6); C.novo("d2", 56.5, 18);
   let t0: number;
   if (de === "fal") {
-    C.bolaEm(0, 41, 31); C.novo("c1", 43.4, 38.6); [-1.5, 0, 1.5].forEach((dx, j) => C.novo("d" + (j + 3), 40.2 + dx, 18.2));  // a bola passa ao lado da barreira
+    C.bolaEm(0, 41, 31); C.novo("c1", 43.4, 38.6); [-3.4, 0, 3.4].forEach((dx, j) => C.novo("d" + (j + 3), 40.2 + dx, 18.2)); C.barreira = ["d3", "d4", "d5"];  // a bola passa ao lado da barreira
     C.vai("c1", 0.1, 0.45, 41.6, 34.2, "in"); t0 = 0.45;
   } else {
     C.novo("c1", 34, 38); C.bolaEm(0, 34, 38 - PE); C.novo("d3", 39, 23);
@@ -818,10 +821,10 @@ function penalti(c: Ctx, v: string, so = false, fim: FimCobranca = "gol") {
 }
 function falta(c: Ctx, v: string) {
   const {C} = c, [bx, by] = v === "cima" ? [50, 31] : v === "cantog" ? [46.5, 28] : v === "quica" ? [40, 30] : [44, 31.5];
-  // a barreira fica a 9,15 m da bola, ombro a ombro, do lado da primeira trave; o goleiro cobre o outro canto
+  // a barreira fica a 9,15 m da bola, do lado da primeira trave; o goleiro cobre o outro canto
   const k = CAMPO.raio / dist(bx, by, 46, 0), wx = lerp(bx, 46, k), wy = lerp(by, 0, k);
   C.bolaEm(0, bx, by); C.novo("g", v === "quica" ? 50.6 : 52.2, 2.6);
-  [-1.5, 0, 1.5, 3].forEach((dx, j) => C.novo("d" + (j + 1), wx + dx - (v === "quica" ? 1.5 : 0), wy));
+  [-3.4, 0, 3.4, 6.8].forEach((dx, j) => C.novo("d" + (j + 1), wx + dx - (v === "quica" ? 1.5 : 0), wy)); C.barreira = ["d1", "d2", "d3", "d4"];
   C.novo("a", bx + 3.8, by + 9); C.novo("c1", bx - 6, by + 3.5); C.novo("c2", 61.5, 20.5); C.novo("d5", 63.5, 16.5);
   const t0 = 0.66; C.vai("a", 0.15, t0, bx + 0.7, by + 3.4, "in");
   const perto = 45.7, longe = 54.3;
@@ -901,7 +904,7 @@ function fecha(C: Cena, jogada: string, esp: boolean, cauda: number): Omit<Rotei
   return {jogada, dur: Math.round(T * 1000 * RITMO),
     atores: [...C.atores.values()].sort((p, q) => ordem[p.papel] - ordem[q.papel]).map(at => ({...at, q: at.q.map(([t, x, y]): Quadro => [Tn(t), X(x), N(y)])})),
     bola: C.bola.map(([t, x, y, h]): QuadroBola => [Tn(t), X(x), N(y), Math.round(h * 1000) / 1000]), arcos: C.voos.filter(v => v.ar || v.curva).map(v => [v.a, v.b]), rolos: C.voos.filter(v => !v.ar && !v.curva && v.b > v.a + 1).map(v => [v.a, v.b]),
-    tGol: Tn(C.tGol), gx: X(C.gx), alto: C.alto, toques: C.toques.map(Tn).sort((a, b) => a - b), ...(C.segura ? {segura: true as const} : {}), ...(C.canto == null ? {} : {canto: X(C.canto)}), ...(C.quica == null ? {} : {quica: Tn(C.quica)}),
+    tGol: Tn(C.tGol), gx: X(C.gx), alto: C.alto, toques: C.toques.map(Tn).sort((a, b) => a - b), ...(C.segura ? {segura: true as const} : {}), ...(C.canto == null ? {} : {canto: X(C.canto)}), ...(C.quica == null ? {} : {quica: Tn(C.quica)}), ...(C.barreira ? {barreira: C.barreira} : {}),
     ...(C.salto ? {salto: {...C.salto, t: Tn(C.salto.t), x: X(C.salto.x), y: N(C.salto.y), ...(C.salto.bola == null ? {} : {bola: Tn(C.salto.bola)})}} : {})};
 }
 
