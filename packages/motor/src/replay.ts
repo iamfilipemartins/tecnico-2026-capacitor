@@ -7,7 +7,7 @@
 // do gol (y = 0) até o meio-campo (y = 77,2), na mesma escala. As jogadas são escritas vindo da esquerda e espelhadas
 // por sorteio (ou pelo lado que a frase diz).
 import {GOL_CORES, LIM_COR, corGoleiro, distCor, uniformesDoJogo, type Kit} from "./uniformes.ts";
-import {CAMPINHO, COM_A_BOLA, taticaDe} from "./campo.ts";
+import {CAMPINHO, COM_A_BOLA, formacaoDe} from "./campo.ts";
 import {NARRA, comoDaChance, comoDoGol, goleiroAte, narraCobranca, narraEvento, semente, tipoErro, type GrupoGol} from "./narrador.ts";
 import type {Chance, Id, Jogo, Lado, Partida, Setor, Sigla} from "./tipos.ts";
 
@@ -854,12 +854,12 @@ const noCampinho = (l: Lado, x: number, y: number): [number, number] => { const 
 /** onde está cada jogador no campinho da tela, agora (null: ela não sabe) */
 export type Onde = ReadonlyMap<Id, readonly [x: number, y: number]> | null;
 /** a que distância de um ponto da cena cada jogador está; sem saber onde, a que ele costuma estar com a bola em (x, y): o lugar
- *  dele no time, puxado para o lado dela (de quem não está mais em campo, o do setor) */
-function lugares(G: Jogo, P: Partida, l: Lado, x: number, y: number, onde: Onde): (id: Id, time: Lado, px: number, py: number) => number {
-  const t = taticaDe(G, P), [bx, bz] = noCampinho(l, x, y), {sobe, abre, fecha} = COM_A_BOLA;
+ *  dele na formação (casa), puxado para o lado dela (de quem não está em campo, o meio). Só usa o que não muda depois do lance */
+function lugares(G: Jogo, casa: Record<Lado, Map<Id, [number, number]>>, l: Lado, x: number, y: number, onde: Onde): (id: Id, time: Lado, px: number, py: number) => number {
+  const [bx, bz] = noCampinho(l, x, y), {sobe, abre, fecha} = COM_A_BOLA;
   return (id, d, px, py) => {
     const [qx, qz] = noCampinho(l, px, py), ja = onde?.get(id); if (ja) return dist(ja[0], ja[1], qx, qz);
-    const s = G.P[id].s, meu = d === l, k = t[id]?.[meu ? "com" : "sem"] ?? [(d === "h" ? 1 : -1) * {G: -45, D: -28, M: -8, A: 8}[s] + 50, CAMPINHO.alt / 2];
+    const s = G.P[id].s, meu = d === l, [cx, cz] = casa[d].get(id) ?? [40, CAMPINHO.alt / 2], k = d === "h" ? [cx, cz] : [100 - cx, CAMPINHO.alt - cz];
     return dist(k[0] + (bx - 50) * sobe[s], k[1] + (bz - CAMPINHO.alt / 2) * (meu ? abre : fecha)[s], qx, qz);
   };
 }
@@ -871,11 +871,12 @@ function espelhar(c: Pick<Roteiro, "atores" | "bola" | "gx">) { const X = (x: nu
 function escalar(G: Jogo, P: Partida, cena: Pick<Roteiro, "atores" | "bola" | "gx" | "jogada">, l: Lado, i: number, r: (marca: string) => number, a: Id, b: Id | null, gk: Id | null, onde: Onde = null) {
   const o: Lado = l === "h" ? "a" : "h", extra: Record<Setor, number> = {D: 0, M: 9, A: 28, G: 60}, gol = goleiroAte(G, P, l, i);
   const livres = {c: emCampoNoLance(P, l, i).filter(id => id !== a && id !== b && id !== gol), d: emCampoNoLance(P, o, i).filter(id => id !== gk)};
+  const casa = {h: formacaoDe(G, emCampoNoLance(P, "h", i)), a: formacaoDe(G, emCampoNoLance(P, "a", i))};
   const daBola = (at: AtorCena) => dist(at.q[0][1], at.q[0][2], cena.bola[0][1], cena.bola[0][2]);
   if (ladoDa(cena.jogada) == null && !cena.jogada.startsWith("pen")) {
     // quem toca na bola primeiro pesa mais
     const custo = () => {
-      const de = lugares(G, P, l, cena.bola[0][1], cena.bola[0][2], onde);
+      const de = lugares(G, casa, l, cena.bola[0][1], cena.bola[0][2], onde);
       return cena.atores.reduce((s, at) => {
         const [, x, y] = at.q[0], id = at.papel === "a" ? a : at.papel === "b" ? b : null, comeca = daBola(at) < 5;
         if (id != null) return s + de(id, l, x, y) * (comeca ? 3 : 1);
@@ -885,7 +886,7 @@ function escalar(G: Jogo, P: Partida, cena: Pick<Roteiro, "atores" | "bola" | "g
     const daqui = custo(); espelhar(cena); if (custo() > daqui + (r("lado do time") - 0.5) * 6) espelhar(cena);
   }
   // quem começa com a bola escolhe primeiro
-  const de = lugares(G, P, l, cena.bola[0][1], cena.bola[0][2], onde);
+  const de = lugares(G, casa, l, cena.bola[0][1], cena.bola[0][2], onde);
   for (const at of [...cena.atores].sort((p, q) => daBola(p) - daBola(q))) {
     if (at.papel !== "c" && at.papel !== "d") { at.id = at.papel === "a" ? a : at.papel === "b" ? b : gk; continue; }
     const l2 = livres[at.papel], d = at.papel === "d", [, x, y] = at.q[0]; let m = -1, n = 1e9;

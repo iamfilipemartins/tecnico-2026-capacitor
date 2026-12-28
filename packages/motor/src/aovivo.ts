@@ -12,6 +12,7 @@ import {penaltis} from "./engine/lances.ts";
 import {empateCopa} from "./engine/copa.ts";
 import {REPLAY_CHANCES, REPLAY_DESLIGADO, REPLAY_MEUS, decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
 import {narracao, registrarNarracao, rodarNarrando, type Narrado} from "./narrador.ts";
+import {quadroDoCampo} from "./campo.ts";
 import {REPLAY_GOL} from "./data/base.ts";
 import {inicioDaCena, roteiroChance, roteiroCobranca, roteiroGol, roteiroPenaltiPerdido, type Inicio, type Onde, type Roteiro} from "./replay.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
@@ -215,6 +216,8 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
 const retrato = (P: Partida): Partida => ({...P, ev: [...P.ev], ch: P.ch && [...P.ch], me: P.me && [...P.me], st: P.st && {...P.st, h: {...P.st.h}, a: {...P.st.a}}});
 /** antes da cena de um lance, o campinho leva a bola até quem a começa? Com ele ligado, em 1x e 2x, numa tela que sabe fazer isso */
 export const temDeixa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.deixas && !vv.semReplay && !G.semCampo && (G.vel || 1) < 4;
+// onde cada um está na tela quando o lance sai: em 3D, o campinho é que diz; no campo visto de cima, é o quadro do minuto anterior
+const ondeNaTela = (G: Jogo, vv: AoVivo, P: Partida, m: number): Onde => temDeixa(G, vv) ? vv.onde?.() ?? new Map(quadroDoCampo(G, P, Math.max(0, m - 1)).jog.map(j => [j.id, [j.x, j.y] as const])) : null;
 function comDeixa(G: Jogo, g: Festa, agora: number) {
   const dur = Math.round(DEIXA_MS * (G.vel === 2 ? REPLAY_2X : 1));
   g.deixa = {t0: agora, dur, inicio: inicioDaCena(g.rep!.rot)}; g.rep!.t0 += dur; g.ate += dur;
@@ -243,7 +246,7 @@ function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: 
     let i = P.ev.length - 1; while (i >= 0 && P.ev[i][1] !== "gol") i--;
     l = i >= 0 ? P.ev[i][3] : "h";
     // com replay, a comemoração dura a cena (a jogada e a corrida de quem marcou)
-    const rot = temReplay(G, vv, P, i) ? roteiroGol(G, P, i, temDeixa(G, vv) ? vv.onde?.() : null) : null, dur = rot ? Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1)) : 0;
+    const rot = temReplay(G, vv, P, i) ? roteiroGol(G, P, i, ondeNaTela(G, vv, P, P.ev[i][0])) : null, dur = rot ? Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1)) : 0;
     vv.gol = rot ? {ate: agora + dur + 150, l, rep: {rot, t0: agora, dur}} : {ate: agora + festaMs, l};
   }
   vv.golP = P; vv.golN = n;
@@ -255,7 +258,7 @@ function lanceNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora
   if (!P || !temReplayChance(G, vv)) return false;
   const m = G.partida!.min, ch = P.ch || [];
   let ord = -1, rot: Roteiro | null = null;
-  for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j, temDeixa(G, vv) ? vv.onde?.() : null); break; }
+  for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j, ondeNaTela(G, vv, P, m)); break; }
   for (let i = P.ev.length - 1; i >= 0 && P.ev[i][0] === m; i--) if (P.ev[i][1] === "pp") { if (i + 1 > ord) { ord = i + 1; rot = roteiroPenaltiPerdido(G, P, i); } break; }
   if (!rot) return false;
   const dur = Math.round(rot.dur * (G.vel === 2 ? REPLAY_2X : 1));

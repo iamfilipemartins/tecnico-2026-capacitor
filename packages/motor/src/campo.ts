@@ -126,6 +126,13 @@ function formar(G: Jogo, P: Partida, l: Lado, forca: number, empurra: number, si
     });
   }
 }
+/** o lugar de cada um na formação, no campo do mandante, só pela posição e pela ordem na lista (ids: os do time em campo): é
+ *  sempre o mesmo, seja qual for o momento da partida */
+export function formacaoDe(G: Jogo, ids: readonly Id[]): Map<Id, [x: number, y: number]> {
+  const r = new Map<Id, [number, number]>();
+  for (const s of ["G", "D", "M", "A"] as const) ids.filter(id => G.P[id].s === s).forEach((id, j, {length: n}) => { const [fy, fx] = s === "G" ? [0, 0] : faixa(s, n, j); r.set(id, [LINHA[s] + ANDA[s] * 0.35 + fx, CAMPINHO.alt / 2 + fy]); });
+  return r;
+}
 // quem foi expulso ainda aparece um minuto, com o cartão, na lateral, antes de sair
 function expulsos(G: Jogo, P: Partida, m: number, jog: NoCampo[]) {
   for (const [mm, t, id, l] of P.ev) if (t === "vm" && mm === m && !jog.some(j => j.id === id)) {

@@ -68,6 +68,14 @@ describe("a deixa", () => {
       const {ate} = g; A.abrirCena(vv, rel.t); expect(g.ate).toBe(ate); if (fez === 2) { A.pularFesta(vv, rel.t); expect(A.festa(vv, rel.t)).toBe(null); expect(A.cenaNaTela(vv, rel.t)).toBe(null); }
     }}); expect(fez).toBeGreaterThan(1);
   });
+  test("sem saber onde cada um está, a cena de um lance é a mesma na hora dele e no fim do jogo", () => {
+    const faz = (G, P, r) => JSON.stringify(r.ch != null ? Q.roteiroChance(G, P, r.ch) : P.ev[r.i][1] === "pp" ? Q.roteiroPenaltiPerdido(G, P, r.i) : Q.roteiroGol(G, P, r.i)); let total = 0;
+    for (const s of [3, 8, 21, 40]) {
+      const feitas = new Map(), {G, P} = partida(s, {faz(G, vv, rel, P) { const r = vv.gol?.rep?.rot; if (r && !feitas.has(r)) feitas.set(r, faz(G, P, r)); }});
+      for (const [r, na] of feitas) { total++; expect(faz(G, P, r), r.jogada).toBe(na); }
+    }
+    expect(total).toBeGreaterThan(12);
+  });
   test("a cena escolhe quem está mais perto de onde ela começa", () => {
     const {G, P, cenas} = partida(3), c = cenas.find(c => c.g.rep.rot.atores.some(a => a.papel === "c")), rot = c.g.rep.rot, i = rot.i, j = rot.ch, faz = onde => j != null ? Q.roteiroChance(G, P, j, onde) : Q.roteiroGol(G, P, i, onde);
     const k = rot.atores.find(a => a.papel === "c"), ini = Q.inicioDaCena(rot), lugar = ini.gente.find(x => x.id === k.id), outro = Q.emCampoNoLance(P, rot.l, j != null ? P.ch[j][5] - 1 : i).find(id => !rot.atores.some(a => a.id === id) && G.P[id].s !== "G");
