@@ -8,7 +8,7 @@
   --bg:light-dark(#ffffff,#15241c);--panel:light-dark(#f1f5f2,#1c2e24)}
 body{--ink:var(--giz);--muted:var(--giz2);--line:rgba(255,255,255,.22);background:repeating-linear-gradient(180deg,var(--campo1) 0 150px,var(--campo2) 150px 300px) var(--campo1)}
 /* súmulas: voltam à tinta escura (ou clara, no modo escuro) */
-.pn,.card,.gr,.placar,.carregar,.tw,.cb,.aviso,.troca,.times,.res,.regras,button,select,textarea,.botao{--ink:var(--tinta);--muted:var(--cinza);--line:var(--fio);color:var(--ink)}
+.pn,.card,.gr,.placar,.carregar,.tw,.cb,.aviso,.troca,.times,.res,.regras,.ficha,button,select,textarea,.botao{--ink:var(--tinta);--muted:var(--cinza);--line:var(--fio);color:var(--ink)}
 .pn,.card{background:var(--bg);border-radius:18px;padding:16px;box-shadow:0 2px 0 rgba(0,0,0,.14)}
 .placar,.carregar,.cb{background:var(--bg)}
 .placar,.tw,.res,.times,.gr,.regras{box-shadow:0 2px 0 rgba(0,0,0,.14)}
