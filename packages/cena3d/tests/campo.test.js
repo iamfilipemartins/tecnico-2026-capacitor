@@ -1,6 +1,6 @@
-// O campinho ao vivo em 3D: entre um quadro do motor e outro, todos correm (ninguém pula de lugar nem sai do campo), ninguém
-// fica em cima do outro, a bola vai de pé em pé e chega a quem o motor diz, a câmera mostra a bola, quem sai do jogo vai
-// embora, e a cena para quando não há mais nada para mexer.
+// O campinho ao vivo em 3D: a câmera mostra a bola e quem está com ela, os corpos são os dos que estão em campo (mais o
+// árbitro), a saída de bola começa na marca do meio, e, numa substituição, a cena vai para a lateral, dura o que o motor diz e
+// volta para o jogo. As jogadas são conferidas em jogadas.test.js.
 import {Vector3} from "three";
 import {describe, expect, test} from "vitest";
 import {CAMPINHO} from "@jogo/motor/campo";
@@ -20,56 +20,64 @@ function quadro(n, dono, extra = {}) {
     const s = i === 0 ? "G" : i < 5 ? "D" : i < 8 ? "M" : "A", fundo = {G: 4, D: 24, M: 44, A: 62}[s] + (s === "G" ? 0 : r() * 14), k = i === 0 ? 0.5 : i < 5 ? (i - 0.5) / 4 : i < 8 ? (i - 4.5) / 3 : (i - 7.5) / 3;
     jog.push({id: base + i + 1, l, s, x: l === "h" ? fundo : W - fundo, y: 6 + k * 52 + (s === "G" ? 0 : (r() - 0.5) * 6)});
   }
-  const d = jog.find(j => j.id === dono);
-  return {jog, bola: {x: d.x, y: d.y, dono}, posse: d.l, ataque: false, lance: `t${n}`, ...extra};
+  const d = jog.find(j => j.id === dono), tatica = Object.fromEntries(jog.map(j => [j.id, {com: [j.x, j.y], sem: [j.x + (j.l === "h" ? -5 : 5) * (j.s === "G" ? 0 : 1), 32 + (j.y - 32) * 0.7]}]));
+  return {jog, bola: {x: d.x, y: d.y, dono}, posse: d.l, ataque: false, lance: `t${n}`, tatica, chutes: {h: [n >> 2, n >> 3], a: [n >> 3, n >> 4]}, ...extra};
 }
-const corpos = c => c.cena.children.filter(o => o.getObjectByName("quadril")), bola = c => c.cena.children.find(o => o.geometry?.type === "SphereGeometry").position;
+const SEGUNDOS = (c, s) => { for (let k = 0; k < s * 60; k++) c.passo(DT); };
+// os corpos na cena (os 22, o árbitro e o quarto árbitro) e os que aparecem
+const corpos = c => c.cena.children.filter(o => o.getObjectByName("quadril")), vistos = c => corpos(c).filter(o => o.visible), bola = c => c.cena.children.find(o => o.geometry?.type === "SphereGeometry").position;
+const ARBITROS = 2, placa = c => c.cena.getObjectByName("placa");
+/** a dupla k: sai um titular do time l e entra o reserva id */
+const dupla = (l, sai, entra) => ({l, sai: {id: sai, gol: false}, entra: {id: entra, gol: false}});
+const comTroca = (q, ds) => { const s = structuredClone(q); for (const d of ds) { const j = s.jog.find(j => j.id === d.sai.id); j.id = d.entra.id; j.marca = "ent"; s.tatica[d.entra.id] = s.tatica[d.sai.id]; delete s.tatica[d.sai.id]; } return s; };
 
 describe("o campinho em 3D", () => {
-  test("todos correm até o lugar, sem pular nem sair do campo, e a bola chega a quem o motor diz", () => {
-    const c = abre(), donos = [7, 9, 106, 3, 110, 5, 101, 11], v = new Vector3(), ruim = [], onde = []; let maior = 0, bolaMaior = 0;
-    c.jogada(quadro(0, donos[0]), true);
-    for (let k = 1; k <= 24; k++) {
-      const dono = donos[k % donos.length]; c.jogada(quadro(k, dono), false);
-      for (let q = 0; q < 96; q++) {
-        const antes = corpos(c).map(o => o.position.clone()), b0 = bola(c).clone(); c.passo(DT);
-        const g = corpos(c), b = bola(c); bolaMaior = Math.max(bolaMaior, b0.distanceTo(b));
-        g.forEach((o, i) => { maior = Math.max(maior, o.position.distanceTo(antes[i])); if (o.position.x < -1 || o.position.x > W + 1 || o.position.z < -1 || o.position.z > H + 1) ruim.push(`${k} fora ${i}`); });
-        c.camera.updateMatrixWorld(); v.copy(b).project(c.camera); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) { onde.push([k, q, b.x.toFixed(0), b.z.toFixed(0), v.x.toFixed(2), v.y.toFixed(2)].join(" ")); }
-        expect(b.y).toBeGreaterThanOrEqual(MEDIDAS_CAMPO.bola - 1e-6);
+  test("durante o jogo, a câmera mostra a bola e o nome de quem está com ela, e todos são desenhados onde estão", () => {
+    const c = abre(), donos = [7, 9, 106, 3, 110, 5, 101, 11], v = new Vector3(), fora = []; let nomes = 0, quadros = 0;
+    c.jogada(quadro(0, donos[0]), true); expect(vistos(c).length).toBe(22 + 1);
+    for (let k = 1; k <= 48; k++) {
+      c.jogada(quadro(k, donos[k % donos.length]), false);
+      for (let q = 0; q < 30; q++) {
+        c.passo(DT); const b = bola(c); c.camera.updateMatrixWorld(); v.copy(b).project(c.camera); quadros++;
+        if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) fora.push([k, q, b.x.toFixed(0), b.z.toFixed(0), v.x.toFixed(2), v.y.toFixed(2)].join(" "));
+        for (const o of corpos(c)) for (const n of [o.position.x, o.position.y, o.position.z]) expect(Number.isFinite(n)).toBe(true);
+        const n = c.nome(); if (n) { nomes++; expect(n.x).toBeGreaterThan(-0.02); expect(n.x).toBeLessThan(1.02); expect(n.y).toBeGreaterThan(-0.02); expect(n.y).toBeLessThan(1.02); }
       }
-      // depois de uma jogada inteira, a bola está no pé do dono
-      expect(c.nome()?.id ?? dono, `jogada ${k}`).toBe(dono);
     }
-    expect(ruim).toEqual([]);
-    expect(maior * 60, "unidades por segundo").toBeLessThan(24); expect(bolaMaior * 60).toBeLessThan(170); expect(onde).toEqual([]);
-    c.livrar();
+    expect(fora).toEqual([]); expect(nomes / quadros).toBeGreaterThan(0.6); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
   });
-  test("ninguém fica em cima do outro, e a cena para quando todos chegam", () => {
-    const c = abre(), q = quadro(3, 8); c.jogada(quadro(1, 8), true);
-    // um marcador no mesmo lugar do atacante
-    const at = q.jog.find(j => j.id === 9), mc = q.jog.find(j => j.id === 103); mc.x = at.x; mc.y = at.y;
-    c.jogada(q, false); let parou = -1; for (let k = 0; k < 900 && parou < 0; k++) if (!c.passo(DT)) parou = k;
-    expect(parou, "a cena para").toBeGreaterThan(30);
-    const p = corpos(c).map(o => o.position); let perto = 9; p.forEach((x, i) => p.slice(i + 1).forEach(y => { perto = Math.min(perto, x.distanceTo(y)); }));
-    expect(perto / MEDIDAS_CAMPO.corpo).toBeGreaterThan(0.45);
-    c.livrar();
+  test("no corte, todos já aparecem no lugar; quem sai do jogo vai embora correndo", () => {
+    const c = abre(), q = quadro(5, 9); c.jogada(quadro(4, 7), true); SEGUNDOS(c, 1); c.jogada(q, true);
+    const lugar = q.jog.map(j => [j.x, j.y].map(n => n.toFixed(1)).join()), onde = corpos(c).map(o => [o.position.x, o.position.z].map(n => n.toFixed(1)).join()); for (const l of lugar) expect(onde).toContain(l);
+    const t = quadro(6, 9); t.jog = t.jog.filter(j => j.id !== 6); delete t.tatica[6];
+    c.jogada(t, false); expect(vistos(c).length).toBe(22 + 1); SEGUNDOS(c, 12); expect(vistos(c).length).toBe(21 + 1); c.livrar();
   });
-  test("no corte, todos já aparecem no lugar; quem sai do jogo vai embora e quem entra vem da lateral", () => {
-    const c = abre(), q = quadro(5, 9); c.jogada(quadro(4, 7), true); c.jogada(q, true);
-    const lugar = q.jog.map(j => [j.x, j.y].map(n => n.toFixed(2)).join()).sort(); expect(corpos(c).map(o => [o.position.x, o.position.z].map(n => n.toFixed(2)).join()).sort()).toEqual(lugar);
-    const t = quadro(6, 9); t.jog = t.jog.filter(j => j.id !== 6); t.jog.push({id: 77, l: "h", s: "M", x: 50, y: 30, marca: "ent"});
-    c.jogada(t, false); expect(corpos(c).length).toBe(23); for (let k = 0; k < 900; k++) c.passo(DT); expect(corpos(c).length).toBe(22);
-    c.jogada(t, true); expect(corpos(c).length).toBe(22); c.livrar(); expect(corpos(c).length).toBe(0);
-  });
-  test("a saída de bola: a bola espera na marca do meio; antes do passe, o nome é o de quem está com ela", () => {
+  test("a saída de bola: a bola espera na marca do meio, com quem dá a saída, e o jogo começa com um passe", () => {
     const c = abre(), s = quadro(8, 9, {lance: "s0", bola: {x: 50, y: 32, dono: 9}}), d = s.jog.find(j => j.id === 9); d.x = 48.6; d.y = 32; c.jogada(s, true);
     expect([bola(c).x, bola(c).z]).toEqual([50, 32]); expect(c.nome().id).toBe(9);
-    c.jogada(quadro(9, 7, {lance: "p1"}), false); for (let k = 0; k < 24; k++) c.passo(DT); expect([bola(c).x, bola(c).z]).toEqual([50, 32]);
-    let trocou = -1; for (let k = 0; k < 90 && trocou < 0; k++) { c.passo(DT); if (c.nome()?.id !== 9) trocou = k; }
-    expect(trocou).toBeGreaterThan(5); c.livrar();
+    let saiu = -1; for (let k = 0; k < 240 && saiu < 0; k++) { c.passo(DT); if (c.nome() && c.nome().id !== 9) saiu = k; }
+    expect(saiu).toBeGreaterThan(5); c.livrar();
   });
-  test("o molde do preparo mostra o gol, para deixar prontos também os programas dele", () => {
-    const c = campoDeMolde(1.5), v = new Vector3(W, 2, H / 2).project(c.camera); expect(Math.abs(v.x)).toBeLessThan(1); expect(Math.abs(v.y)).toBeLessThan(1); c.livrar();
+  test("a substituição: a câmera vai para a lateral, só aparece quem está nela, com a placa; dura o que o motor diz e o jogo volta com quem entrou", () => {
+    for (const n of [1, 3]) for (const dur of [3.1 + 0.9 * (n - 1), 2.2]) {
+      const c = abre(), ds = [dupla("h", 6, 71), dupla("a", 107, 171), dupla("h", 8, 72)].slice(0, n), q = quadro(9, 7); c.jogada(q, true); SEGUNDOS(c, 1);
+      const b0 = bola(c).clone(), depois = comTroca(q, ds); c.jogada(depois, false); c.troca(ds, dur); expect(c.trocando).toBe(true); expect(c.nome()).toBe(null); expect(placa(c).visible).toBe(true);
+      expect(vistos(c).length).toBe(2 * n + 1); const v = new Vector3(); let s = 0, juntos = 9;
+      while (c.trocando && s < 20) {
+        c.passo(DT); s += DT; if (!c.trocando) break;
+        c.camera.updateMatrixWorld(); v.copy(placa(c).position).project(c.camera); expect(Math.abs(v.x)).toBeLessThan(1); expect(Math.abs(v.y)).toBeLessThan(1);
+        const l = vistos(c).map(o => o.position); for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) juntos = Math.min(juntos, l[i].distanceTo(l[k]));
+      }
+      expect(Math.abs(s - dur), `${n} em ${dur} s`).toBeLessThan(0.1); expect(juntos, "ninguém passa por dentro do outro").toBeGreaterThan(0.3 * MEDIDAS_CAMPO.corpo);
+      // de volta ao jogo: os 22 de antes, com os que entraram, a bola onde estava
+      expect(placa(c).visible).toBe(false); expect(vistos(c).length).toBe(22 + 1); expect(bola(c).distanceTo(b0)).toBeLessThan(1.5); SEGUNDOS(c, 2); expect(vistos(c).length).toBe(22 + 1); c.livrar();
+    }
+  });
+  test("a substituição pulada: o jogo volta na hora", () => {
+    const c = abre(), ds = [dupla("a", 107, 171)], q = quadro(9, 7); c.jogada(q, true); c.jogada(comTroca(q, ds), false); c.troca(ds, 3.1); SEGUNDOS(c, 0.5); c.troca([], 0);
+    expect(c.trocando).toBe(false); expect(vistos(c).length).toBe(22 + 1); expect(c.nome()).not.toBe(null); c.livrar();
+  });
+  test("o molde do preparo mostra o gol e a placa, para deixar prontos também os programas deles", () => {
+    const c = campoDeMolde(1.5), v = new Vector3(W, 2, H / 2).project(c.camera); expect(Math.abs(v.x)).toBeLessThan(1); expect(Math.abs(v.y)).toBeLessThan(1); expect(placa(c).visible).toBe(true); c.livrar();
   });
 });

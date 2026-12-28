@@ -4,7 +4,7 @@
 // do relógio dela (de msPorMinuto em msPorMinuto) e redesenha conforme o que ele devolve. O motor não lê relógio: quem chama
 // passa agora (ms, de um relógio que só anda para a frente), para a comemoração do gol.
 import {fe, rendeFolego} from "./engine/nucleo.ts";
-import {SUB, banco, contar, ficarSem, papel, podeTrocar, trocaPermitida, trocar} from "./engine/partida.ts";
+import {SUB, banco, contar, ficarSem, intervalo, papel, podeTrocar, trocaPermitida, trocar} from "./engine/partida.ts";
 import {candidatosGol, goleirosNoBanco, idxLado, improvisadoAuto, improvisarGoleiro, linhaLivre, saiParaGoleiro, semGoleiro, trocarPorGoleiro} from "./engine/goleiro.ts";
 import {iniciarPerna, ladoDe, minhaPartida, pendente, rodarAte} from "./engine/rodada.ts";
 import {concluirPerna} from "./engine/temporada.ts";
@@ -41,6 +41,12 @@ export interface Festa {
   /** não é gol: a cena de uma grande chance perdida (ou de um pênalti perdido) */
   chance?: boolean;
 }
+/** uma substituição: quem entra e quem sai, e se cada um é goleiro (a camisa é outra) */
+export interface DuplaTroca {l: Lado; entra: {id: Id; gol: boolean}; sai: {id: Id; gol: boolean}}
+/** o jogo parado para uma ou mais substituições: quando a cena começou, quanto dura (ms) e até quando o relógio espera */
+export interface Parada {t0: number; dur: number; ate: number; duplas: DuplaTroca[]}
+/** a cena de uma substituição dura isto (ms), e cada outra na mesma parada, mais isto */
+export const TROCA_MS = 3100, TROCA_MAIS_MS = 900;
 /** estado da tela do jogo ao vivo (não vai para o jogo salvo) */
 export interface AoVivo {
   pausa: Pausa;
@@ -59,6 +65,13 @@ export interface AoVivo {
   semReplay?: boolean;
   /** a tela sabe mostrar as cenas das grandes chances (com a opção de replay que as inclui, o relógio para nelas) */
   chances?: boolean;
+  /** a tela mostra a cena das substituições no campinho (com ele ligado, o relógio para nelas) */
+  trocas?: boolean;
+  /** as substituições na tela */
+  parada?: Parada | null;
+  /** o seu jogo e quantas substituições dele já foram vistas (as novas têm a cena) */
+  troP?: Partida | null;
+  troN?: number;
   /** disputa de pênaltis: a cobrança (posição em P.pen.seq) cuja cena já passou; o resultado dela vem em seguida */
   penCena?: number;
   /** disputa de pênaltis: disparos que ainda faltam da pausa para ler o comentário, depois da cena de uma cobrança */
@@ -85,6 +98,12 @@ export function atrasarFesta(vv: AoVivo, rep: CenaNaTela, ms: number, agora: num
 }
 /** quanto da cena já passou (ms, de 0 a rep.dur) */
 export const tempoDaCena = (rep: CenaNaTela, agora: number) => Math.max(0, Math.min(rep.dur, agora - rep.t0 - (rep.atraso || 0)));
+/** a cena das substituições em curso (null: nenhuma) */
+export const parada = (vv: AoVivo, agora: number): Parada | null => vv.parada && agora < vv.parada.ate ? vv.parada : null;
+/** pula o resto da cena das substituições (toque nela): o relógio volta a andar no próximo disparo */
+export function pularParada(vv: AoVivo, agora: number) { if (vv.parada && vv.parada.ate > agora) vv.parada.ate = agora; }
+/** o jogo para nas substituições? Nas bases com o campinho ao vivo, com ele ligado, em 1x e 2x, numa tela que sabe mostrá-las */
+export const temParada = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.trocas && !vv.semReplay && !G.semCampo && (G.vel || 1) < 4;
 /** o gol do lance i do seu jogo tem replay? Só nas bases que o ligam, em 1x e 2x, conforme a escolha do técnico (G.rep:
  *  REPLAY_TODOS e REPLAY_CHANCES, todos; REPLAY_MEUS, só os do seu time; REPLAY_DESLIGADO, nenhum) */
 export function temReplay(G: Jogo, vv: AoVivo, P: Partida, i: number): boolean {
@@ -128,6 +147,8 @@ export interface Passo {
   gol: Lado | null;
   /** começou a cena de uma grande chance (ou de um pênalti perdido) do seu jogo: o relógio espera até vv.gol.ate */
   lance?: boolean;
+  /** o jogo parou para uma substituição do seu jogo: o relógio espera até vv.parada.ate */
+  troca?: boolean;
   /** hora de salvar o jogo */
   salvar: boolean;
 }
@@ -136,9 +157,11 @@ const NADA: Passo = {o: "nada", gol: null, salvar: false};
 /** um disparo do relógio da tela: um minuto de todos os jogos do dia (ou um passo da disputa de pênaltis do seu jogo). agora:
  *  o relógio de quem chama (ms); a comemoração de um gol dura festaMs, e o relógio não anda nela */
 export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Passo {
-  if (!G.partida || vv.pausa || festa(vv, agora)) return NADA;
+  if (!G.partida || vv.pausa || festa(vv, agora) || parada(vv, agora)) return NADA;
   const Pm = minhaPartida(G);
   if (Pm && Pm.penK != null) return passoDisputa(G, vv, Pm, agora);
+  // as trocas feitas com o jogo parado (as do técnico), ou no minuto de um gol, têm a cena quando a bola voltaria a rolar
+  if (trocaNoPainel(G, vv, Pm, agora)) return {...NADA, troca: true};
   // gol aos 45': o intervalo espera a comemoração e o comentário do gol
   if (vv.intPend) {
     vv.intPend = false;
@@ -154,7 +177,24 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
   if (m >= 90) { if (!comemora) return fimDoTempo(G, vv, gol); }  // gol aos 90': primeiro a comemoração
   else if (m === 45 && P) { if (comemora) vv.intPend = true; else { vv.pausa = "intervalo"; return {...r, o: "intervalo", salvar: true}; } }  // assistindo ao playoff, não para no intervalo
   else if (m % 10 === 0) r.salvar = true;
+  // uma troca do adversário neste minuto: o jogo para já (com um gol, depois da comemoração)
+  if (!comemora && trocaNoPainel(G, vv, P, agora)) r.troca = true;
   return r;
+}
+// substituições novas no seu jogo: o relógio para e o campinho mostra quem sai e quem entra. As do intervalo não param o jogo
+function trocaNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {
+  if (!P) return false;
+  const l = P.ev.filter(e => e[1] === "sub"); if (vv.troP !== P) { vv.troP = P; vv.troN = l.length; }
+  const novas = l.slice(vv.troN).filter(e => !intervalo(e[0])); vv.troN = l.length;
+  if (!novas.length || G.partida!.min >= 90 || !temParada(G, vv)) return false;
+  const quem = (l: Lado, id: Id) => ({id, gol: papel(G, P.L[l], id) === "G"}), duplas: DuplaTroca[] = [];
+  for (const e of novas) {
+    // quem entrou e saiu na mesma parada não aparece: fica quem entrou por último no lugar do primeiro
+    const l = e[3], entra = quem(l, e[2]), sai = quem(l, e[4] as Id), d = duplas.find(d => d.entra.id === sai.id); if (d) d.entra = entra; else duplas.push({l, entra, sai});
+  }
+  const dur = Math.round((TROCA_MS + TROCA_MAIS_MS * (duplas.length - 1)) * (G.vel === 2 ? REPLAY_2X : 1));
+  vv.parada = {t0: agora, dur, ate: agora + dur, duplas};
+  return true;
 }
 // gol no seu jogo: o painel comemora (o relógio espera); devolve o lado que marcou
 function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number, festaMs: number): Lado | null {
@@ -193,7 +233,7 @@ function fimDoTempo(G: Jogo, vv: AoVivo, gol: Lado | null): Passo {
 /** apito final: o seu jogo da Copa empatado no agregado (ou na final) vai para os pênaltis, se ainda não foi; a narração do
  *  seu jogo se completa e os jogos do dia são fechados (G.partida vira null) */
 export function apitoFinal(G: Jogo, vv: AoVivo) {
-  vv.gol = null; vv.intPend = false;
+  vv.gol = null; vv.intPend = false; vv.parada = null;
   const P0 = decidirPenaltis(G);
   registrarNarracao(G, P0, true);
   fecharJogos(G);

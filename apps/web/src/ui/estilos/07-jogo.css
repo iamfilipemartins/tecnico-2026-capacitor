@@ -701,7 +701,21 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .cpv .cpb circle{filter:drop-shadow(0 .25px .3px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){.cpv .cj,.cpv .cpb{transition:none}}
 /* em 3D: o canvas dos replays no lugar do desenho, com o nome de quem está com a bola por cima */
-.cpv.v3{position:relative;aspect-ratio:106/70;background:#0d2a1c}
+/* a tarja da substituição: uma linha para cada troca, com quem entra e quem sai */
+.cptr{position:absolute;left:8px;right:8px;bottom:8px;border-radius:10px;overflow:hidden;background:rgba(9,22,16,.9);color:#fff;font:700 15px/1.15 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;animation:cptr .28s cubic-bezier(.2,.8,.3,1) both}
+.cptr[hidden]{display:none}
+@keyframes cptr{from{transform:translateY(12px);opacity:0}}
+.ctt{display:flex;justify-content:space-between;align-items:baseline;padding:5px 10px 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#cfe3d6}
+.ctt u{text-decoration:none;font:500 11px/1 Archivo,sans-serif;letter-spacing:0;text-transform:none;color:#9db5a6}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;padding:5px 10px 6px;border-left:5px solid var(--ct);border-top:1px solid rgba(255,255,255,.1)}
+.cptr.vs .ctt{padding:3px 10px 2px}.cptr.vs .ctl{padding:2px 10px 3px}
+.ctl>span{display:flex;align-items:baseline;gap:6px;min-width:0}
+.ctl i{font-style:normal;font-size:11px}.ctl small{font:600 12px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;color:#b9cabf}
+.ctl b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ce i{color:#54f080}.cs i{color:#ff6a5c}
+@media (prefers-reduced-motion:reduce){.cptr{animation:none}}
+.cpv{position:relative}
+.cpv.v3{aspect-ratio:106/70;background:#0d2a1c}
 .cpv.v3>svg,.cpv:not(.v3) :is(.cp3,.cp3n){display:none}
 .cp3,.cp3 canvas{display:block;width:100%!important;height:100%!important}
 .cp3n{position:absolute;left:0;top:0;font:700 14px/1.1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;color:#fff;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px rgba(0,0,0,.85),0 1px 1px rgba(0,0,0,.6)}

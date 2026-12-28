@@ -6,7 +6,7 @@
 import {useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
 import {ESTADIOS, FINAL_COPA} from "@dados";
-import {cartaoNarrador, festa} from "@jogo/motor/aovivo";
+import {cartaoNarrador, festa, parada} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
@@ -52,6 +52,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
   useEffect(prepara3D, []);
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
+  const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora);
   const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
   // painel de trocas aberto pelo botão Trocas: a tela vai até ele
   useEffect(() => {
@@ -70,11 +71,11 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
     <View style={estilos.tela}>
       {G.aviso ? <Aviso style={{marginTop: 16}}>{G.aviso}</Aviso> : null}
       <View style={estilos.sec}>
-        <Narrador n={cartaoNarrador(G, vv, performance.now())} h={P.h} a={P.a} />
+        <Narrador n={cartaoNarrador(G, vv, agora)} h={P.h} a={P.a} />
         <Replay G={G} P={P} />
         <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={P.gh} ga={P.ga} estado={estado} leitura={`${nomeC(P.h)} ${P.gh}, ${nomeC(P.a)} ${P.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />
-            {campinhoLigado(G) ? <Campinho G={G} P={P} m={m} esconder={disp || !!festa(vv, performance.now())?.rep} /> : null}
+            {campinhoLigado(G) ? <Campinho G={G} P={P} m={m} esconder={disp || !!comemora?.rep} rola={!!naTroca || (!vv.pausa && !comemora)} parada={naTroca} /> : null}
             <EstVivo G={G} P={P} />
             {disp ? <Disputa P={P} /> : null}
             <Relogio m={m} />

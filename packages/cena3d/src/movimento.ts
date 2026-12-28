@@ -22,7 +22,7 @@ const SEGUE = com({tronco: 0.05, torce: 0.45, tomba: 0.1, cabeca: 0.05, omE: -0.
 const SOBE = com({tronco: -0.3, cabeca: -0.3, omE: 0.5, omEa: 0.95, coE: 1, omD: 0.5, omDa: 0.95, coD: 1, qE: -0.2, jE: 0.95, tE: -0.5, qD: 0.1, jD: 0.75, tD: -0.5});
 const CABECEIA = com({tronco: 0.42, cabeca: 0.25, omE: -0.5, omEa: 0.8, coE: 1.1, omD: -0.5, omDa: 0.8, coD: 1.1, qE: 0.35, jE: 0.4, tE: -0.5, qD: 0.2, jD: 0.55, tD: -0.5});
 // o goleiro na espera, com os joelhos dobrados e as mãos na frente (o lance dele está em goleiro.ts)
-const ESPERA = com({tronco: 0.42, cabeca: -0.32, omE: 0.35, omEa: 0.5, coE: 1.05, omD: 0.35, omDa: 0.5, coD: 1.05, qE: 0.62, qEa: 0.24, jE: 0.98, tE: 0.36, qD: 0.62, qDa: 0.24, jD: 0.98, tD: 0.36});
+export const ESPERA = com({tronco: 0.42, cabeca: -0.32, omE: 0.35, omEa: 0.5, coE: 1.05, omD: 0.35, omDa: 0.5, coD: 1.05, qE: 0.62, qEa: 0.24, jE: 0.98, tE: 0.36, qD: 0.62, qDa: 0.24, jD: 0.98, tD: 0.36});
 const VIBRA = com({tronco: -0.12, cabeca: -0.22, omE: 2.55, omEa: 0.5, coE: 0.4, omD: 2.55, omDa: 0.5, coD: 0.4});
 const LAMENTA = com({tronco: 0.12, cabeca: 0.42, omE: 2.15, omEa: 0.75, coE: 2.25, omD: 2.15, omDa: 0.75, coD: 2.25});
 const CINTURA = com({tronco: 0.12, cabeca: 0.42, omE: -0.42, omEa: 0.72, coE: 1.5, omD: -0.42, omDa: 0.72, coD: 1.5});
@@ -38,6 +38,26 @@ export function chutando(p: Postura, u: number, forca: number, direita: boolean)
   const mov = sequencia([[-0.14, ARMA], [0, BATE], [0.17, SEGUE]], u);
   return mistura(p, direita ? mov : espelho(mov), noChute(u, forca));
 }
+// os gestos do campinho ao vivo (campo.ts), com a perna direita (o espelho para a esquerda)
+const DOMINA = com({tronco: 0.1, torce: -0.12, cabeca: 0.38, omE: 0.2, omEa: 0.75, coE: 0.5, omD: -0.1, omDa: 0.6, coD: 0.6, qE: 0.2, qEa: 0.02, jE: 0.42, tE: 0.18, qD: 0.62, qDa: 0.16, jD: 0.5, tD: 0.15});
+const ESTICA = com({tronco: 0.34, torce: 0.2, tomba: 0.12, cabeca: 0.1, omE: 0.9, omEa: 0.85, coE: 0.5, omD: -0.7, omDa: 0.7, coD: 0.5, qE: 0.55, qEa: 0.12, jE: 1.35, tE: 0.3, qD: 1.12, qDa: 0.06, jD: 0.2, tD: -0.1});
+const SEGURA = com({tronco: 0.12, cabeca: 0.12, omE: 0.75, omEa: 0.12, coE: 1.35, omD: 0.75, omDa: 0.12, coD: 1.35, qE: 0.14, jE: 0.24, qD: 0.14, jD: 0.24});
+const ERGUE = com({tronco: -0.04, cabeca: -0.08, omE: 2.75, omEa: 0.16, coE: 0.35, omD: 2.75, omDa: 0.16, coD: 0.35, qEa: 0.12, qDa: 0.12});
+const daPerna = (p: Postura, direita: boolean) => direita ? p : espelho(p);
+/** amortece a bola que chega em u = 0, com o lado de dentro do pé */
+export const dominando = (p: Postura, u: number, direita: boolean) => mistura(p, daPerna(DOMINA, direita), janela(u, -0.24, -0.03, 0.06, 0.3) * 0.85);
+/** estica a perna para tomar a bola em u = 0 */
+export const dividindo = (p: Postura, u: number, direita: boolean) => mistura(p, daPerna(ESTICA, direita), janela(u, -0.2, -0.02, 0.12, 0.45));
+/** sobe e cabeceia em u = 0 */
+export function cabeceando(p: Postura, u: number): Postura {
+  const q = mistura(p, sequencia([[-0.12, SOBE], [0.01, CABECEIA]], u), janela(u, -0.34, -0.14, 0.12, 0.42)); return {...q, y: q.y + 0.34 * Math.max(0, 1 - (u / 0.32) ** 2)};
+}
+/** com a bola nas mãos (o goleiro); k: quanto (0 a 1) */
+export const segurando = (p: Postura, k: number) => { const q = mistura(p, SEGURA, k); return {...q, qE: p.qE, jE: p.jE, tE: p.tE, qD: p.qD, jD: p.jD, tD: p.tD}; };
+/** andando e batendo palmas para a torcida, com as mãos na altura do rosto */
+export const aplaudindo = (p: Postura, t: number, k: number): Postura => { const a = 0.07 + 0.2 * Math.abs(Math.sin(t * 9)), b = {...p, omE: 1.55, omEa: a - 0.3, coE: 1.15, omD: 1.55, omDa: a - 0.3, coD: 1.15}; return mistura(p, b, k); };
+/** de pé, com a placa erguida acima da cabeça */
+export const erguendo = (k: number) => mistura(PARADO, ERGUE, k);
 /** o quanto o corpo está no chute (0 a 1) */
 export const noChute = (u: number, forca: number) => janela(u, -0.36, -0.17, 0.2, 0.5) * lim(forca / 1.6, 0.25, 1);
 /** quantos metros anda numa volta da corrida (dois passos): mais comprida quanto mais rápido, e nunca mais de 2 por segundo */

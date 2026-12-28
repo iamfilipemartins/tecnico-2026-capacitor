@@ -129,12 +129,19 @@ Opções, o técnico escolhe entre todos os gols, só os do seu time ou nenhum (
 menos movimento, a comemoração é a de sempre. Sem `replayGol`, o jogo ao vivo é o do artefato original.
 
 O campinho ao vivo, logo abaixo do placar, também é em 3D: `packages/cena3d/src/campo.ts`, mostrado por
-`apps/web/src/ui/campinho3d.js` e `apps/mobile/src/telas/aovivo/Campo3D.tsx`. O motor continua dizendo onde cada um está e
-quem tem a bola (`quadroDoCampo`, uma jogada a cada 2 minutos do relógio); a cena faz o caminho entre um quadro e outro. Um
-passe de verdade leva mais que meio segundo, então ela tem o ritmo dela: uma jogada dura pelo menos 1,15 s e, quando acaba, a
-seguinte é a do minuto em que o jogo está. A duração da partida não muda. Na saída de bola e na volta de um replay
-(`quadrosDaCena`), todos já aparecem no lugar. Na web há um canvas só, que passa do campinho para o replay e volta. Sem 3D,
-ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
+`apps/web/src/ui/campinho3d.js` e `apps/mobile/src/telas/aovivo/Campo3D.tsx`. A cada minuto, o motor diz a posse, as
+finalizações até ali e onde cada um fica com e sem a bola (`quadroVivo`); a cena joga sozinha entre um minuto e outro
+(`jogadas.ts`): quem tem a bola conduz, passa, lança, cruza ou chuta, os companheiros se oferecem, e quem defende aperta,
+cobre e marca. Ela só encena: não decide nada da partida, a posse acompanha a do motor pelo total e só aparecem os chutes que
+ele contou (nem todos cabem no tempo da cena). A duração da partida não muda. Na saída de bola e na volta de um replay
+(`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
+para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
+
+Numa substituição do seu jogo, dos dois times, o relógio para e o campinho mostra a troca na lateral, com uma tarja com os
+nomes; um toque pula. A parada é do motor (`vv.parada` em `aovivo.ts`: `TROCA_MS` para a primeira troca e `TROCA_MAIS_MS` para
+cada outra na mesma parada, mais curtas em 2x). As trocas que o técnico faz com o jogo parado aparecem juntas quando ele
+continua, e as do minuto de um gol, depois da comemoração. Não há parada nas trocas do intervalo, em 4x, com o campinho
+desligado, com a preferência por menos movimento nem numa tela que não a pede (`vv.trocas`). A partida é a mesma com ou sem ela.
 
 Uma frase nova de gol no narrador pede a sua jogada em `JOGADAS`, na mesma posição: o teste `replay.test.js` confere
 que as duas listas têm o mesmo tamanho, que a jogada combina com a frase (cabeçada, escanteio, lado do campo, saída do

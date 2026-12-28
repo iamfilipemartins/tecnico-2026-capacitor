@@ -37,7 +37,10 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
 ├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama, a rede, a torcida
 ├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
-├─ campo.ts              o campinho ao vivo: o campo inteiro, os 22 correndo entre os quadros do motor, os passes e a câmera
+├─ campo.ts              o campinho ao vivo: o desenho dos 22, do árbitro, da bola e do radar, e a câmera
+├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
+├─ troca.ts              a cena da substituição: a placa, quem sai, quem entra e o quarto árbitro
+├─ arena.ts              o que há em volta do campo: a grama, as placas, os bancos, a arquibancada; e o radar
 ├─ cena.ts               o campo, os jogadores, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
 └─ opcoes.ts             as camisas, os calções e as meias a partir do roteiro
 apps/web/src/            @jogo/web (JavaScript)

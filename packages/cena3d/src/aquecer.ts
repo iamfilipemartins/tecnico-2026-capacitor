@@ -17,6 +17,8 @@ export function cenaDeMolde(proporcao: number): Cena3D {
 export function campoDeMolde(proporcao: number): Campo3D {
   const u = uniformes({at: ["#cc2222", "#ffffff"], def: ["#2244cc", "#ffffff"], gol: "#e8b923", um: {at: null, def: null}}), v = (k: "at" | "def" | "gol") => ({camisa: u.camisas[k], calcao: u.calcoes[k][0], meia: u.calcoes[k][1], gola: u.golas[k]});
   const c = criarCampo({proporcao, vestes: {h: v("at"), a: v("def"), gh: v("gol"), ga: v("gol")}, torcida: {h: ["#cc2222"], a: ["#2244cc"]}, numero: () => 9, sombra: 256});
-  c.jogada({jog: [{id: 1, l: "h", s: "G", x: 90, y: 32}, {id: 2, l: "h", s: "A", x: 86, y: 30, marca: "am"}, {id: 3, l: "a", s: "D", x: 88, y: 36, marca: "les"}], bola: {x: 86, y: 30, dono: 2}, posse: "h", ataque: true, lance: "t1"}, true);
+  c.jogada({jog: [{id: 1, l: "h", s: "G", x: 90, y: 32}, {id: 2, l: "h", s: "A", x: 86, y: 30, marca: "am"}, {id: 3, l: "a", s: "D", x: 88, y: 36, marca: "les"}], bola: {x: 86, y: 30, dono: 2}, posse: "h", ataque: true, lance: "t1", tatica: {}, chutes: {h: [0, 0], a: [0, 0]}}, true);
+  // a placa das substituições também
+  const placa = c.cena.getObjectByName("placa")!; placa.visible = true; placa.position.set(86, 3, 33);
   return c;
 }

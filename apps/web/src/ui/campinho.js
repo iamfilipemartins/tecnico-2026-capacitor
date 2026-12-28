@@ -3,7 +3,7 @@
 // desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura LANCE minutos do relógio: a cada
 // jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a recebe, nesse mesmo tempo, o que dá o
 // movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro. Com WebGL, o campinho é
-// em 3D (campinho3d.js), e este desenho fica escondido.
+// em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
@@ -38,7 +38,7 @@ export function campinhoHTML() {
   if (!campinhoLigado()) return "";
   return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
     `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath>${bolaDefs("cpBola")}</defs>${linhas()}` +
-    `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg></div>`;
+    `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg><div class="cptr" hidden></div></div>`;
 }
 // as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
 const MARCA = {
@@ -54,17 +54,24 @@ function jogadorSVG(P, j, cores) {
   const borda = d ? ` style="paint-order:stroke;stroke:${tinta === "#fff" ? "#111" : "#fff"};stroke-width:.7px"` : "";
   return `<g transform="scale(${ESCALA})">${camisa(papel, c, d, "cpCam")}${p?.cam ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(p.cam)}</text>` : ""}</g>`;
 }
+// a tarja da substituição: o nome de quem entra e o de quem sai, uma linha para cada troca, com a cor do time
+function tarja(raiz, P, parada) {
+  const el = raiz.querySelector(".cptr"), k = parada ? String(parada.t0) : ""; if ((el.dataset.k || "") === k) return; el.dataset.k = k; el.hidden = !parada; if (!parada) return; el.classList.toggle("vs", parada.duplas.length > 1);
+  const cores = coresDaCena(P, "h"), quem = ({id}, c, s) => `<span class="${c}"><i>${s}</i>${G.P[id].cam ? `<small>${esc(G.P[id].cam)}</small>` : ""}<b>${esc(nomeCurto(G.P[id].n))}</b></span>`;
+  el.innerHTML = `<span class="ctt">${parada.duplas.length > 1 ? "Substituições" : "Substituição"}<u>toque para pular</u></span>` +
+    parada.duplas.map(d => `<span class="ctl" style="--ct:${(d.l === "h" ? cores.at : cores.def)[0]}">${quem(d.entra, "ce", "▲")}${quem(d.sai, "cs", "▼")}</span>`).join("");
+}
 /** o campinho no minuto m: cria quem chegou, tira quem saiu, marca os lances e, numa jogada nova, manda cada um (e a bola)
  *  para o lugar do quadro novo. replay: há uma cena na tela (o campinho está escondido pelo estilo, .emrep), e em 3D o canvas
- *  é dela */
-export function campinhoNaTela(P, m, esconder, replay) {
+ *  é dela; rola: o jogo está andando; parada: a substituição que está na tela (a do motor) */
+export function campinhoNaTela(P, m, {esconder, replay, rola, parada}) {
   const raiz = $("vivoCampo"); if (!raiz) return;
-  raiz.hidden = !!esconder; if (esconder || (replay && tem3D())) { raiz.dataset.esc = "1"; return; }
-  if (pode3D()) return em3D(raiz, P, m);
+  raiz.hidden = !!esconder; tarja(raiz, P, esconder || replay ? null : parada); if (esconder || (replay && tem3D())) { raiz.dataset.esc = "1"; return; }
+  if (pode3D()) return em3D(raiz, P, m, rola, parada);
   // o aparelho perdeu o 3D no meio do jogo, ou não acompanha: volta o desenho
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
   delete raiz.dataset.esc;
-  if (raiz.dataset.m === String(m)) return;
+  if (!trocaNova(raiz, parada) && raiz.dataset.m === String(m)) return;
   const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
   const q = quadroDoCampo(G, P, m);
   // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido e no primeiro quadro
@@ -75,11 +82,13 @@ export function campinhoNaTela(P, m, esconder, replay) {
   if (!parado && k >= 0 && raiz.dataset.lance !== q.lance && raiz.dataset.lance !== `s${k}`) { desenhar(raiz, P, quadroDoCampo(G, P, k), "0ms"); raiz.getBoundingClientRect(); }
   desenhar(raiz, P, q, parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
 }
+// uma substituição que ainda não foi desenhada
+const trocaNova = (raiz, parada) => { if (!parada || raiz.dataset.par === String(parada.t0)) return false; raiz.dataset.par = parada.t0; return true; };
 // em 3D: a cena tem o ritmo dela; daqui vão só os quadros do minuto (quadrosDaCena, no motor)
-function em3D(raiz, P, m) {
-  const voltou = !!raiz.dataset.esc; if (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m)) return;
-  const op = {parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
-  for (const {q, corte} of quadrosDaCena(G, P, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou)) { campo3D(raiz, P, q, {...op, corte}); raiz.dataset.lance = q.lance; }
+function em3D(raiz, P, m, rola, parada) {
+  const voltou = !!raiz.dataset.esc, quadros = noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada) ? [] : quadrosDaCena(G, P, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
+  const op = {rola, parada, parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+  campo3D(raiz, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   raiz.dataset.m = m; delete raiz.dataset.esc;
 }
 function desenhar(raiz, P, q, tempo) {
@@ -87,17 +96,23 @@ function desenhar(raiz, P, q, tempo) {
   // na mesma jogada, ninguém sai do lugar (só entram e saem jogadores e mudam as marcas)
   const nova = raiz.dataset.lance !== q.lance; raiz.dataset.lance = q.lance;
   if (nova) raiz.style.setProperty("--cpT", tempo);
-  const cores = {h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}, vivos = new Set();
+  const cores = {h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}, vivos = new Set(), andando = jg.children.length > 0 && tempo !== "0ms";
   for (const j of q.jog) {
     vivos.add(String(j.id));
-    let el = jg.querySelector(`[data-id="${j.id}"]`);
-    if (!el) { el = document.createElementNS("http://www.w3.org/2000/svg", "g"); el.setAttribute("class", "cj"); el.dataset.id = j.id; el.style.transition = "none"; el.innerHTML = jogadorSVG(P, j, cores) + `<g class="mk"></g><text class="cn" y="4.6"></text>`; jg.appendChild(el); el.style.transform = `translate(${j.x}px,${j.y}px)`; el.getBoundingClientRect(); el.style.transition = ""; }
+    let el = jg.querySelector(`[data-id="${j.id}"]:not([data-fora])`);
+    if (!el) { el = document.createElementNS("http://www.w3.org/2000/svg", "g"); el.setAttribute("class", "cj"); el.dataset.id = j.id; el.style.transition = "none"; el.innerHTML = jogadorSVG(P, j, cores) + `<g class="mk"></g><text class="cn" y="4.6"></text>`; jg.appendChild(el);
+      // quem entra numa troca vem da lateral
+      el.style.transform = andando ? "translate(52px,-1px)" : `translate(${j.x}px,${j.y}px)`; el.getBoundingClientRect(); el.style.transition = andando ? "transform 1.3s ease-in-out" : ""; if (andando) { el.style.transform = `translate(${j.x}px,${j.y}px)`; const e = el; setTimeout(() => { e.style.transition = ""; }, 1400); } }
     if (nova) el.style.transform = `translate(${j.x}px,${j.y}px)`;
     el.classList.toggle("sai", j.marca === "vm");
     const mk = el.querySelector(".mk"), k = j.marca || ""; if (mk.dataset.k !== k) { mk.dataset.k = k; mk.innerHTML = k ? MARCA[k] : ""; }
     const nome = q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : "", cn = el.querySelector(".cn"); if (nova && cn.textContent !== nome) cn.textContent = nome;
   }
-  for (const el of [...jg.children]) if (!vivos.has(el.dataset.id)) el.remove();
+  // quem saiu do jogo vai até a lateral e some
+  for (const el of [...jg.children]) if (!vivos.has(el.dataset.id) && !el.dataset.fora) {
+    if (!andando) { el.remove(); continue; }
+    el.dataset.fora = 1; el.querySelector(".cn").textContent = ""; el.style.transition = "transform 1.2s ease-in-out,opacity .3s 1s"; el.style.transform = "translate(48px,-2px)"; el.style.opacity = 0; setTimeout(() => el.remove(), 1400);
+  }
   if (nova) bola.style.transform = `translate(${q.bola.x}px,${q.bola.y}px)`;
   raiz.classList.toggle("ataque", q.ataque);
 }

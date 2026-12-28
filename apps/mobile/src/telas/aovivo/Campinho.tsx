@@ -3,24 +3,25 @@
 // minuto e a saída de bola); aqui só se desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura
 // LANCE minutos do relógio: a cada jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a
 // recebe, nesse mesmo tempo (no driver nativo). Em 4x e com movimento reduzido, eles pulam de um quadro para o outro.
-// Onde há 3D, a cena é a de Campo3D.tsx, e este desenho fica para quem não consegue. Versão web: campinho.js e .cpv em
-// 07-jogo.css
+// Onde há 3D, a cena é a de Campo3D.tsx, e este desenho fica para quem não consegue. Numa substituição, o jogo para, uma
+// tarja diz quem entra e quem sai, e um toque pula. Versão web: campinho.js e .cpv e .cptr em 07-jogo.css
 import {memo, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
-import {Animated, Easing, Platform, StyleSheet, Text, View} from "react-native";
+import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, quadroDoCampo, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
-import {msPorMinuto} from "@jogo/motor/aovivo";
+import {msPorMinuto, type Parada} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
 import {coresDaCena} from "@jogo/motor/replay";
 import {txt} from "@jogo/motor/texto";
 import type {Id, Jogo, Lado, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
-import {titulo} from "../../tema";
+import {texto, titulo} from "../../tema";
 import {vv} from "./estado";
 import {Quadro3DCampo} from "./Campo3D";
 import {BolaDesenho, CamisaCores, TRACO} from "./Replay";
 import {tem3D} from "./Replay3D";
+import {pularTroca} from "./relogio";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -89,12 +90,45 @@ const Jogador = memo(function Jogador({G, j, pos, cores, u, nome}: {G: Jogo; j: 
   );
 });
 
-interface PropsCampinho {G: Jogo; P: Partida; m: number; esconder: boolean}
+/** a tarja da substituição: o nome de quem entra e o de quem sai, uma linha para cada troca, com a cor do time */
+const Tarja = memo(function Tarja({G, P, duplas}: {G: Jogo; P: Partida; duplas: Parada["duplas"]}) {
+  const [sobe] = useState(() => new Animated.Value(0)), cores = coresDaCena(P, "h"), varias = duplas.length > 1;
+  useEffect(() => { Animated.timing(sobe, {toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: nativo}).start(); }, [sobe]);
+  const quem = (id: Id, entra: boolean) => (
+    <View style={estilos.quem}>
+      <Text maxFontSizeMultiplier={1} style={[estilos.seta, {color: entra ? "#54f080" : "#ff6a5c"}]}>{entra ? "▲" : "▼"}</Text>
+      {G.P[id].cam ? <Text maxFontSizeMultiplier={1} style={estilos.cam}>{G.P[id].cam}</Text> : null}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1} style={estilos.quemNome}>{nomeCurto(G.P[id].n)}</Text>
+    </View>
+  );
+  return (
+    <Animated.View testID="tarjaTroca" style={[estilos.tarja, {opacity: sobe, transform: [{translateY: sobe.interpolate({inputRange: [0, 1], outputRange: [12, 0]})}]}]}>
+      <View style={[estilos.tarjaTopo, varias && {paddingTop: 3, paddingBottom: 2}]}>
+        <Text maxFontSizeMultiplier={1} style={estilos.tarjaTit}>{varias ? "SUBSTITUIÇÕES" : "SUBSTITUIÇÃO"}</Text>
+        <Text maxFontSizeMultiplier={1} style={estilos.tarjaDica}>toque para pular</Text>
+      </View>
+      {duplas.map(d => <View key={d.entra.id} style={[estilos.linha, varias && {paddingVertical: 2}, {borderLeftColor: (d.l === "h" ? cores.at : cores.def)[0]}]}>{quem(d.entra.id, true)}{quem(d.sai.id, false)}</View>)}
+    </Animated.View>
+  );
+});
+
+/** rola: o jogo está andando; parada: a substituição que está na tela (a do motor), ou null */
+interface PropsCampinho {G: Jogo; P: Partida; m: number; esconder: boolean; rola: boolean; parada: Parada | null}
 let falhou = false;  // o campinho em 3D não deu neste aparelho
-/** o campinho no minuto m: em 3D, ou visto de cima quando o aparelho não consegue */
+/** o campinho no minuto m, com a tarja da substituição por cima (o toque pula o resto dela) */
 export function Campinho(p: PropsCampinho) {
+  const troca = p.esconder ? null : p.parada;
+  return (
+    <View>
+      <Campo {...p} />
+      {troca ? <Pressable testID="pularTroca" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pularTroca} style={estilos.sobre}><Tarja key={troca.t0} G={p.G} P={p.P} duplas={troca.duplas} /></Pressable> : null}
+    </View>
+  );
+}
+// em 3D, ou visto de cima quando o aparelho não consegue
+function Campo(p: PropsCampinho) {
   const [em3D, setEm3D] = useState(() => tem3D() && !falhou), [larg, setLarg] = useState(0);
-  if (!em3D) return <CampinhoDeCima {...p} />;
+  if (!em3D) return <CampinhoDeCima G={p.G} P={p.P} m={p.m} esconder={p.esconder} parada={p.parada} />;
   // escondido, sai do caminho sem se desmontar: a cena e o contexto continuam prontos para a volta
   return (
     <View testID="vivoCampo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden pointerEvents="none"
@@ -105,19 +139,23 @@ export function Campinho(p: PropsCampinho) {
   );
 }
 /** o campo visto de cima (escondido na cena de um lance e na disputa de pênaltis, sem perder onde cada um estava) */
-const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder}: PropsCampinho) {
+const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder, parada}: Omit<PropsCampinho, "rola">) {
   const [larg, setLarg] = useState(0), u = larg / LW;
   // o que já está desenhado: o minuto, a jogada, a escala, se ficou escondido desde então, a posição de cada um e da bola
-  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null}).current;
-  const q = useMemo(() => quadroDoCampo(G, P, m), [G, P, m]);
+  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null}).current;
+  // numa substituição, o quadro do mesmo minuto muda (quem entrou no lugar de quem saiu)
+  const q = useMemo(() => quadroDoCampo(G, P, m), [G, P, m, parada]);  // eslint-disable-line react-hooks/exhaustive-deps
   const cores = useMemo(() => ({h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}), [P]);
   const px = (x: number) => (x + MOLDURA) * u;
-  // quem chegou agora (troca) já aparece no lugar dele
-  const pos = (j: NoCampo) => { let e = s.jog.get(j.id); if (!e) { e = {x: new Animated.Value(px(j.x)), y: new Animated.Value(px(j.y))}; s.jog.set(j.id, e); } return e; };
+  // quem chegou agora já aparece no lugar dele; numa substituição, vem da lateral
+  const pos = (j: NoCampo) => { let e = s.jog.get(j.id); if (!e) { const v = !!parada?.duplas.some(d => d.entra.id === j.id); e = {x: new Animated.Value(px(v ? 52 : j.x)), y: new Animated.Value(px(v ? -8 : j.y))}; s.jog.set(j.id, e); } return e; };
+  // quem sai continua na tela enquanto a substituição dura
+  const saem = (parada?.duplas ?? []).filter(d => s.jog.has(d.sai.id) && !q.jog.some(j => j.id === d.sai.id)).map(({l, sai}): NoCampo => ({id: sai.id, l, s: sai.gol ? "G" : G.P[sai.id].s, x: 0, y: 0}));
   useEffect(() => {
     if (!larg) return;
     if (esconder) { s.escondido = true; return; }
-    if (s.m === m && s.u === u && !s.escondido) return;
+    const troca = parada && parada !== s.parada ? parada : null; s.parada = parada;
+    if (!troca && s.m === m && s.u === u && !s.escondido) return;
     // leva todos (e a bola) para o quadro q, no tempo dado (0: na hora)
     const aplicar = (q: QuadroCampo, ms: number) => {
       s.anim?.stop(); s.anim = null;
@@ -139,8 +177,14 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder}: PropsCa
     // numa jogada nova, cada um vai para o lugar novo; depois de escondido, já aparece nele
     else if (s.lance !== q.lance || s.u !== u) aplicar(q, parado || s.escondido ? 0 : ms);
     s.m = m; s.u = u; s.escondido = false;
+    // a substituição: quem entra corre da lateral até o lugar, e quem sai vai embora por ela
+    if (troca) for (const {entra, sai} of troca.duplas) {
+      const e = s.jog.get(entra.id), j = q.jog.find(j => j.id === entra.id), f = s.jog.get(sai.id), vai = (v: Animated.Value, para: number, ms: number) => Animated.timing(v, {toValue: px(para), duration: ms, easing: Easing.inOut(Easing.ease), useNativeDriver: nativo}).start();
+      if (e && j) { vai(e.x, j.x, 1500); vai(e.y, j.y, 1500); }
+      if (f) { vai(f.x, 48, 1300); vai(f.y, -8, 1300); }
+    }
     // quem saiu de campo sai também daqui
-    const em = new Set(q.jog.map(j => j.id)); for (const id of [...s.jog.keys()]) if (!em.has(id)) s.jog.delete(id);
+    const em = new Set([...q.jog.map(j => j.id), ...(parada?.duplas ?? []).map(d => d.sai.id)]); for (const id of [...s.jog.keys()]) if (!em.has(id)) s.jog.delete(id);
   });
   useEffect(() => () => s.anim?.stop(), [s]);
   const bola = 1.9 * u;
@@ -150,6 +194,7 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder}: PropsCa
       style={[estilos.campo, esconder && {display: "none"}, {aspectRatio: LW / LH}]}>
       {larg ? <>
         <Gramado larg={larg} />
+        {saem.map(j => <Jogador key={"s" + j.id} G={G} j={j} pos={s.jog.get(j.id)!} cores={cores} u={u} nome="" />)}
         {q.jog.map(j => <Jogador key={j.id} G={G} j={j} pos={pos(j)} cores={cores} u={u} nome={q.bola.dono === j.id ? nomeCurto(G.P[j.id].n) : ""} />)}
         <Animated.View style={[estilos.no, {transform: [{translateX: s.bola.x}, {translateY: s.bola.y}]}]}>
           <View style={[estilos.bola, {left: -bola / 2, top: -bola / 2, width: bola, height: bola, borderRadius: bola / 2}]}><BolaDesenho tam={bola} /></View>
@@ -161,6 +206,17 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder}: PropsCa
 
 const estilos = StyleSheet.create({
   campo: {marginTop: 10, marginHorizontal: 10, marginBottom: 2, borderRadius: 14, overflow: "hidden", backgroundColor: "#0f3b25"},
+  // a área do campo, sem as margens dele
+  sobre: {position: "absolute", left: 10, right: 10, top: 10, bottom: 2},
+  tarja: {position: "absolute", left: 8, right: 8, bottom: 8, borderRadius: 10, overflow: "hidden", backgroundColor: "rgba(9,22,16,.9)"},
+  tarjaTopo: {flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 10, paddingTop: 5, paddingBottom: 4},
+  tarjaTit: {fontFamily: titulo(700), fontSize: 12, lineHeight: 14, letterSpacing: 0.7, color: "#cfe3d6"},
+  tarjaDica: {fontFamily: texto(500), fontSize: 11, lineHeight: 14, color: "#9db5a6"},
+  linha: {flexDirection: "row", gap: 8, paddingVertical: 5, paddingHorizontal: 10, borderLeftWidth: 5, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.1)"},
+  quem: {flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0},
+  seta: {fontSize: 11, lineHeight: 15},
+  cam: {fontFamily: texto(600), fontSize: 12, lineHeight: 16, color: "#b9cabf", fontVariant: ["tabular-nums"]},
+  quemNome: {flexShrink: 1, fontFamily: titulo(700), fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "#fff"},
   no: {position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "visible"},
   num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
   nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2},

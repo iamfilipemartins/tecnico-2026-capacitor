@@ -33,6 +33,15 @@ export interface QuadroCampo {
   lance: string;
 }
 
+/** o que a cena em 3D recebe: o quadro e o que ela precisa para fazer as jogadas entre um quadro e outro */
+export interface QuadroVivo extends QuadroCampo {
+  /** o lugar de cada um no time com a bola no meio do campo: quando o time a tem (com) e quando não a tem (sem). Muda aos
+   *  poucos, com a pressão, a estratégia e as trocas */
+  tatica: Record<Id, {com: [number, number]; sem: [number, number]}>;
+  /** as finalizações de cada time até aqui que não viraram gol nem pênalti, e quantas delas foram no gol: a cena mostra as novas */
+  chutes: Record<Lado, [total: number, noGol: number]>;
+}
+
 // onde cada linha fica, de trás para a frente, no campo do mandante (x de 0 a 100)
 const LINHA: Record<Setor, number> = {G: 4.5, D: 22, M: 40, A: 55};
 // quanto cada linha anda com a pressão: a defesa sobe menos que o ataque
@@ -185,13 +194,27 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   for (const j of jog) if (j.l !== posse && j.marca !== "vm") j.y = arred(entre(j.y + (bola.y - CAMPINHO.alt / 2) * DESLIZA[j.s], 2, 62));
   return {jog, bola, posse, ataque, lance};
 }
+/** o quadro q com o que a cena em 3D precisa para encenar as jogadas */
+export function quadroVivo(G: Jogo, P: Partida, q: QuadroCampo): QuadroVivo {
+  const pr = P.st?.pr ?? 0.5, sd = (...xs: (string | number)[]) => sorteio(P.h, P.a, "tatica", ...xs), mk = new Map<Id, NoCampo["marca"]>(), tatica: QuadroVivo["tatica"] = {}, chutes = {} as QuadroVivo["chutes"];
+  for (const l of ["h", "a"] as const) {
+    const est = estDe(P.L[l]), f = (l === "h" ? pr - 0.5 : 0.5 - pr) * 2, larg = LARGURA[est] ?? 1, com: NoCampo[] = [], sem: NoCampo[] = [];
+    formar(G, P, l, f + 0.35, EMPURRA[est] ?? 0, "posse", ABRE.posse * larg, sd, mk, com); formar(G, P, l, f - 0.35, EMPURRA[est] ?? 0, "sem", ABRE.sem * larg, sd, mk, sem);
+    com.forEach((j, i) => { tatica[j.id] = {com: [j.x, j.y], sem: [sem[i].x, sem[i].y]}; });
+    // as finalizações das estatísticas, sem os gols e os pênaltis perdidos, que têm a cena deles
+    const st = P.st?.[l]; let fin = st?.fin ?? 0, alvo = st?.alvo ?? 0;
+    for (const e of P.ev) if (e[3] === l) { if (e[1] === "gol") { fin--; alvo--; } else if (e[1] === "pp") { fin--; if (e[5] === "def") alvo--; } }
+    chutes[l] = [fin, alvo];
+  }
+  return {...q, tatica, chutes};
+}
 /** o que a cena em 3D do campinho recebe no minuto m, na ordem (ela tem o ritmo dela e faz o caminho entre os quadros). era: a
  *  jogada que já está nela (null: nenhuma); voltou: a cena estava escondida por um replay. corte: todos aparecem no lugar, em
  *  vez de correr até ele (no começo, na saída de bola e na volta) */
-export function quadrosDaCena(G: Jogo, P: Partida, m: number, era: string | null, voltou: boolean): {q: QuadroCampo; corte: boolean}[] {
+export function quadrosDaCena(G: Jogo, P: Partida, m: number, era: string | null, voltou: boolean): {q: QuadroVivo; corte: boolean}[] {
   const q = quadroDoCampo(G, P, m);
   // a jogada que sai do meio começa na saída, mesmo se ela não chegou a ser desenhada
   const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
-  if (k >= 0 && (voltou || era == null || (era !== q.lance && era !== `s${k}`))) return [{q: quadroDoCampo(G, P, k), corte: true}, {q, corte: false}];
-  return [{q, corte: voltou || era == null || (q.lance[0] === "s" && q.lance !== era)}];
+  if (k >= 0 && (voltou || era == null || (era !== q.lance && era !== `s${k}`))) return [{q: quadroVivo(G, P, quadroDoCampo(G, P, k)), corte: true}, {q: quadroVivo(G, P, q), corte: false}];
+  return [{q: quadroVivo(G, P, q), corte: voltou || era == null || (q.lance[0] === "s" && q.lance !== era)}];
 }

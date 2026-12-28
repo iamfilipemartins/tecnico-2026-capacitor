@@ -105,20 +105,34 @@ function rede(W: number, H: number) {
   }
   return d;
 }
+/** a placa do quarto árbitro: o número de quem sai, em vermelho, à esquerda, e o de quem entra, em verde, à direita */
+export function pintarPlaca(sai: number | null | undefined, entra: number | null | undefined) {
+  const W = 256, H = 128, d = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const b = Math.min(x, y, W - 1 - x, H - 1 - y), v = b < 6 ? 210 : Math.abs(x - W / 2 + .5) < 2 ? 70 : (x % 4 < 1 || y % 4 < 1) ? 14 : 24, i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  for (const [n, cx, cor] of [[sai, W * .27, [255, 74, 62]], [entra, W * .73, [84, 240, 128]]] as [number | null | undefined, number, Cor][]) if (n != null) numero(d, W, H, n, Math.round(cx) - Math.round(W * FAIXA) / 2, H * .5, H * .56, cor, null);
+  // a primeira linha da textura é a de baixo
+  const v = new Uint8Array(d.length); for (let y = 0; y < H; y++) v.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  return textura(v, W, H);
+}
 const CABELO: Cor = [28, 22, 18];
-/** a torcida: as fileiras da arquibancada, com a maioria nas cores do time, num pedaço que se repete (24 pessoas por 12 filas) */
+/** quantas pessoas e quantas filas tem o pedaço da torcida que se repete */
+export const TORCIDA = {pessoas: 24, filas: 12} as const;
+/** a torcida: uma fila em cima da outra, com a maioria nas cores do time e alguns de braços para cima, num pedaço que se repete */
 export function pintarTorcida(cores: readonly string[]) {
-  const W = 192, H = 96, C = 8, d = new Uint8Array(W * H * 4), fundo = rgb("#27312f"), degrau = rgb("#3a4643"), roupas = [cores[0], cores[0], cores[0], cores[0], cores[1] ?? cores[0], cores[1] ?? cores[0], "#e9e9e4", "#5d6670", "#23272d"].map(rgb), peles = ["#f0c5a2", "#c98e62", "#a86f47", "#7f4f31", "#5c3825"].map(rgb);
+  const C = 16, W = TORCIDA.pessoas * C, H = TORCIDA.filas * C, d = new Uint8Array(W * H * 4), fundo = rgb("#3b4644"), cadeira = rgb("#55625f"), roupas = [cores[0], cores[0], cores[0], cores[0], cores[1] ?? cores[0], cores[1] ?? cores[0], "#e9e9e4", "#5d6670", "#23272d"].map(rgb), peles = ["#f0c5a2", "#c98e62", "#a86f47", "#7f4f31", "#5c3825"].map(rgb);
   let s = 11; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 4294967296, poe = (x: number, y: number, c: Cor, k = 1) => { const i = (y * W + (x + W) % W) * 4; for (let q = 0; q < 3; q++) d[i + q] = c[q] * k; };
   for (let i = 0; i < W * H; i++) d[i * 4 + 3] = 255;
-  for (let f = 0; f < H / C; f++) {
-    for (let y = 0; y < C; y++) for (let x = 0; x < W; x++) poe(x, f * C + y, y === 0 ? degrau : fundo);
-    // cada um: a camisa, a cabeça em cima e, de vez em quando, uma cadeira vazia. v cresce para cima na arquibancada
-    for (let p = 0; p < W / C; p++) {
-      if (r() < 0.08) continue;
-      const x0 = p * C + (f % 2) * 4 + Math.floor(r() * 2), roupa = roupas[Math.floor(r() * roupas.length)], pele = peles[Math.floor(r() * peles.length)], luz = 0.75 + r() * 0.3;
-      for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) if (y < 4 || (x > 0 && x < 5)) poe(x0 + x, f * C + y + 1, roupa, Math.min(1, luz));
-      for (let y = 5; y < 8; y++) for (let x = 1; x < 5; x++) if (y < 7 || (x > 1 && x < 4)) poe(x0 + x, f * C + y, y === 7 ? CABELO : pele, Math.min(1, luz));
+  for (let f = 0; f < TORCIDA.filas; f++) {
+    // v cresce para cima: os pés da fila em baixo, as cabeças em cima; no fundo, o encosto das cadeiras
+    for (let y = 0; y < C; y++) for (let x = 0; x < W; x++) poe(x, f * C + y, y < 9 && x % C > 1 && x % C < 14 ? cadeira : fundo);
+    for (let p = 0; p < TORCIDA.pessoas; p++) {
+      if (r() < 0.03) continue;
+      const x0 = p * C + Math.floor(r() * 3) - 1, y0 = f * C, roupa = roupas[Math.floor(r() * roupas.length)], pele = peles[Math.floor(r() * peles.length)], luz = 0.8 + r() * 0.2, baixo = Math.floor(r() * 2), cabelo = r() < 0.2 ? roupa : r() < 0.15 ? rgb("#c9a050") : CABELO, sobe = r();
+      for (let y = 0; y < 10 - baixo; y++) { const m = y > 8 - baixo ? 1 : 0; for (let x = 2 + m; x < 14 - m; x++) poe(x0 + x, y0 + y, roupa, luz * (x < 4 || x > 11 ? 0.82 : 1)); }
+      // a cabeça redonda, com o cabelo em cima
+      const cy = 12.2 - baixo; for (let y = 9 - baixo; y < C; y++) for (let x = 4; x < 12; x++) { const e = ((x + .5 - 8) / 3.1) ** 2 + ((y + .5 - cy) / 3.4) ** 2; if (e < 1) poe(x0 + x, y0 + y, y + .5 > cy + 1.1 ? cabelo : pele, luz); }
+      // os braços para cima, de um lado ou dos dois
+      for (const [x, k] of [[2, 0.34], [12, 0.2]] as const) if (sobe < k) for (let y = 7; y < C - 1; y++) { poe(x0 + x, y0 + y, y > 11 ? pele : roupa, luz); poe(x0 + x + 1, y0 + y, y > 11 ? pele : roupa, luz * 0.9); }
     }
   }
   const t = textura(d, W, H); t.wrapS = t.wrapT = RepeatWrapping; return t;

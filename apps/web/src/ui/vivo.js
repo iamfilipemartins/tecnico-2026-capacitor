@@ -5,14 +5,14 @@ import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, efeitoTroca, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, passo} from "@jogo/motor/aovivo";
+import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, passo} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {estVivoHTML, golNoPainel, painelVivo, pararReplay, replayNaTela} from "./painel.js";
+import {estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {prepara3D} from "./replay3d.js";
 import {soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
@@ -31,7 +31,7 @@ export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLiga
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 // apito final: o motor fecha os jogos do dia; a tela para o relógio e mostra o resultado
 export function apitoFinal() { apitoNoMotor(G, vv); fimNaTela(); }
-export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); pararReplay(); soltaCampo3D(); render(); salvar(); scrollTo(0, 0); }
+export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); clearTimeout(vv.parT); pararReplay(); soltaCampo3D(); render(); salvar(); scrollTo(0, 0); }
 // bolinhas da disputa: cada cobrança (converteu ou perdeu) e as que faltam até a 5ª
 export function disputaHTML(P) {
   const feitas = {h: [], a: []}, n = placarDisputa(P);
@@ -45,9 +45,11 @@ export function disputaHTML(P) {
 export function tick() {
   if (!G || vv.toque) return;
   vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  vv.trocas = S.aba === "jogo";  // a cena das substituições só para o jogo de quem está vendo o campinho
   const r = passo(G, vv, performance.now());
   if (r.gol || r.lance) golNoPainel();
-  if (r.o === "nada") return;
+  if (r.troca) paradaNoPainel();
+  if (r.o === "nada") { if (r.troca) atualizarVivo(); return; }
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.o === "cobranca") { atualizarVivo(); if (r.salvar) salvar(); return; }
   if (r.salvar) salvar();
@@ -117,7 +119,8 @@ export function atualizarVivo() {
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
   replayNaTela(P);
-  campinhoNaTela(P, m, disp, $("vivoBox").classList.contains("emrep"));
+  const agora = performance.now(), troca = parada(vv, agora);
+  campinhoNaTela(P, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, rola: !!troca || (!vv.pausa && !festa(vv, agora))});
   narrarVivo(cartaoNarrador(G, vv, performance.now()), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)

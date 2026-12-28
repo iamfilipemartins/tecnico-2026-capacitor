@@ -16,7 +16,7 @@ interface Fecha {tipo: "fecha"; lado: 1 | -1; ini: number}
 interface Olha {tipo: "olha"}
 export type Plano = Ponte | EmPe | Fecha | Olha;
 /** o que o goleiro faz. pos: onde ele está em cada instante no roteiro (x, z); dur: a duração da cena (s) */
-export function planoDoGoleiro(rot: Roteiro, voo: Voo, pos: (t: number) => [number, number], dur: number, E: number): Plano {
+export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim">, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number): Plano {
   const tg = rot.tGol, [bx, bz, bh] = voo.bola(tg), [x0, z0] = pos(voo.chute), [x1, z1] = pos(Math.min(1, tg + 0.08 / dur)), pega = rot.fim === "def", tempo = (tg - voo.chute) * dur;
   if (z1 > 4.6) return {tipo: "fecha", lado: bx >= x1 ? 1 : -1, ini: -Math.min(0.5, tempo + 0.2)};
   const vai = (x1 - x0) / E, falta = (bx - x0) / E, L = lim(tempo + 0.13, 0.34, 0.66), alto = lim(bh / E, 0.1, 2.35);

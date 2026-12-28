@@ -16,7 +16,7 @@ import {apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, v
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
-import {conta, pularReplay} from "./painel.js";
+import {conta, pularReplay, pularTroca} from "./painel.js";
 import {gcMostrar} from "./campanha.js";
 import {BASE0, salvar} from "../save/persistencia.js";
 import {abrirDaLista, apagarDaLista, carregarCodigo, codigoDoJogo, guardarNaLista, lerArquivo, listaHTML, salvarJogo, toast} from "../save/jogos-salvos.js";
@@ -51,6 +51,7 @@ $("pickTudo").addEventListener("click", () => {
 $("painel").addEventListener("pointerdown", e => { if (e.target.closest("#vivoTools")) { vv.toque = true; clearTimeout(vv.tq); vv.tq = setTimeout(() => vv.toque = false, 1500); } });
 for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { if (vv.toque) setTimeout(() => vv.toque = false, 60); });
 $("painel").addEventListener("click", e => {
+  if (G && G.partida && e.target.closest("#vivoCampo")) { pularTroca(); return; }  // substituição na tela: um toque pula
   const t = e.target.closest("button"); if (!t) return;
   if (G && G.partida) {
     // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho

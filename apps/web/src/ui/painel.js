@@ -16,7 +16,7 @@ import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {atrasarFesta, festa, pularFesta, tempoDaCena} from "@jogo/motor/aovivo";
+import {atrasarFesta, festa, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
 import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
@@ -54,6 +54,12 @@ export function golNoPainel() {
   if (!g.rep) vibrar();
   esperaFim();
 }
+// substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
+export function paradaNoPainel() {
+  clearTimeout(vv.parT); vv.parT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30);
+}
+/** toque no campinho durante uma substituição: pula o resto dela; false se não há nenhuma */
+export function pularTroca() { if (!parada(vv, performance.now())) return false; pularParada(vv, performance.now()); clearTimeout(vv.parT); atualizarVivo(); return true; }
 // a cena pode esperar pelo aparelho (atrasarFesta): se a comemoração ainda não acabou, espera mais
 function esperaFim() {
   clearTimeout(vv.golT);

@@ -137,3 +137,19 @@ test("os quadros que vão para o campinho em 3D: corte na saída de bola e na vo
   }
   expect(saidas).toBeGreaterThan(0); expect(correndo).toBeGreaterThan(20); expect(gols).toBeGreaterThan(0);
 });
+
+test("o que o motor diz para a cena jogar sozinha: onde cada um fica com e sem a bola, sem depender da jogada, e os chutes até ali", () => {
+  globalThis.reiniciarSorte(5);
+  const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G; C.proximoPasso(G); const vv = A.novoAoVivo(); A.iniciarAoVivo(vv); const P = Ro.minhaPartida(G); let t = 0, ant = null, chutes = 0;
+  for (let k = 0; k < 4000 && G.partida && G.partida.min < 90; k++) {
+    const q = F.quadroVivo(G, P, F.quadroDoCampo(G, P, G.partida.min));
+    expect(Object.keys(q.tatica).map(Number).sort()).toEqual(q.jog.filter(j => j.marca !== "vm").map(j => j.id).sort());
+    for (const j of q.jog.filter(j => j.marca !== "vm")) for (const [x, y] of [q.tatica[j.id].com, q.tatica[j.id].sem]) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(100); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(64); }
+    // com a bola, a defesa e o meio ocupam mais o campo na largura
+    for (const l of ["h", "a"]) { const larg = s => { const ys = q.jog.filter(j => j.l === l && (j.s === "D" || j.s === "M") && j.marca !== "vm").map(j => q.tatica[j.id][s][1]); return Math.max(...ys) - Math.min(...ys); }; expect(larg("com")).toBeGreaterThan(larg("sem")); }
+    // os chutes só aumentam, e no gol nunca mais do que o total
+    for (const l of ["h", "a"]) { const [n, no] = q.chutes[l]; expect(no).toBeGreaterThanOrEqual(0); expect(no).toBeLessThanOrEqual(n); if (ant) expect(n).toBeGreaterThanOrEqual(ant.chutes[l][0]); }
+    ant = q; chutes = q.chutes.h[0] + q.chutes.a[0]; t += 250; A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } }
+  }
+  expect(chutes).toBeGreaterThan(5);
+});
