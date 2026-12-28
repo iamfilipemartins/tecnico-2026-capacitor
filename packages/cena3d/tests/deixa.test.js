@@ -1,7 +1,7 @@
 // A deixa: antes da cena de um gol ou de uma grande chance, o campinho leva a bola até quem a começa, no lugar dela. Quando a
 // cena abre, o time certo tem de estar com a bola, com o jogador certo; e, no caminho, ninguém que a câmera mostra corre mais do
 // que uma pessoa, o pé encosta na bola em todo toque e ela não salta.
-import "../../motor/tests/sorte.js";  // a sorte que se repete, antes do motor
+import {aSorte} from "./sorte.js";  // a sorte que se repete, antes do motor
 import {Vector3} from "three";
 import {beforeAll, expect, test, vi} from "vitest";
 import {MEDIDAS_CAMPO as M, criarCampo} from "../src/campo.ts";
@@ -12,10 +12,10 @@ const v = new Vector3(), pct = (l, f) => l.filter(f).length / l.length;
 let A, cenas = [], tocou = [], saltos = [], corre = 0, giro = 0;
 beforeAll(async () => {
   A = await import("@jogo/motor/aovivo"); const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
-  globalThis.reiniciarSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
-  for (let jogos = 0; jogos < 7;) {
+  aSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
+  for (let jogos = 0; jogos < 8;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
-    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
+    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
     let t = 0, prox = 0, era = null, vista = -1, saiu = false, agora = null, cena = null; const antes = new Map();
     while (G.partida && G.partida.min < 90) {
       t += 1000 / 60;
@@ -28,8 +28,9 @@ beforeAll(async () => {
       if (vista !== m || saiu) { for (const x of quadrosDaCena(G, A.partidaNaTela(G, vv, t), m, era, saiu)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); agora = null; } } vista = m; saiu = false; }
       if (d && !cena) { cena = {i: d.inicio, t0: t}; campo.levaAte(d.inicio, A.DEIXA_MS / 1000 * A.DEIXA_RITMO); antes.clear(); }
       campo.passo((d ? A.DEIXA_RITMO : 1) / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
-      campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, era0 = agora; agora = {p: [x, y, z]};
-      if (era0) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) * 60 / M.corpo; if (s > 32) saltos.push([s, jogo.fase]); }
+      campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, era0 = agora; agora = {p: [x, y, z], fase: jogo.fase};
+      // no tiro de meta, a que saiu fica lá fora e outra aparece na pequena área: não é um salto
+      if (era0 && !(era0.fase === "fora" && jogo.fase === "saida")) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) * 60 / M.corpo; if (s > 32) saltos.push([s, jogo.fase]); }
       for (const g of jogo.gente.values()) {
         const c = campo.corpo(g.id), a = antes.get(g.id); v.set(g.x, 1, g.z).project(campo.camera); const naTela = Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
         if (a && naTela && a.naTela && !g.acao?.plano && !a.salto) { corre = Math.max(corre, Math.hypot(g.vx, g.vz) / g.e); const k = Math.abs(g.dir - a.dir) % (2 * Math.PI); giro = Math.max(giro, Math.min(k, 2 * Math.PI - k) * 60 * 180 / Math.PI); }
@@ -55,7 +56,7 @@ test("a deixa dura no máximo o combinado, e a cena abre antes quando a bola che
 test("um quadro sem tempo (o primeiro da tela) não estraga o corpo de ninguém", async () => {
   const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE} = await import("@jogo/motor/estado");
   const G = C.novaCarreira(BASE, "TEM", false); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, A.novoAoVivo());
-  const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo: j} = campo; for (const {q} of quadrosDaCena(G, P, 0, null)) campo.jogada(q, true);
+  const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo: j} = campo; for (const {q} of quadrosDaCena(G, P, 0, null)) campo.jogada(q, true);
   for (const dt of [0, 1 / 60, 0, 1 / 60, 1 / 60]) campo.passo(dt);
   campo.cena.updateMatrixWorld(true); for (const g of j.gente.values()) for (const o of ["cabeca", "peE", "peD"]) expect(campo.corpo(g.id).ossos[o].matrixWorld.elements.every(Number.isFinite), o).toBe(true); campo.livrar();
 });

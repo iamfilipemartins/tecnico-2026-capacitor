@@ -15,13 +15,13 @@ export const noCampo3D = raiz => !!campo && el === raiz && raiz.contains(pecas3D
 export const levando3D = d => !!campo && !!d && leva?.d === d;
 /** onde cada jogador está agora, no campo (null: o campinho em 3D não está na tela) */
 export const ondeEstao = () => campo && el?.isConnected && !el.hidden && noCampo3D(el) ? new Map([...campo.jogo.gente.values()].map(g => [g.id, [g.x, g.z]])) : null;
-/** mostra a partida P em raiz. quadros: os do minuto, na ordem (nenhum: o minuto já está na tela); rola: a cena anda; parada:
+/** mostra a partida P do jogo G em raiz. quadros: os do minuto, na ordem (nenhum: o minuto já está na tela); rola: a cena anda; parada:
  *  a das substituições (a do motor: t0, dur e duplas), ou null; deixa: a que leva a bola até a cena de um lance (a do motor), ou
  *  null, com o ritmo dela, o que chamar quando a bola chega (chegou) e na bola parada, para dizer qual é (avisa); parado: sem animação (movimento reduzido); numero e nome: os
  *  de cada jogador, pelo id */
-export function campo3D(raiz, P, quadros, {rola, parada, deixa, ritmo, chegou, avisa, parado, numero, nome}) {
+export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, ritmo, chegou, avisa, parado, numero, nome}) {
   const {m, ren} = pecas3D(), nova = !campo || partida !== P;
-  if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; }
+  if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(G, P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; }
   if (!noCampo3D(raiz)) {
     el = raiz; larg = 0; raiz.classList.add("v3");
     if (!raiz.querySelector(".cp3")) raiz.insertAdjacentHTML("afterbegin", `<span class="cp3"></span><span class="cp3n"></span>`);

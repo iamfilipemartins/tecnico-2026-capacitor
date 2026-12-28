@@ -16,6 +16,8 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 | `CHAVES_ANT`, `F_ANT` | migração de jogos salvos muito antigos de outra base (vazias aqui) |
 | `NOMES` | `id` (prefixo do armazenamento), `liga`, `copa`, textos das regras e a descrição do artefato |
 | `UNIFORMES` | opcional: o desenho da camisa 1 por clube (listras, faixa diagonal ou faixas no peito; veja abaixo) |
+| `CALCOES` | opcional: `[calção, meião]` de cada clube com a camisa 1, nas cenas em 3D |
+| `APARENCIA` | opcional: a aparência dos jogadores nas cenas em 3D, por `nome\|clube` do começo do jogo (veja abaixo) |
 
 ### Camisas
 
@@ -40,6 +42,24 @@ export const UNIFORMES = {
 
 As cores do placar, do cachecol do cabeçalho e da camisa de goleiro continuam saindo das cores 1 e 2. Na prancheta, o
 número fica na cor que se lê no centro do peito e, nas camisas com desenho, ganha um contorno.
+
+### Aparência dos jogadores
+
+Cada jogador tem um código curto, como `"6dp4f185+"`. O que o código não diz é sorteado pelo id do jogador, sempre do mesmo
+jeito; só a altura (`"183"`), por exemplo, já vale. Quem muda de clube leva a aparência junto. As letras e os tons estão em
+`packages/cena3d/src/aparencia.ts`.
+
+| Parte | Valores |
+|---|---|
+| pele | `0` (mais clara) a `9` (mais escura) |
+| cabelo | `z` careca, `r` raspado, `c` curto, `d` disfarçado dos lados, `t` topete, `x` crespo, `k` cachos, `b` black power, `n` tranças, `e` dreads, `l` comprido, `q` coque, `m` moicano |
+| cor do cabelo | `p` preto, `s` castanho-escuro, `c` castanho, `m` castanho-claro, `l` loiro, `d` descolorido, `r` ruivo, `g` grisalho |
+| barba | `0` sem, `1` rala, `2` bigode, `3` cavanhaque, `4` cheia |
+| faixa na cabeça | `f`, opcional |
+| altura | em cm, opcional; na cena, de 1,63 m a 2 m |
+| porte | `-` magro ou `+` forte, opcional |
+
+As quatro primeiras partes vêm sempre juntas.
 
 ## Base fictícia
 
@@ -111,8 +131,9 @@ quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bol
 a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem; quem
 está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D é a de
 `packages/cena3d` (three.js), a mesma na web (`apps/web/src/ui/replay3d.js`, com WebGL) e no app
-(`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A pele, o cabelo e a altura de cada jogador são sorteados
-pelo id dele: não retratam ninguém. O calção e as meias usam as duas cores da camisa.
+(`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A aparência de cada jogador é a de
+`APARENCIA` ou, sem ela, sorteada pelo id dele (não retrata ninguém). O calção e as meias da camisa 1 são os de `CALCOES`;
+sem eles, e com a camisa trocada, usam as duas cores da camisa. O número vai só nas costas.
 
 O 3D é preparado antes do jogo começar (`prepara3D`: a biblioteca, as formas dos corpos e os programas da placa de vídeo).
 Os lances vão na velocidade de um jogo de verdade: uma unidade do campo são 0,68 m, e o tempo da cena em 1x são segundos.

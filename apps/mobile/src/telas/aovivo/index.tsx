@@ -26,7 +26,7 @@ import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
 import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
 import {Replay} from "./Replay";
-import {prepara3D} from "./Replay3D";
+import {preparaPartida} from "./Replay3D";
 import {Campinho, campinhoLigado} from "./Campinho";
 
 export {BarraVivo} from "./Controles";
@@ -50,7 +50,7 @@ function Estadio({P}: {P: Partida}) {
 /** o seu jogo, minuto a minuto */
 function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
-  useEffect(prepara3D, []);
+  useEffect(() => preparaPartida(G, P), [G, P]);
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
   const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora), leva = deixa(vv, agora);
   // Pt: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver

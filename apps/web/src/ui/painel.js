@@ -105,7 +105,7 @@ export function replayNaTela(P) {
   // em 3D; sem WebGL, a cena vista de cima. Se o 3D ainda está sendo preparado, a cena espera um pouco por ele
   const abre = () => {
     const desde = tempoDaCena(r, performance.now());
-    if (tem3D()) { cenaViva = cena3D(el, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar}); return; }
+    if (tem3D()) { cenaViva = cena3D(el, G, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar}); return; }
     // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
     const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
     el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape, grito});

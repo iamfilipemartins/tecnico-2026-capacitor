@@ -13,7 +13,7 @@ import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
 import {abreJa, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
-import {prepara3D} from "./replay3d.js";
+import {preparaPartida} from "./replay3d.js";
 import {ondeEstao, soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
@@ -82,9 +82,9 @@ export function assistirHTML() {
 }
 export function pAoVivo() {
   if (!minhaPartida(G)) return pAssistir();
-  if (REPLAY_GOL) prepara3D();  // a biblioteca dos replays em 3D chega antes do primeiro gol
   abrirAoVivo(G, vv);  // reaberto com uma lesão esperando troca
   const P = minhaPartida(G), d = G.partida.B.includes(P) ? "B" : "A";
+  if (REPLAY_GOL) preparaPartida(G, P);  // a biblioteca dos replays em 3D e as formas dos jogadores chegam antes do primeiro gol
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";
   // tela grande (09-telas-grandes.css): uma escalação de cada lado e o jogo no meio; no celular as laterais somem e fica
   // o bloco Escalações de sempre

@@ -39,7 +39,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, de
     s.esconder = esconder;
     if (esconder) { s.voltou = true; s.rola = false; return; }
     if (!s.desenha || !s.vivo) return;
-    if (s.partida !== P || !s.campo) { s.campo?.livrar(); s.campo = criarCampo(opcoesDoCampo(P, {proporcao: larg / alt, sombra: 1024, numero: id => G.P[id]?.cam})); s.partida = P; s.lance = null; s.m = -1; s.parada = s.deixa = null; }
+    if (s.partida !== P || !s.campo) { s.campo?.livrar(); s.campo = criarCampo(opcoesDoCampo(G, P, {proporcao: larg / alt, sombra: 1024, numero: id => G.P[id]?.cam})); s.partida = P; s.lance = null; s.m = -1; s.parada = s.deixa = null; }
     const troca = parada && parada !== s.parada, mudou = s.m !== m || s.voltou || !!troca;
     // numa deixa que já começou, o campinho segue de onde está
     if (mudou && !(deixa && deixa === s.deixa)) for (const {q, corte} of quadrosDaCena(G, T, m, s.lance, s.voltou)) { s.campo.jogada(q, corte || !!vv.semReplay); s.lance = q.lance; }

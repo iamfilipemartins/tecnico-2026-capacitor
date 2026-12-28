@@ -3,11 +3,14 @@
 // Mundo: x de 0 a 100 na largura do campo, z da linha do gol (0) ao meio-campo (77,2), negativo atrás do gol, y para cima.
 import {BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3, type BufferGeometry, type Material, type Texture} from "three";
 import {CAMPO, type Roteiro} from "@jogo/motor/replay";
-import {pintarBola, pintarCamisa, pintarGrama, type Camisa} from "./camisa.ts";
-import {aparenciaDe, criarJogador, type Uniforme} from "./corpo.ts";
+import type {Id} from "@jogo/motor/tipos";
+import {aparenciaDe, type Aparencia} from "./aparencia.ts";
+import {pintarBola, pintarCamisa, pintarGrama} from "./camisa.ts";
+import {criarJogador, type Uniforme} from "./corpo.ts";
 import {Chao, criarGol, mix, type MedidasGol, type P3} from "./estadio.ts";
 import {ALTO, instante, prepararElenco} from "./elenco.ts";
 import {alcancar, posar} from "./movimento.ts";
+import type {Vestes} from "./opcoes.ts";
 import {criarVoo, type Voo} from "./voo.ts";
 
 /** quantas unidades do campo vale 1 m do corpo (o campo tem 0,68 m por unidade; os jogadores são um pouco
@@ -65,10 +68,10 @@ export interface OpcoesCena {
   dur: number;
   /** largura dividida pela altura */
   proporcao: number;
-  camisas: {at: Camisa; def: Camisa; gol: Camisa};
-  /** o calção e as meias de cada time e do goleiro */
-  calcoes: {at: [calcao: string, meia: string]; def: [string, string]; gol: [string, string]};
-  golas: {at: string; def: string; gol: string};
+  /** o que veste o time que ataca, o que defende e o goleiro dele */
+  vestes: Vestes;
+  /** a aparência de cada jogador, pelo id; sem ela, a sorteada */
+  aparencia?(id: Id): Aparencia;
   /** o número de cada ator, pela chave dele */
   numeros?: Record<string, number>;
   /** o tamanho do mapa de sombras */
@@ -88,10 +91,10 @@ export function criarCena(rot: Roteiro, op: OpcoesCena): Cena3D {
   const banca = new MeshLambertMaterial({color: "#1a4a34"}); for (let i = 0; i < 6; i++) ponha(new BoxGeometry(260, 1.8, 3), banca, 50, 0.9 + i * 1.8, -17 - i * 3);
   const voo = vooDa(rot), gol = criarGol(GOL); cena.add(gol.grupo); livres.push({dispose: gol.livrar});
   // os jogadores
-  const pinta = {at: pintarCamisa(op.camisas.at), def: pintarCamisa(op.camisas.def), gol: pintarCamisa(op.camisas.gol)}, elenco = prepararElenco(rot, CORPO, voo);
+  const pinta = {at: pintarCamisa(op.vestes.at.camisa), def: pintarCamisa(op.vestes.def.camisa), gol: pintarCamisa(op.vestes.gol.camisa)}, caras = rot.atores.map((a, i) => a.id == null ? aparenciaDe(i * 31 + rot.i) : (op.aparencia ?? aparenciaDe)(a.id)), elenco = prepararElenco(rot, CORPO, voo, caras.map(c => c.altura));
   const gente = rot.atores.map((a, i) => {
-    const l = a.papel === "g" ? "gol" : a.papel === "d" ? "def" : "at", un: Uniforme = {textura: guarda(pinta[l](op.numeros?.[a.k])), calcao: op.calcoes[l][0], meia: op.calcoes[l][1], gola: op.golas[l], luva: l === "gol" ? "#eef1f3" : undefined};
-    const j = criarJogador(aparenciaDe(a.id ?? i * 31 + rot.i), un); j.raiz.scale.multiplyScalar(CORPO); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j;
+    const l = a.papel === "g" ? "gol" : a.papel === "d" ? "def" : "at", v = op.vestes[l], un: Uniforme = {...v, textura: guarda(pinta[l](op.numeros?.[a.k], caras[i].pele)), golaV: v.camisa.golaV, luva: l === "gol" ? "#eef1f3" : undefined};
+    const j = criarJogador(caras[i], un); j.raiz.scale.multiplyScalar(CORPO); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j;
   });
   const bola = ponha(new SphereGeometry(RB, 32, 24), new MeshStandardMaterial({map: guarda(pintarBola()), roughness: 0.4})); bola.castShadow = true;
   // quanto a bola já rolou em cada instante: o giro dela é o mesmo em qualquer ordem de instantes. Pelo ar, ela gira para trás

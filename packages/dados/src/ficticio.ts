@@ -1726,6 +1726,8 @@ export const HAB_REAL: Dados["HAB_REAL"] = {"Cláudio Telles|COM":["Cab","Pas"],
 // migração de jogos salvos em bases antigas: não se aplica à base fictícia
 // desenho das camisas: nenhum, todas lisas (corpo na cor 1, mangas e gola na cor 2)
 export const UNIFORMES: Dados["UNIFORMES"] = {};
+export const CALCOES: Dados["CALCOES"] = {};
+export const APARENCIA: Dados["APARENCIA"] = {};
 export const CHAVES_ANT: string[] = [];
 export const F_ANT: number[] = [];
 export const NOMES: Nomes = {

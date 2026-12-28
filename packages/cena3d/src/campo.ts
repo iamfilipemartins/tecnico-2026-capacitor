@@ -7,13 +7,15 @@ import {BoxGeometry, Color, ConeGeometry, DirectionalLight, Group, HemisphereLig
 import {CAMPINHO, type QuadroVivo} from "@jogo/motor/campo";
 import type {Inicio} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
+import {aparenciaDe, type Aparencia} from "./aparencia.ts";
 import {criarArena, criarRadar, type NoRadar} from "./arena.ts";
-import {pintarBola, pintarCamisa, pintarPlaca, type Camisa} from "./camisa.ts";
-import {aparenciaDe, criarJogador, type Jogador} from "./corpo.ts";
+import {pintarBola, pintarCamisa, pintarPlaca} from "./camisa.ts";
+import {criarJogador, type Jogador} from "./corpo.ts";
 import {criarGol, mix} from "./estadio.ts";
 import type {Maos} from "./goleiro.ts";
 import {criarJogo, type Atleta, type JogoDoCampo} from "./jogadas.ts";
 import {alcancar, alturaDe, emPe, erguendo, naEspera, posar, segurando, type Gesto} from "./movimento.ts";
+import type {Veste} from "./opcoes.ts";
 import {NA_ESPERA, SOLTO, andar, criarMemoria, criarPassada, marcha, suavizar, type Corpo as NoChao, type Memoria, type Passada} from "./passada.ts";
 import {giro, lim, mistura, suave, type Postura} from "./postura.ts";
 import {QUARTO, encenarTroca, type CenaDaTroca, type Dupla} from "./troca.ts";
@@ -23,8 +25,6 @@ export type {Dupla} from "./troca.ts";
 export const MEDIDAS_CAMPO = {corpo: 2.25, bola: 0.31, gol: 11, trave: 4.9} as const;
 const {larg: W, alt: H} = CAMPINHO, {corpo: E, bola: RB}: {corpo: number; bola: number} = MEDIDAS_CAMPO, MEIO = H / 2;
 
-/** o que cada um veste: a camisa, o calção, as meias e a gola */
-export interface Veste {camisa: Camisa; calcao: string; meia: string; gola: string}
 export interface OpcoesCampo {
   /** largura dividida pela altura */
   proporcao: number;
@@ -34,6 +34,8 @@ export interface OpcoesCampo {
   torcida: {h: string[]; a: string[]};
   /** o número da camisa de cada jogador */
   numero(id: Id): number | null | undefined;
+  /** a aparência de cada um, pelo id; sem ela, a sorteada */
+  aparencia?(id: Id): Aparencia;
   /** o tamanho do mapa de sombras */
   sombra?: number;
 }
@@ -85,6 +87,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const corDe = {h: clara(op.vestes.h.camisa.corpo), a: clara(op.vestes.a.camisa.corpo), bola: new Color("#ffffff"), aro: new Color("#07120c")};
 
   // ---------- os corpos ----------
+  const cara = op.aparencia ?? aparenciaDe;
   const pinta = {h: pintarCamisa(op.vestes.h.camisa, 128), a: pintarCamisa(op.vestes.a.camisa, 128), gh: pintarCamisa(op.vestes.gh.camisa, 128), ga: pintarCamisa(op.vestes.ga.camisa, 128)};
   const corpos = new Map<Id, Corpo>(), indo: Indo[] = [], cartao = (cor: string) => new Mesh(new BoxGeometry(1.05, 1.5, 0.12), new MeshBasicMaterial({color: cor})), sinais: Record<string, () => Mesh | Group> = {
     am: () => cartao("#f2c94c"), vm: () => cartao("#e03b3b"),
@@ -93,7 +96,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const semSinal = (c: Corpo) => { if (!c.sinal) return; cena.remove(c.sinal); c.sinal.traverse(o => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } }); c.sinal = null; };
   const corpo = (id: Id, l: Lado, gol: boolean): Corpo => {
     const ja = corpos.get(id); if (ja && ja.gol === gol) return ja; ja?.solta();
-    const k = gol ? (l === "h" ? "gh" : "ga") : l, v = op.vestes[k], textura = pinta[k](op.numero(id)), j = criarJogador(aparenciaDe(id), {textura, calcao: v.calcao, meia: v.meia, gola: v.gola, luva: gol ? "#eef1f3" : undefined}, true);
+    const k = gol ? (l === "h" ? "gh" : "ga") : l, v = op.vestes[k], ap = cara(id), textura = pinta[k](op.numero(id), ap.pele), j = criarJogador(ap, {...v, textura, golaV: v.camisa.golaV, luva: gol ? "#eef1f3" : undefined}, true);
     j.raiz.scale.multiplyScalar(E); cena.add(j.raiz);
     const c: Corpo = {id, gol, j, marca: "", sinal: null, mem: criarMemoria(), mao: 0, solta() { semSinal(c); cena.remove(j.raiz); j.livrar(); textura.dispose(); if (corpos.get(id) === c) corpos.delete(id); }}; corpos.set(id, c); return c;
   };
@@ -104,7 +107,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   let numeros: DataTexture[] = [];
 
   // ---------- o jogo ----------
-  const jogo = criarJogo(MEDIDAS_CAMPO, x => lim((Math.abs(x - foco) - 17.5 * op.proporcao) / 9)), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null;
+  const jogo = criarJogo(MEDIDAS_CAMPO, x => lim((Math.abs(x - foco) - 17.5 * op.proporcao) / 9), id => cara(id).altura), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null;
   const ponhaCorpo = (j: Jogador, x: number, z: number, dir: number, p: Postura, quadril?: [number, number], maos?: Maos, pes?: number) => { j.raiz.visible = true; j.raiz.position.set(x, 0, z); j.raiz.rotation.y = dir; posar(j, p, quadril, pes); if (maos) alcancar(j, maos); };
   // quem acabou de aparecer no lugar ainda não pisou nele, e o jogo pode estar parado (o intervalo começa na formação da saída de
   // bola): sem isto, os pés ficariam no canto do campo, com as pernas esticadas até lá
@@ -193,7 +196,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     },
     troca(l, dur) {
       fimDaTroca(); if (!l.length) return desenha(); for (const d of l) { const i = indo.findIndex(g => g.c.id === d.sai.id); if (i >= 0) indo.splice(i, 1); }
-      const c = encenarTroca(l, E); numeros = l.map(d => pintarPlaca(op.numero(d.sai.id), op.numero(d.entra.id))); troca = {c, ritmo: c.dur / dur}; c.passo(0.001); desenha();
+      const c = encenarTroca(l, E, id => cara(id).altura); numeros = l.map(d => pintarPlaca(op.numero(d.sai.id), op.numero(d.entra.id))); troca = {c, ritmo: c.dur / dur}; c.passo(0.001); desenha();
     },
     levaAte(i, dur) { fimDaTroca(); jogo.levaAte(i, dur); },
     get deixa() { return jogo.deixa; },

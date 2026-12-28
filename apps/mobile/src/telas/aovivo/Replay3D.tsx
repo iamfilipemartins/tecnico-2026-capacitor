@@ -4,12 +4,13 @@ import {useEffect, useRef, useState} from "react";
 import {Animated, PixelRatio, StyleSheet, Text, View} from "react-native";
 import {GLView, type ExpoWebGLRenderingContext} from "expo-gl";
 import {PCFShadowMap, WebGLRenderer} from "three";
-import {passosDoPreparo} from "@jogo/cena3d/aquecer";
+import {passosDaPartida, passosDoPreparo} from "@jogo/cena3d/aquecer";
 import {criarCena, type Cena3D} from "@jogo/cena3d/cena";
 import {compasso} from "@jogo/cena3d/compasso";
 import {opcoesDaCena} from "@jogo/cena3d/opcoes";
 import {atrasarFesta, tempoDaCena, type CenaNaTela} from "@jogo/motor/aovivo";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
+import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {titulo} from "../../tema";
 import {vv} from "./estado";
 
@@ -21,8 +22,14 @@ let preparado = false;
 export function prepara3D() {
   if (preparado || falhou || !REPLAY_GOL) return;
   preparado = true;
-  const passos = passosDoPreparo(), faz = () => { passos.shift()?.(); if (passos.length) setTimeout(faz, 40); };
-  setTimeout(faz, 1000);
+  aosPoucos(passosDoPreparo(), 1000);
+}
+const aosPoucos = (passos: (() => void)[], espera: number) => { const faz = () => { passos.shift()?.(); if (passos.length) setTimeout(faz, 40); }; setTimeout(faz, espera); };
+let daPartida: Partida | null = null;
+/** as formas de quem joga a partida P, aos poucos, com o jogo já na tela */
+export function preparaPartida(G: Jogo, P: Partida) {
+  if (daPartida === P || falhou || !REPLAY_GOL) return;
+  daPartida = P; prepara3D(); aosPoucos(passosDaPartida(G, P), 300);
 }
 /** o renderer do three no contexto do expo-gl (também no campinho, Campo3D.tsx) */
 export function rendererDo(gl: ExpoWebGLRenderingContext): WebGLRenderer {
@@ -35,9 +42,9 @@ export function rendererDo(gl: ExpoWebGLRenderingContext): WebGLRenderer {
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
 const PASSO = 80;
 /** tempo: o da cena (0 a 1), que esta tela move e o grito acompanha */
-interface Props {rep: CenaNaTela; tempo: Animated.Value; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void}
+interface Props {G: Jogo; rep: CenaNaTela; tempo: Animated.Value; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void}
 
-export function Quadro3D({rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Props) {
+export function Quadro3D({G, rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Props) {
   const {rot, dur} = rep, vivo = useRef(true), laco = useRef(0), solta = useRef<(() => void) | null>(null);
   const [lugares] = useState(() => Object.keys(nomes).map(k => ({k, p: new Animated.ValueXY({x: -999, y: 0}), o: new Animated.Value(0)})));
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; cancelAnimationFrame(laco.current); solta.current?.(); solta.current = null; }; }, []);
@@ -49,7 +56,7 @@ export function Quadro3D({rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Prop
     const desiste = () => { const agora = performance.now(); if (!c) atrasarFesta(vv, rep, agora - chegou.current, agora); falhou = true; cancelAnimationFrame(laco.current); if (vivo.current) aoFalhar(); };
     try {
       r = rendererDo(gl);
-      c = criarCena(rot, opcoesDaCena(rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024}));
+      c = criarCena(rot, opcoesDaCena(G, rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024}));
     } catch { r?.dispose(); desiste(); return; }
     // o tempo só começa a contar com o primeiro quadro na tela; o que o preparo levou não é pulado
     const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0; const compassa = compasso();

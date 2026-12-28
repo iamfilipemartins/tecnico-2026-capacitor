@@ -10,7 +10,7 @@ import {MEDIDAS_CAMPO, criarCampo} from "../src/campo.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
 
 const [h, a] = Object.keys(CLUBES), W = CAMPINHO.larg, H = CAMPINHO.alt, DT = 1 / 60;
-const abre = () => criarCampo(opcoesDoCampo({h, a}, {proporcao: 106 / 70, sombra: 64, numero: id => id % 99 + 1}));
+const abre = () => criarCampo(opcoesDoCampo({P: []}, {h, a}, {proporcao: 106 / 70, sombra: 64, numero: id => id % 99 + 1}));
 // um sorteio que se repete
 const sorte = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 // um quadro com os 22, cada um numa posição da formação, mexida pelo sorteio

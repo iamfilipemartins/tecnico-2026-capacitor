@@ -191,7 +191,7 @@ const Cena = memo(function Cena({G, P, rep, suspense}: {G: Jogo; P: Partida; rep
     <Animated.View style={{opacity: abre}}><Pressable testID="vivoRep" accessibilityRole="button" accessibilityLabel={cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `${ataque}, aos ${min} minutos. Toque para pular`}
       onPress={pularReplay} onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w !== larg) setLarg(w); }} style={estilos.rep}>
       <View style={[estilos.quadro, {height: H || undefined, aspectRatio: H ? undefined : LARG / ALT, backgroundColor: em3D ? "#123524" : c.campo1}]} pointerEvents="none">
-        {em3D && larg ? <Quadro3D key={larg} rep={rep} tempo={t} larg={larg} alt={H} numeros={quem.numeros} nomes={quem.nomes} aoFalhar={() => setEm3D(false)} /> : null}
+        {em3D && larg ? <Quadro3D key={larg} G={G} rep={rep} tempo={t} larg={larg} alt={H} numeros={quem.numeros} nomes={quem.nomes} aoFalhar={() => setEm3D(false)} /> : null}
         {m && !em3D ? (
           <Animated.View style={{position: "absolute", left: 0, top: 0, width: larg, height: H, transform: [{translateX: m.cam.x}, {translateY: m.cam.y}, {scale: m.cam.s}]}}>
             {/* de baixo para cima: o campo, a sombra da bola, a bola dentro do gol, a rede, os jogadores e a bola em campo (por

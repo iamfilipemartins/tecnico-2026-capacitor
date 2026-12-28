@@ -81,4 +81,9 @@ export interface Dados {
   /** desenho da camisa 1 por clube (opcional): listras, faixa diagonal ou faixas no peito; quem não está aqui usa a
    * camisa lisa */
   UNIFORMES?: Record<string, Uniforme>;
+  /** [calção, meião] com a camisa 1, por clube (opcional): quem não está aqui usa as duas cores da camisa */
+  CALCOES?: Record<string, [string, string]>;
+  /** a aparência de um jogador nas cenas em 3D (opcional): "nome|clube" → um código curto (docs/DADOS.md). Quem não está aqui
+   * tem a aparência sorteada */
+  APARENCIA?: Record<string, string>;
 }

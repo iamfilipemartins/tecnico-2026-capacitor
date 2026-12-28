@@ -1,7 +1,7 @@
 // Os movimentos, quadro a quadro, no campinho ao vivo e nos replays: o pé de apoio não patina, nenhuma junta salta, ninguém
 // corre, arranca ou vira mais do que uma pessoa consegue, e o pé encosta na bola em todo toque. Fora do salto do goleiro, que
 // tem o corpo dele (src/goleiro.ts).
-import "../../motor/tests/sorte.js";  // a sorte que se repete, antes do motor
+import {aSorte} from "./sorte.js";  // a sorte que se repete, antes do motor
 import {Vector3} from "three";
 import {beforeAll, describe, expect, test} from "vitest";
 import * as A from "@jogo/motor/aovivo";
@@ -12,7 +12,8 @@ import {BASE, setG} from "@jogo/motor/estado";
 import {JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {MEDIDAS_CAMPO as M, criarCampo} from "../src/campo.ts";
 import {MEDIDAS, vooDa} from "../src/cena.ts";
-import {aparenciaDe, criarJogador} from "../src/corpo.ts";
+import {aparenciaDe} from "../src/aparencia.ts";
+import {criarJogador} from "../src/corpo.ts";
 import {instante, prepararElenco} from "../src/elenco.ts";
 import {posar} from "../src/movimento.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
@@ -36,9 +37,9 @@ function confere(P) {
 describe("o campinho", () => {
   const P = novas(), saltos = [];
   beforeAll(() => {
-    globalThis.reiniciarSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G);
+    aSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G);
     while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (C.proximoPasso(G) === "jogo") A.pularParaOFim(G, vv);
-    A.iniciarAoVivo(vv); const Pt = minhaPartida(G), campo = criarCampo(opcoesDoCampo(Pt, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo, antes = new Map(); let t = 0, era = null, vista = -1, bola = null;
+    A.iniciarAoVivo(vv); const Pt = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, Pt, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo, antes = new Map(); let t = 0, era = null, vista = -1, bola = null;
     for (let k = 0; k < 150 && G.partida && G.partida.min < 90; k++) {
       if (vista !== G.partida.min) { vista = G.partida.min; for (const x of quadrosDaCena(G, Pt, vista, era, false)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); bola = null; } } }
       for (let s = 0; s < 15; s++) {
@@ -62,19 +63,20 @@ describe("o campinho", () => {
   test("a bola só muda de velocidade no pé de alguém", () => expect(saltos).toEqual([]));
 });
 
-describe("os replays", () => {
-  const P = novas(), E = MEDIDAS.corpo;
+// com todos de 1,82 m, com o jogador mais baixo (1,63 m) e com o mais alto (2 m)
+describe.each([1, 1.63 / 1.82, 2 / 1.82])("os replays (altura × %f)", alt => {
+  const P = novas(), E = MEDIDAS.corpo * alt;
   beforeAll(() => {
-    const cenas = [...frasesComJogada().map((f, i) => montarCena(f.jogada, i + 3, true)), ...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.txt, ...l.zag].map((q, i) => montarChance(q, fim, i + 5))), ...["gol", "def", "trave", "fora"].flatMap(fim => ["ang", "alto", "meio"].map((q, i) => montarCobranca(fim, q, i + 1)))].filter((_, i) => i % 5 === 0);
+    const cenas = [...frasesComJogada().map((f, i) => montarCena(f.jogada, i + 3, true)), ...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.txt, ...l.zag].map((q, i) => montarChance(q, fim, i + 5))), ...["gol", "def", "trave", "fora"].flatMap(fim => ["ang", "alto", "meio"].map((q, i) => montarCobranca(fim, q, i + 1)))].filter((_, i) => i % (alt === 1 ? 5 : 9) === 0);
     const j = criarJogador(aparenciaDe(1), LISO); j.raiz.scale.setScalar(E);
     const poe = m => { j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); j.raiz.updateMatrixWorld(true); };
     for (const r of cenas) {
-      const el = prepararElenco(r, E, vooDa(r)), n = Math.round(el.dura * 60);
+      const el = prepararElenco(r, MEDIDAS.corpo, vooDa(r), r.atores.map(() => alt)), n = Math.round(el.dura * 60);
       el.atores.forEach((ator, i) => {
         let a = null; for (let k = 0; k <= n; k++) {
           const s = k / n * el.dura, m = instante(el, i, k / n), salta = r.atores[i].papel === "g" && k / n > Math.min(r.tGol - 0.9 / el.dura, (r.salto?.t ?? 1) - 0.3 / el.dura); if (salta) break; poe(m);
           const cur = {pes: ["peE", "peD"].map(o => sola(j, o, E)), rot: JUNTAS.map(o => j.ossos[o].rotation.x), dir: m.dir, x: m.x, y: m.y, v: null}; if (a) {
-            cur.v = [(m.x - a.x) * 60 / E, (m.y - a.y) * 60 / E]; P.v.push(Math.hypot(...cur.v)); P.giro.push(volta(m.dir, a.dir) * 60 * 180 / Math.PI); if (a.v) P.ac.push(Math.hypot(cur.v[0] - a.v[0], cur.v[1] - a.v[1]) * 60);
+            cur.v = [(m.x - a.x) * 60 / MEDIDAS.corpo, (m.y - a.y) * 60 / MEDIDAS.corpo]; P.v.push(Math.hypot(...cur.v)); P.giro.push(volta(m.dir, a.dir) * 60 * 180 / Math.PI); if (a.v) P.ac.push(Math.hypot(cur.v[0] - a.v[0], cur.v[1] - a.v[1]) * 60);
             cur.rot.forEach((q, o) => P.junta.push(Math.abs(q - a.rot[o]) * 60));
             for (const e of [0, 1]) if (cur.pes[e][1] < 0.012 && a.pes[e][1] < 0.012 && !ator.toques.some(q => q.contato?.pe === e && Math.abs(s - q.s) < 0.24)) P.apoio.push(Math.hypot(cur.pes[e][0] - a.pes[e][0], cur.pes[e][2] - a.pes[e][2]) * 60);
           } a = cur;

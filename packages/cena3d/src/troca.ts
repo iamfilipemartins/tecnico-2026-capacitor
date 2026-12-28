@@ -3,7 +3,7 @@
 // na mesma parada, uma dupla atrás da outra. Daqui sai onde cada um está e o que faz; quem desenha é campo.ts.
 import type {Id, Lado} from "@jogo/motor/tipos";
 import {BANCOS} from "./arena.ts";
-import {aparenciaDe} from "./corpo.ts";
+import {aparenciaDe} from "./aparencia.ts";
 import {aplaudindo, emPe} from "./movimento.ts";
 import {andar, criarMemoria, criarPassada, type Memoria, type Passada} from "./passada.ts";
 import {base, giro, lim, suave, janela, type Postura} from "./postura.ts";
@@ -18,10 +18,10 @@ const ENTRE = 0.9, CHEGA = 1.25;
 export const duraTroca = (n: number) => 3.1 + ENTRE * (n - 1);
 export interface NaTroca {id: Id; gol: boolean; l: Lado; x: number; z: number; dir: number; vx: number; vz: number; e: number; passos: Passada; mem: Memoria; postura: Postura; /** a altura do quadril (m) */ alt: number; /** a mão que bate na do outro: onde, e quanto (0 a 1) */ mao: [P3, number]}
 
-/** a cena das duplas; E: quantas unidades vale 1 m do corpo */
-export function encenarTroca(duplas: readonly Dupla[], E: number) {
+/** a cena das duplas; E: quantas unidades vale 1 m do corpo; altura: a de cada um (1: 1,82 m) */
+export function encenarTroca(duplas: readonly Dupla[], E: number, altura: (id: Id) => number = id => aparenciaDe(id).altura) {
   let t = 0; const lugar = (k: number) => 53.3 + k * 1.75;
-  const novo = (q: {id: Id; gol: boolean}, l: Lado, x: number, z: number, dir: number): NaTroca => ({...q, l, x, z, dir, vx: 0, vz: 0, e: E * aparenciaDe(q.id).altura, passos: criarPassada(q.id), mem: criarMemoria(), postura: base, alt: 0.95, mao: [[0, 0, 0], 0]});
+  const novo = (q: {id: Id; gol: boolean}, l: Lado, x: number, z: number, dir: number): NaTroca => ({...q, l, x, z, dir, vx: 0, vz: 0, e: E * altura(q.id), passos: criarPassada(q.id), mem: criarMemoria(), postura: base, alt: 0.95, mao: [[0, 0, 0], 0]});
   const pares = duplas.map((d, k) => ({d, k, sai: novo(d.sai, d.l, lugar(0) - 7.4 - k * 0.8, 7.4 + k * 0.8, 2.6), entra: novo(d.entra, d.l, lugar(k), -0.95, -0.9)}));
   // corre até (ax, az), no máximo a v; olha: para onde vira quando está parado
   const vai = (g: NaTroca, ax: number, az: number, v: number, olha: number, dt: number) => {

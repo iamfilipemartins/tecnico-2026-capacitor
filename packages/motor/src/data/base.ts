@@ -12,6 +12,10 @@ export const CLUBES: Record<string, Clube> = Object.fromEntries(CLUBES_TXT.split
 export type Uniforme = NonNullable<typeof DADOS.UNIFORMES>[string];
 /** desenho da camisa 1 de cada clube (UNIFORMES da base, opcional): quem não está aqui usa a camisa lisa */
 export const UNIFORMES: Record<string, Uniforme> = DADOS.UNIFORMES ?? {};
+/** [calção, meião] de cada clube com a camisa 1 (CALCOES da base, opcional) */
+export const CALCOES: Record<string, [string, string]> = DADOS.CALCOES ?? {};
+/** a aparência dos jogadores nas cenas em 3D (APARENCIA da base, opcional): "nome|clube" de origem → código */
+export const APARENCIA: Record<string, string> = DADOS.APARENCIA ?? {};
 /** regras de acesso e queda da base (NOMES.acessoQueda): sem elas, as do artefato original */
 export const ACESSO_QUEDA = !!NOMES.acessoQueda;
 /** a carreira começa na pré-temporada de ANO0 (NOMES.preTemporada), não na rodada 1 */

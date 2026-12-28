@@ -99,7 +99,7 @@ function em3D(raiz, P, T, m, {rola, parada, deixa, chegou}) {
   // numa deixa, o campinho segue de onde está (mesmo se a tela foi refeita no meio dela)
   const voltou = !!raiz.dataset.esc, quadros = levando3D(deixa) || (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
   const op = {rola, parada, deixa, ritmo: ritmoDaDeixa(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
-  campo3D(raiz, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
+  campo3D(raiz, G, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   raiz.dataset.m = m; delete raiz.dataset.esc;
 }
 function desenhar(raiz, P, q, tempo) {

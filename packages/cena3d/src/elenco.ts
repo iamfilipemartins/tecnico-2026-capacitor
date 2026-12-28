@@ -20,7 +20,7 @@ const FRENTE = {chute: 0.42, toque: 0.6, domina: 0.46, bote: 0.6, cabeca: 0.16, 
 type Tipo = keyof typeof FRENTE;
 /** um toque na bola: quem e quando (s); onde ela está, para onde o corpo aponta (u); o lugar do corpo */
 interface Toque {i: number; s: number; tipo: Tipo; x: number; y: number; z: number; ux: number; uz: number; pe: Pe; forca: number; jeito: Batida; cx: number; cz: number; contato: Contato | null; /** entre dois toques do roteiro, de quem conduz: a bola vai aonde o corpo passa, e não o contrário */ solto: boolean}
-interface Ator {x: Float64Array; z: Float64Array; dir: Float64Array; toques: Toque[]; passos: Passada; mem: Memoria; /** o último toque para o qual ele já escolheu o pé */ vez: Toque | null; /** quadros já feitos: a postura e a altura do quadril de cada um */ feitos: number; quadros: Float32Array}
+interface Ator {x: Float64Array; z: Float64Array; dir: Float64Array; toques: Toque[]; passos: Passada; mem: Memoria; /** o último toque para o qual ele já escolheu o pé */ vez: Toque | null; /** quadros já feitos: a postura e a altura do quadril de cada um */ feitos: number; quadros: Float32Array; /** quantas unidades do campo vale 1 m do corpo dele: a escala da cena vezes a altura */ e: number}
 export interface Elenco {rot: Roteiro; atores: Ator[]; escala: number; voo: Voo; plano: Plano; /** quadros da cena, e quantos segundos ela dura */ n: number; dura: number; toques: Toque[]; /** onde a bola está: a do voo, rolando de um toque ao outro de quem a conduz */ bola(t: number): [number, number, number]}
 const JUNTAS = Object.keys(base) as (keyof Postura)[], LARGO = JUNTAS.length + 1;
 // quem segura a bola acima da cabeça, no lateral
@@ -30,18 +30,19 @@ const NAS_MAOS = com({tronco: -0.1, cabeca: 0.05, omE: 2.3, omEa: 0.1, coE: 1.1,
 // as finalizações de chapa e as que vão por baixo da bola; as outras são de peito de pé
 const DE_CHAPA = /x:(col|saida|emp|toque)|pen:(desloca|meio|parad|quase|dist)/, POR_BAIXO = /x:cob|pen:cav|fal:(ang|cima|efeito|cai|cantog)/;
 type Lugar = [x: number, z: number];
-function osToques(rot: Roteiro, voo: Voo, E: number, n: number, dura: number): Toque[] {
+function osToques(rot: Roteiro, voo: Voo, E: number, n: number, dura: number, altura: readonly number[]): Toque[] {
   const bola = (s: number) => voo.bola(lim(s / dura)), quem = rot.atores.map(a => a.papel), l: Toque[] = [], EPS = 0.03;
   // no roteiro, a bola de quem a leva fica a NO_PE da camisa dele (para não sumir embaixo dela, vista de cima)
   const comEla = (t: number, folga: number) => { const q = quadroEm(rot, t), [bx, by, h] = q.bola; let m = -1, md = folga; if (h < 0.06) q.atores.forEach(([x, y], i) => { if (quem[i] === "g") return; const e = Math.min(Math.hypot(x - bx, y - NO_PE - by), Math.hypot(x - bx, y + NO_PE - by)); if (e < md) { md = e; m = i; } }); return m; };
   const vel = (s: number, para: 1 | -1): Lugar => { const a = bola(s), b = bola(s + para * 0.08); return [(b[0] - a[0]) * para / 0.08, (b[1] - a[1]) * para / 0.08]; };
   const corpo = (i: number, s: number): Lugar => quadroEm(rot, lim(s / dura)).atores[i];
   const novo = (i: number, s: number, tipo: Tipo, u: Lugar, forca = 0, solto = false) => {
+    const e = E * (altura[i] ?? 1);
     // correndo, ele chega nela pela frente dele: quem corta para o lado empurra a bola de lado, sem dar a volta nela
     const [qx, qz] = corpo(i, s - 0.38), [ex, ez] = corpo(i, s - 0.03), vem = Math.hypot(ex - qx, ez - qz) / 0.35 / E, corre = Math.atan2(ex - qx, ez - qz), folga = tipo === "toque" ? 0.7 : 1.1, para = Math.atan2(u[0], u[1]), dir = (tipo === "toque" || tipo === "chute") && vem > 1.5 ? corre + lim(giro(para - corre), -folga, folga) : para;
-    const [x, z, y] = bola(s), ux = Math.sin(dir), uz = Math.cos(dir), f = (FRENTE[tipo] + (tipo === "chute" ? 0.55 * suave((y / E - 0.3) / 0.6) : 0)) * E;  // no voleio, a perna vai esticada
+    const [x, z, y] = bola(s), ux = Math.sin(dir), uz = Math.cos(dir), f = (FRENTE[tipo] + (tipo === "chute" ? 0.55 * suave((y / e - 0.3) / 0.6) : 0)) * e;  // no voleio, a perna vai esticada
     // o pé bom de cada um (um em cada cinco é canhoto); se ele vem do outro lado da bola, o outro
-    const [px, pz] = corpo(i, s - 0.35), id = rot.atores[i].id ?? i * 31 + rot.i, bom: Pe = id % 5 ? 1 : 0, lado = (x - px) * uz - (z - pz) * ux, p: Pe = tipo === "chute" && Math.abs(lado) > 0.5 * E ? (lado > 0 ? 0 : 1) : bom, noPe = tipo === "chute" || tipo === "toque" || tipo === "domina" || tipo === "bote", k = noPe && tipo !== "toque" ? (p ? -1 : 1) * LADO * E : 0;
+    const [px, pz] = corpo(i, s - 0.35), id = rot.atores[i].id ?? i * 31 + rot.i, bom: Pe = id % 5 ? 1 : 0, lado = (x - px) * uz - (z - pz) * ux, p: Pe = tipo === "chute" && Math.abs(lado) > 0.5 * E ? (lado > 0 ? 0 : 1) : bom, noPe = tipo === "chute" || tipo === "toque" || tipo === "domina" || tipo === "bote", k = noPe && tipo !== "toque" ? (p ? -1 : 1) * LADO * e : 0;
     l.push({i, s, tipo, x, y, z, ux, uz, pe: p, forca, jeito: "passe", cx: x - ux * f - uz * k, cz: z - uz * f + ux * k, contato: noPe ? {t: s, pe: p, x, y, z, ux, uz, r: voo.raio} : null, solto});
   };
   // os do roteiro
@@ -132,21 +133,21 @@ function fechaBarreira(rot: Roteiro, E: number): Roteiro {
   const x = b.map(x0), passo = Math.abs(x[1] - x[0]); return {...rot, atores: rot.atores.map(a => { const i = b.indexOf(a.k); if (i < 0) return a; const d = (x[i] - x[1]) * (OMBRO * E / passo - 1); return {...a, q: a.q.map(([t, px, ...r]) => [t, px + d, ...r] as typeof a.q[number])}; })};
 }
 /** prepara a cena: os toques, o caminho e para onde cada um olha. escala: quantas unidades do campo vale 1 m do corpo; voo: por
- *  onde a bola vai (voo.ts) */
-export function prepararElenco(roteiro: Roteiro, escala: number, voo: Voo): Elenco {
-  const E = escala, rot = fechaBarreira(roteiro, E), dura = rot.dur / 1000, n = Math.ceil(dura * FPS), dt = dura / n, toques = osToques(rot, voo, E, n, dura), lance = lanceDele(rot),
+ *  onde a bola vai (voo.ts); altura: a de cada ator (1: 1,82 m) */
+export function prepararElenco(roteiro: Roteiro, escala: number, voo: Voo, altura: readonly number[] = []): Elenco {
+  const E = escala, rot = fechaBarreira(roteiro, E), dura = rot.dur / 1000, n = Math.ceil(dura * FPS), dt = dura / n, toques = osToques(rot, voo, E, n, dura, altura), lance = lanceDele(rot),
     // o goleiro se firma pouco antes do chute e fica onde está até saltar: o caminho dele no roteiro, dali em diante, é o do salto (goleiro.ts)
     firme = rot.salto ? Math.min(rot.salto.t, voo.chute) - 0.16 / dura : 1, Q = Array.from({length: n + 1}, (_, k) => { const q = quadroEm(rot, k / n).atores; return k / n > firme ? q.map((p, i) => rot.atores[i].papel === "g" ? quadroEm(rot, firme).atores[i] : p) : q; }), noTempo = (s: number) => lim(Math.round(s / dt), 0, n);
   const atores = rot.atores.map((a, i): Ator => {
-    const meus = toques.filter(q => q.i === i), [px, pz] = caminho(Q.map(q => q[i]), meus.filter(q => !q.solto), n, dt, E);
+    const e = E * (altura[i] ?? 1), meus = toques.filter(q => q.i === i), [px, pz] = caminho(Q.map(q => q[i]), meus.filter(q => !q.solto), n, dt, E);
     // os toques de quem conduz: um pouco à frente dele, no caminho
     for (const q of meus) if (q.solto) {
-      const k = noTempo(q.s), a = Math.max(0, k - 3), b = Math.min(n, k + 3), vx = px[b] - px[a], vz = pz[b] - pz[a], v = Math.hypot(vx, vz) || 1, ux = q.ux = vx / v, uz = q.uz = vz / v, f = FRENTE.toque * E;
+      const k = noTempo(q.s), a = Math.max(0, k - 3), b = Math.min(n, k + 3), vx = px[b] - px[a], vz = pz[b] - pz[a], v = Math.hypot(vx, vz) || 1, ux = q.ux = vx / v, uz = q.uz = vz / v, f = FRENTE.toque * e;
       q.cx = px[k]; q.cz = pz[k]; q.x = q.cx + ux * f; q.z = q.cz + uz * f; if (q.contato) Object.assign(q.contato, {x: q.x, z: q.z, ux, uz});
     }
-    return {x: px, z: pz, dir: new Float64Array(n + 1), toques: meus, passos: criarPassada(a.id ?? i), mem: criarMemoria(), vez: null, feitos: 0, quadros: new Float32Array((n + 1) * LARGO)};
+    return {x: px, z: pz, dir: new Float64Array(n + 1), toques: meus, passos: criarPassada(a.id ?? i), mem: criarMemoria(), vez: null, feitos: 0, quadros: new Float32Array((n + 1) * LARGO), e};
   });
-  const g = atores[rot.atores.findIndex(a => a.papel === "g")], planeja = (): Plano => g ? planoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], dura, E) : {tipo: "olha"}; let plano = planeja();
+  const g = atores[rot.atores.findIndex(a => a.papel === "g")], planeja = (): Plano => g ? planoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], dura, g.e) : {tipo: "olha"}; let plano = planeja();
   // na ponte e na defesa em pé, ele sai de onde está quando começa (goleiro.ts), que pode ser um pouco antes do chute
   if (plano.tipo === "ponte" || plano.tipo === "empe") { const k = noTempo(Math.min(voo.chute * dura, lance * dura + plano.ini)); for (let j = k + 1; j <= n; j++) { g.x[j] = g.x[k]; g.z[j] = g.z[k]; } plano = planeja(); }
   const bola = aBola(toques, voo, dura);
@@ -169,7 +170,7 @@ const em = (v: Float64Array, t: number) => { const p = lim(t) * (v.length - 1), 
 // ---------- os quadros ----------
 // faz os quadros do ator i até o k: um depende do anterior
 function ate(el: Elenco, i: number, ate: number) {
-  const {rot, escala: E, n, dura} = el, o = el.atores[i], a = rot.atores[i], dt = dura / n, goleiro = a.papel === "g", gol = !rot.fim || rot.fim === "gol", chute = Math.min(el.voo.chute, rot.salto?.t ?? 1) * dura, fim = rot.tGol * dura;
+  const {rot, n, dura} = el, o = el.atores[i], E = o.e, a = rot.atores[i], dt = dura / n, goleiro = a.papel === "g", gol = !rot.fim || rot.fim === "gol", chute = Math.min(el.voo.chute, rot.salto?.t ?? 1) * dura, fim = rot.tGol * dura;
   // no primeiro quadro ele já vem andando: a passada começou um pouco antes
   if (!o.feitos) for (let k = -45; k < 0; k++) {
     const vx = (o.x[1] - o.x[0]) / dt, vz = (o.z[1] - o.z[0]) / dt, q = o.toques.find(q => q.contato);
@@ -214,7 +215,7 @@ export function instante(el: Elenco, i: number, t: number): Instante {
   const alt = o.quadros[A + LARGO - 1] + (o.quadros[B + LARGO - 1] - o.quadros[A + LARGO - 1]) * f, x = em(o.x, t), y = em(o.z, t), dir = em(o.dir, t);
   if (rot.atores[i].papel === "g") {
     // no lance, o que está em goleiro.ts
-    const u = (t - lanceDele(rot)) * dura, [bx, bz, bh] = el.bola(t), l = goleiroEm(el.plano, u, postura, [bx, bh, bz], el.escala); if (!l) return {x, y, dir, postura, alt};
+    const u = (t - lanceDele(rot)) * dura, [bx, bz, bh] = el.bola(t), l = goleiroEm(el.plano, u, postura, [bx, bh, bz], o.e); if (!l) return {x, y, dir, postura, alt};
     const so = alturaDe(l.postura), sai = "ini" in el.plano ? suave((u - el.plano.ini) / 0.2) : 1;
     return {x: l.x === l.x ? l.x : x, y: l.z === l.z ? l.z : y, dir: dir + giro(0 - dir) * l.frente, postura: l.postura, alt: alt + (so - alt) * sai, quadril: l.quadril, maos: l.maos};
   }

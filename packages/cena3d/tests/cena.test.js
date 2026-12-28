@@ -6,7 +6,8 @@ import {describe, expect, test} from "vitest";
 import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {pintarBola, pintarCamisa} from "../src/camisa.ts";
 import {MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
-import {aparenciaDe, criarJogador} from "../src/corpo.ts";
+import {aparenciaDe} from "../src/aparencia.ts";
+import {criarJogador} from "../src/corpo.ts";
 import {instante, prepararElenco} from "../src/elenco.ts";
 import {alcancar, posar} from "../src/movimento.ts";
 import {opcoesDaCena} from "../src/opcoes.ts";
@@ -17,7 +18,7 @@ const com = c => ({...c, i: 0, l: "h", cores});
 const gols = frasesComJogada().map((f, i) => com(montarCena(f.jogada, i + 3, true)));
 const outras = [...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.txt, ...l.zag].map((j, i) => com(montarChance(j, fim, i + 5)))),
   ...["gol", "def", "trave", "fora"].flatMap(fim => ["ang", "alto", "meio", "desloca", "firme"].map((v, i) => com(montarCobranca(fim, v, i + 1))))];
-const abre = r => criarCena(r, opcoesDaCena(r, {dur: r.dur, proporcao: 106 / 74.5, sombra: 64}));
+const abre = r => criarCena(r, opcoesDaCena({P: []}, r, {dur: r.dur, proporcao: 106 / 74.5, sombra: 64}));
 
 describe("a cena em 3D", () => {
   test("a bola fica na tela, do passe ao fim do lance, e o gol aparece na finalização", () => {
@@ -64,11 +65,12 @@ describe("a cena em 3D", () => {
       const fim = v.bola(1); expect(fim[0], r.jogada).toBeGreaterThan(p0); expect(fim[0], r.jogada).toBeLessThan(p1);
     }
   });
-  test("o goleiro: na defesa, a mão (ou o corpo) chega na bola; no gol, ela não atravessa o corpo dele; ninguém entra no chão", () => {
-    const j = criarJogador(aparenciaDe(3), {textura: null, calcao: "#111", meia: "#111", gola: "#111", luva: "#fff"}), v = new Vector3(), E = MEDIDAS.corpo, planos = {}, ruim = []; j.raiz.scale.setScalar(E);
+  // vale para o goleiro de 1,82 m, para um baixo (1,77 m) e para o mais alto (2 m)
+  test.each([1, 0.97, 2 / 1.82])("o goleiro: na defesa, a mão (ou o corpo) chega na bola; no gol, ela não atravessa o corpo dele; ninguém entra no chão (altura × %f)", alt => {
+    const j = criarJogador(aparenciaDe(3), {textura: null, calcao: "#111", meia: "#111", gola: "#111", luva: "#fff"}), v = new Vector3(), E = MEDIDAS.corpo * alt, planos = {}, ruim = []; j.raiz.scale.setScalar(E);
     const partes = ["cabeca", "peito", "coluna", "quadril", "punhoE", "punhoD", "cotoveloE", "cotoveloD", "joelhoE", "joelhoD", "peE", "peD"], onde = n => j.ossos[n].getWorldPosition(new Vector3());
     for (const r of [...gols, ...outras]) {
-      const voo = vooDa(r), el = prepararElenco(r, E, voo), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
+      const voo = vooDa(r), el = prepararElenco(r, MEDIDAS.corpo, voo, r.atores.map(() => alt)), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
       planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] = (planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] || 0) + 1;
       const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
       const perto = (t, lista) => { poe(t); const [x, z, h] = voo.bola(t); v.set(x, h, z); return Math.min(...lista.map(n => onde(n).distanceTo(v) / E)); };
@@ -83,9 +85,15 @@ describe("a cena em 3D", () => {
   });
   test("as pinturas: a camisa com as cores do time e o número, a bola com gomos pretos e brancos", () => {
     const pinta = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff"}), px = (t, x, y) => [...t.image.data.slice((y * t.image.width + x) * 4, (y * t.image.width + x) * 4 + 3)];
-    const lisa = pinta(null), com9 = pinta(9);
-    expect(px(lisa, 20, 200)).toEqual([200, 16, 46]); expect(px(lisa, 500, 100)).toEqual([17, 17, 17]);
-    expect(com9.image.data.some((v, i) => v !== lisa.image.data[i])).toBe(true);
+    const lisa = pinta(null), com9 = pinta(9), W = 512, FRENTE = 208, muda = [0, 0, 0];
+    // as cores são as do time, com as dobras do tecido
+    const perto = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 0.2 * b[i] + 2); expect(perto(px(lisa, 60, 200), [200, 16, 46]), px(lisa, 60, 200)).toBe(true); expect(perto(px(lisa, 500, 100), [17, 17, 17])).toBe(true);
+    // o número fica só nas costas: a frente e as mangas são iguais com e sem ele
+    com9.image.data.forEach((v, i) => { if (v !== lisa.image.data[i]) { const x = (i >> 2) % W; muda[x < FRENTE ? 0 : x < 2 * FRENTE ? 1 : 2]++; } });
+    expect(muda[0]).toBe(0); expect(muda[2]).toBe(0); expect(muda[1]).toBeGreaterThan(1000);
+    // a gola em V mostra a pele de cada um; o escudo, as duas cores dele
+    const v = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff", gola: "#111111", golaV: true, escudo: ["#0000ff", "#00ff00"]})(9, "#7f4f31"); expect(px(v, FRENTE / 2, 3)).toEqual([127, 79, 49]);
+    const cores = new Set(); for (let y = 30; y < 80; y++) for (let x = 110; x < 190; x++) { const [r, g, b] = px(v, x, y); if (b > 200 && r < 40) cores.add("azul"); if (g > 200 && r < 40) cores.add("verde"); } expect(cores.size).toBe(2);
     const d = pintarBola().image.data; let pretos = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60) pretos++;
     expect(pretos / (d.length / 4)).toBeGreaterThan(0.1); expect(pretos / (d.length / 4)).toBeLessThan(0.5);
   });

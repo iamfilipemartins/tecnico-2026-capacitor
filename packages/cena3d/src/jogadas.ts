@@ -9,7 +9,7 @@
 import {CAMPINHO, COM_A_BOLA, type NoCampo, type QuadroVivo} from "@jogo/motor/campo";
 import type {Inicio} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
-import {aparenciaDe} from "./corpo.ts";
+import {aparenciaDe} from "./aparencia.ts";
 import {mix, type P3} from "./estadio.ts";
 import {goleiroEm, planoDoGoleiro, type NoLance, type Plano} from "./goleiro.ts";
 import {ESPERA, type Batida} from "./movimento.ts";
@@ -69,7 +69,7 @@ const frente = (l: Lado) => l === "h" ? 1 : -1, avanco = (l: Lado, x: number) =>
 const {sobe: SOBE, abre: ABRE, fecha: FECHA} = COM_A_BOLA;
 
 /** longe: o quanto um ponto do campo está fora do que a câmera mostra (0: na tela; 1: bem longe dela) */
-export function criarJogo(M: Medidas, longe: (x: number) => number = () => 0) {
+export function criarJogo(M: Medidas, longe: (x: number) => number = () => 0, altura: (id: Id) => number = id => aparenciaDe(id).altura) {
   const E = M.corpo, RB = M.bola, gente = new Map<Id, Atleta>(), bola = {x: W / 2, y: RB, z: MEIO};
   const contas: Contas = {passes: 0, certos: 0, cortes: 0, botes: 0, chutes: 0, defesas: 0, cruzamentos: 0, lancamentos: 0};
   let t = 0, posse: Lado = "h", desde = 0, /* quanto tempo o mandante ficou com a bola além do que o motor diz */ sobra = 0, quer: Lado = "h", sugerido: Id | null = null, fase: Fase | null = null, ultimo: Atleta | null = null, lance = "", leva: Leva | null = null, vistos: Record<Lado, [number, number]> | null = null;
@@ -569,7 +569,7 @@ export function criarJogo(M: Medidas, longe: (x: number) => number = () => 0) {
     } else if ("dono" in fase && !gente.has(fase.dono.id)) busca();
     lance = q.lance; return {novos, foram};
   };
-  const entra = (n: NoCampo, x: number, z: number): Atleta => { const g: Atleta = {id: n.id, l: n.l, s: n.s, marca: "", com: [n.x, n.y], sem: [n.x, n.y], x, z, vx: 0, vz: 0, dir: Math.atan2(frente(n.l), 0), gira: 0, e: E * aparenciaDe(n.id).altura, passos: criarPassada(n.id), hora: null, toque: null, prox: null, ax: x, az: z, rapido: TROTE, arranca: 0, acao: null}; gente.set(n.id, g); return g; };
+  const entra = (n: NoCampo, x: number, z: number): Atleta => { const g: Atleta = {id: n.id, l: n.l, s: n.s, marca: "", com: [n.x, n.y], sem: [n.x, n.y], x, z, vx: 0, vz: 0, dir: Math.atan2(frente(n.l), 0), gira: 0, e: E * altura(n.id), passos: criarPassada(n.id), hora: null, toque: null, prox: null, ax: x, az: z, rapido: TROTE, arranca: 0, acao: null}; gente.set(n.id, g); return g; };
   return {gente, bola, contas, quadro, defesa, levaAte,
     /** anda dt segundos, em passos curtos */
     passo(dt: number) { const n = Math.max(1, Math.ceil(dt / 0.0175)), h = dt / n; for (let i = 0; i < n; i++) { t += h; sobra += h * ((posse === "h" ? 1 : 0) - (quer === "h" ? 1 : 0)); alvos(); corre(h); rola(h); chegou(); } },

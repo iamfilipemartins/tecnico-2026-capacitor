@@ -1,7 +1,7 @@
 // Consultas e formatos que as telas (web e app) usam: a agenda do clube, a competição do próximo jogo, números e nomes
 // curtos, notas, potencial, capitão, negociação aberta. Só leem o jogo; nenhuma muda nada.
 import {FINAL_COPA, NOMES} from "@dados";
-import {ANO0, CLUBES, UNIFORMES} from "./data/base.ts";
+import {ANO0, APARENCIA, CLUBES, UNIFORMES} from "./data/base.ts";
 import type {Id, Jogador, Jogo, JogoFeito, Negociacao, Setor, Sigla, TipoNeg} from "./tipos.ts";
 import {MOT, idadeEm} from "./engine/nucleo.ts";
 import {calendario} from "./engine/tabela.ts";
@@ -67,6 +67,9 @@ export function desenhoCamisa(s: Sigla): {fundo?: string; pecas: PecaCamisa[]; f
   return {fundo: u.t === "f" || u.t === "p" ? u.b || c.c1 : undefined, pecas, faixa: u.t === "f" ? {d: "M18.4 2.2 5.6 21.8", cor: u.k || c.c2, larg: 3.3} : undefined,
     mangas: u.m, gola: u.g || c.c2};
 }
+/** a aparência do jogador nas cenas em 3D, na base (null: não está lá), pelo nome e o clube de origem: vale para jogos já salvos e
+ *  acompanha quem muda de clube */
+export const aparenciaDaBase = (p: Pick<Jogador, "n" | "c" | "on" | "oc">): string | null => APARENCIA[`${p.on ?? p.n}|${p.oc ?? p.c}`] ?? null;
 /** cor no centro do peito da camisa 1, onde fica o número na prancheta (para escolher a cor do número) */
 export function corPeito(s: Sigla): string {
   const u = UNIFORMES[s], c = CLUBES[s];

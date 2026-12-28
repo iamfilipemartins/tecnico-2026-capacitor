@@ -30,6 +30,13 @@ export function prepara3D() {
     if (!falhou) { mod = m; ren = r; }
   }).catch(() => { falhou = true; }).finally(() => { buscando = null; });
 }
+/** as formas de quem joga a partida P, aos poucos, com o jogo já na tela: o primeiro lance não espera por elas */
+let daPartida = null;
+export async function preparaPartida(G, P) {
+  if (daPartida === P) return; daPartida = P;
+  await prepara3D(); if (!mod) return;
+  for (const faz of mod.passosDaPartida(G, P)) { await respira(); faz(); }
+}
 /** deixa o 3D pronto antes do jogo começar, quando o aparelho está à toa */
 let marcado = false;
 export function aquece3D() { if (marcado) return; marcado = true; (window.requestIdleCallback || (f => setTimeout(f, 600)))(() => prepara3D(), {timeout: 3000}); }
@@ -45,14 +52,14 @@ const quadroHTML = ({rotulos = {}, rodape = "Replay", grito = "GOOOL!"}, errou) 
 export function espera3D(raiz, rodape) { raiz.innerHTML = quadroHTML({rodape}, false); }
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
 const PASSO = 80;
-/** a cena dentro de raiz (os mesmos textos de cenaSVG). O tempo dela só começa a contar com o primeiro quadro na tela. dur:
+/** a cena dentro de raiz (os mesmos textos de cenaSVG); G: o jogo, para a aparência de cada um. O tempo dela só começa a contar com o primeiro quadro na tela. dur:
  *  quanto dura (ms); desde: quanto já passou; atrasar(ms): avisa que a cena esperou pelo aparelho; aoGol: chamado quando a
  *  bola entra. Devolve quem para (parar) e quem posiciona (irPara) */
-export function cena3D(raiz, rot, {numeros = {}, rotulos, rodape, grito, dur, desde = 0, atrasar, aoGol}) {
+export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dur, desde = 0, atrasar, aoGol}) {
   const chamou = performance.now(), errou = !!rot.fim && rot.fim !== "gol";
   raiz.innerHTML = quadroHTML({rotulos, rodape, grito}, errou);
   const quadro = raiz.querySelector(".repq"), gol = raiz.querySelector(".repgol"), nomes = [...raiz.querySelectorAll(".rep3n span")], toque = matchMedia("(pointer: coarse)").matches;
-  const c = mod.criarCena(rot, mod.opcoesDaCena(rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
+  const c = mod.criarCena(rot, mod.opcoesDaCena(G, rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
   let larg = 0, laco = 0, tempo = desde, compassa = compasso(), nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
   raiz.querySelector(".rep3").appendChild(ren.domElement);
   const desenha = t => {

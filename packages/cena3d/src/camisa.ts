@@ -1,54 +1,91 @@
-// As pinturas da cena, feitas ponto a ponto (sem canvas: o app não tem um): a camisa de cada jogador, com as listras e
-// faixas do clube e o número, a bola e o gramado
+// As pinturas da cena, feitas ponto a ponto (sem canvas: o app não tem um): a camisa de cada jogador, com as listras e faixas
+// do clube, a gola, os punhos, um escudo e o número nas costas; a bola e o gramado
 import {Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType} from "three";
-import {FAIXA} from "./corpo.ts";
+import {BARRA, DECOTE, FAIXA, MEIA, TOPO} from "./corpo.ts";
 
 /** o desenho da camisa, o de desenhoCamisa do motor (num quadro de 24×24, em que o corpo vai de x 6,7 a 17,3) */
 export interface Desenho {fundo?: string; pecas: readonly {x: number; y: number; w: number; h: number; cor: string}[]; faixa?: {d: string; cor: string; larg: number}; mangas?: string; gola: string}
-export interface Camisa {corpo: string; mangas: string; tinta: string; desenho?: Desenho | null; /** a faixa no peito do goleiro */ faixa?: string}
+export interface Camisa {corpo: string; mangas: string; /** a cor do número e do contorno do escudo */ tinta: string; desenho?: Desenho | null; /** a cor da gola e dos punhos */ gola?: string; /** a gola em V */ golaV?: boolean; /** as duas cores do escudo no peito: um escudo qualquer, não o do clube (sem elas, não há) */ escudo?: readonly [string, string]}
 
 type Cor = [number, number, number];
 type Par = [number, number];
 const rgb = (h: string): Cor => { const n = new Color(h).getHex(SRGBColorSpace); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mistura = (a: Cor, b: Cor, k: number): Cor => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 function textura(d: Uint8Array, w: number, h: number) {
   const t = new DataTexture(d, w, h, RGBAFormat, UnsignedByteType); t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-// os números, em traços (numa caixa de 0,6 × 1)
+// os números, em traços (numa caixa de 0,6 × 1, que sai com ESTREITO da largura)
+const ESTREITO = 0.88;
 const O = [[0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .85], [.45, 1], [.15, 1], [0, .85], [0, .15]], SEIS = [[.58, .16], [.45, 0], [.15, 0], [0, .15], [0, .85], [.15, 1], [.45, 1], [.6, .85], [.6, .58], [.45, .44], [.15, .44], [0, .58]];
 const TRACOS: number[][][][] = [[O], [[[.1, .2], [.34, 0], [.34, 1]]], [[[0, .2], [0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .38], [0, 1], [.6, 1]]],
   [[[0, .15], [.15, 0], [.45, 0], [.6, .15], [.6, .37], [.48, .49], [.2, .49]], [[.48, .49], [.6, .61], [.6, .85], [.45, 1], [.15, 1], [0, .85]]], [[[.44, 1], [.44, 0], [0, .72], [.6, .72]]], [[[.57, 0], [.04, 0], [.02, .45], [.15, .4], [.45, .4], [.6, .55], [.6, .85], [.45, 1], [.15, 1], [0, .85]]],
   [SEIS], [[[0, 0], [.6, 0], [.22, 1]]], [[[.15, .48], [0, .35], [0, .13], [.15, 0], [.45, 0], [.6, .13], [.6, .35], [.45, .48], [.15, .48], [0, .62], [0, .86], [.15, 1], [.45, 1], [.6, .86], [.6, .62], [.45, .48]]], [SEIS.map(([x, y]) => [.6 - x, 1 - y])]];
 function numero(d: Uint8Array, LARG: number, ALT: number, n: number, x0: number, cy: number, alt: number, tinta: Cor, borda: Cor | null) {
-  const alg = String(n).split("").map(Number), passo = 0.82, larg = alg.length * passo - 0.22, X = x0 + Math.round(LARG * FAIXA) / 2 - larg * alt / 2, Y = cy - alt / 2, G = 0.088;
-  const segs = alg.flatMap((a, i) => TRACOS[a].flatMap(l => l.slice(1).map((p, j) => [l[j][0] + i * passo, l[j][1], p[0] - l[j][0], p[1] - l[j][1], (p[0] - l[j][0]) ** 2 + (p[1] - l[j][1]) ** 2])));
+  const alg = String(n).split("").map(Number), passo = 0.71, larg = alg.length * passo - passo + 0.6 * ESTREITO, X = x0 + Math.round(LARG * FAIXA) / 2 - larg * alt / 2, Y = cy - alt / 2, G = 0.096;
+  const segs = alg.flatMap((a, i) => TRACOS[a].flatMap(l => l.slice(1).map((p, j) => { const dx = (p[0] - l[j][0]) * ESTREITO, dy = p[1] - l[j][1]; return [l[j][0] * ESTREITO + i * passo, l[j][1], dx, dy, dx * dx + dy * dy]; })));
   for (let py = Math.max(0, Math.floor(Y - alt * .2)); py < Math.min(ALT, Y + alt * 1.2); py++) for (let px = Math.floor(X - alt * .2); px < X + (larg + .2) * alt; px++) {
-    const x = (px + .5 - X) / alt, y = (py + .5 - Y) / alt; let q = 81;
-    for (const [ax, ay, ux, uy, l2] of segs) { const vx = x - ax, vy = y - ay; let k = (vx * ux + vy * uy) / l2; k = k < 0 ? 0 : k > 1 ? 1 : k; const ex = vx - ux * k, ey = vy - uy * k, e = ex * ex + ey * ey; if (e < q) q = e; }
-    const m = Math.sqrt(q); if (m > G + .05 + 1 / alt) continue;
+    const x = (px + .5 - X) / alt, y = (py + .5 - Y) / alt; let q = 9999;
+    for (const [ax, ay, ux, uy, l2] of segs) { const vx = x - ax, vy = y - ay; let k = (vx * ux + vy * uy) / l2; k = k < 0 ? 0 : k > 1 ? 1 : k; const ex = vx - ux * k, ey = vy - uy * k, e = ex ** 4 + ey ** 4; if (e < q) q = e; }  // as pontas dos traços, quase quadradas
+    const m = q ** 0.25; if (m > G + .05 + 1 / alt) continue;
     const i = (py * LARG + px) * 4, poe = (c: Cor, r: number) => { const k = Math.max(0, Math.min(1, (r - m) * alt + .5)); if (k) for (let e = 0; e < 3; e++) d[i + e] += (c[e] - d[i + e]) * k; };
     if (borda) poe(borda, G + .045);
     poe(tinta, G);
   }
 }
+/** o tecido, para multiplicar as cores: as dobras de quem veste, a sombra embaixo dos braços, as costuras e a trama. A mesma para
+ *  todas as camisas */
+const panos = new Map<number, Float32Array>();
+function tecido(ALT: number, LARG: number, CORPO: number) {
+  let p = panos.get(ALT); if (p) return p; panos.set(ALT, p = new Float32Array(LARG * ALT));
+  let s = 5; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 4294967296, linha = (d: number, l: number) => Math.exp(-((d / l) ** 2)), px = 1.2 / ALT;
+  // cada dobra: de onde a onde (0 a 1 na largura e na altura), a largura e a força. Saem das axilas e se juntam na cintura
+  const dobras = [[.04, .3, .34, .46, .02, .1], [.05, .36, .3, .6, .022, .08], [.96, .3, .66, .46, .02, .1], [.95, .36, .7, .6, .022, .08], [.12, .62, .4, .72, .02, .08], [.88, .64, .58, .75, .02, .08], [.2, .86, .46, .78, .024, .07], [.82, .88, .55, .8, .024, .07], [.3, .97, .33, .8, .02, .05], [.7, .97, .66, .82, .02, .05]];
+  for (let y = 0; y < ALT; y++) for (let x = 0; x < LARG; x++) {
+    const manga = x >= 2 * CORPO, v = (y + .5) / ALT, u = manga ? (x - 2 * CORPO + .5) / (LARG - 2 * CORPO) : (x % CORPO + .5) / CORPO, costas = !manga && x >= CORPO; let k = 1 + (r() - .5) * .035;
+    if (manga) k *= (1 - .16 * linha(v - .772, px * 1.1)) * (1 - .05 * linha(v - .5 - .1 * Math.sin(u * 9), .03)) * (1 - .06 * linha(v - .3 - .12 * u, .03)) * (1 + .04 * linha(v - .42 - .1 * u, .04));
+    else {
+      for (const [ax, ay, bx, by, l, f] of dobras) {
+        const X = costas ? 1 - u : u, dx = bx - ax, dy = by - ay, c = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((X - ax) * dx + (v - ay) * dy) / c)), d = ((X - ax) * dy - (v - ay) * dx) / Math.sqrt(c), fora = Math.hypot(X - ax - dx * t, v - ay - dy * t), forca = f * (costas ? .75 : 1) * Math.sin(Math.PI * (.12 + .88 * t)) * linha(fora, l * 2.2);
+        k *= 1 - forca * linha(d, l) + forca * .6 * linha(d - l * 1.7, l);
+      }
+      // a costura do lado, e a da barra
+      const lado = Math.min(u, 1 - u); k *= (1 - .2 * linha(lado - .02, px)) * (1 - .12 * linha(lado, .05)) * (1 - .18 * linha(v - .955, px));
+    }
+    p[y * LARG + x] = k;
+  }
+  return p;
+}
 /** a pintura da camisa: a frente, as costas e as mangas lado a lado (as medidas estão em corpo.ts); ALT: a altura dela em
- *  pontos (a largura é o dobro) */
+ *  pontos (a largura é o dobro). O que ela devolve faz a camisa de cada um: o número, só nas costas, e a pele que aparece no decote */
 export function pintarCamisa(c: Camisa, ALT = 256) {
-  const LARG = ALT * 2, CORPO = Math.round(LARG * FAIXA);
-  const d = new Uint8Array(LARG * ALT * 4), D = c.desenho, corpo = rgb(D?.fundo ?? c.corpo), mangas = rgb(D ? D.mangas ?? D.fundo ?? c.corpo : c.mangas), pecas = (D?.pecas ?? []).map(p => ({...p, c: rgb(p.cor)}));
-  const f = D?.faixa, fc = f && rgb(f.cor), peito = c.faixa ? rgb(c.faixa) : null;
+  const LARG = ALT * 2, CORPO = Math.round(LARG * FAIXA), pano = tecido(ALT, LARG, CORPO);
+  const mx = 2 * MEIA, my = TOPO - BARRA, d = new Uint8Array(LARG * ALT * 4), D = c.desenho, corpo = rgb(D?.fundo ?? c.corpo), mangas = rgb(D ? D.mangas ?? D.fundo ?? c.corpo : c.mangas), pecas = (D?.pecas ?? []).map(p => ({...p, c: rgb(p.cor)}));
+  const f = D?.faixa, fc = f && rgb(f.cor), punho = c.gola ? rgb(c.gola) : null, tinta = rgb(c.tinta), brasao = c.escudo?.map(rgb), decote: [ponto: number, quanto: number][] = [], suaviza = (q: number) => Math.max(0, Math.min(1, q * ALT / my + .5));
   // a faixa diagonal: do ombro (18,4; 2,2) à barra do outro lado (5,6; 21,8), como no desenho do motor
   const [ax, ay, bx, by] = [18.4, 2.2, 5.6, 21.8], L = Math.hypot(bx - ax, by - ay);
   for (let y = 0; y < ALT; y++) for (let x = 0; x < LARG; x++) {
-    const manga = x >= 2 * CORPO, sy = 2.5 + (y + .5) / ALT * 19, sx = manga ? 2 + (x - 2 * CORPO) / (LARG - 2 * CORPO) * 4.6 : 6.7 + ((x % CORPO) + .5) / CORPO * 10.6;
-    let cor = manga ? mangas : corpo;
+    const manga = x >= 2 * CORPO, v = (y + .5) / ALT, sy = 2.5 + v * 19, sx = manga ? 2 + (x - 2 * CORPO) / (LARG - 2 * CORPO) * 4.6 : 6.7 + ((x % CORPO) + .5) / CORPO * 10.6;
+    let cor = manga ? mangas : corpo; const i = (y * LARG + x) * 4;
     if (!manga || !D?.mangas) for (const p of pecas) if (sx >= p.x && sx < p.x + p.w && sy >= p.y && sy < p.y + p.h) cor = p.c;
     if (!manga && f && fc && Math.abs((sx - ax) * (by - ay) - (sy - ay) * (bx - ax)) / L < f.larg / 2) cor = fc;
-    if (!manga && peito && sy > 9.4 && sy < 11.2) cor = peito;
-    const i = (y * LARG + x) * 4; d[i] = cor[0]; d[i + 1] = cor[1]; d[i + 2] = cor[2]; d[i + 3] = 255;
+    if (manga && punho && v > .772) cor = punho;
+    if (x < CORPO) {
+      // a frente, em metros: o decote (com o fio da gola em volta) e o escudo, do lado do coração
+      const X = ((x + .5) / CORPO - .5) * mx, Y = TOPO - v * my, sobe = (TOPO - DECOTE.y + .006) / DECOTE.meia, borda = (Y - DECOTE.y - Math.abs(X) * sobe) / Math.hypot(1, sobe);  // a distância até o V
+      if (c.golaV) { const k = suaviza(borda + .012), p = suaviza(borda - .001); if (k && punho) cor = mistura(cor, punho, k); if (p) decote.push([i, p]); }
+      if (brasao) {
+        // a ponta embaixo e o topo reto; em duas metades, com o contorno na cor do número
+        const ex = (X - .083) / .03, ey = (1.372 - Y) / .037, dentro = ey < .1 ? Math.max(Math.abs(ex), -ey) : Math.max(Math.abs(ex), Math.hypot(ex, (ey - .1) / .95) * (.92 + .08 * Math.abs(ex)));
+        const k = suaviza((1 - dentro) * .03); if (k) cor = mistura(cor, dentro > .78 ? tinta : brasao[ex < 0 ? 0 : 1], k);
+      }
+    }
+    const k = pano[y * LARG + x]; for (let e = 0; e < 3; e++) d[i + e] = Math.min(255, cor[e] * k); d[i + 3] = 255;
   }
-  return (n: number | null | undefined) => {
-    const e = d.slice(), t = rgb(c.tinta), b = D ? rgb(c.tinta.toLowerCase() === "#fff" ? "#111" : "#fff") : null;
-    if (n != null) { numero(e, LARG, ALT, n, 0, ALT * .4, ALT * .27, t, b); numero(e, LARG, ALT, n, CORPO, ALT * .42, ALT * .42, t, b); }
+  const borda = rgb(c.tinta.toLowerCase() === "#fff" ? "#111" : "#fff"), lisa = !D;
+  return (n: number | null | undefined, pele?: string) => {
+    const e = d.slice(); if (pele) { const p = rgb(pele); for (const [i, k] of decote) for (let q = 0; q < 3; q++) e[i + q] += (p[q] - e[i + q]) * k; }
+    // na camisa lisa, o número já se destaca: só um fio de contorno, da cor da gola
+    if (n != null) numero(e, LARG, ALT, n, CORPO, ALT * .41, ALT * .41, tinta, lisa ? null : borda);
     return textura(e, LARG, ALT);
   };
 }
