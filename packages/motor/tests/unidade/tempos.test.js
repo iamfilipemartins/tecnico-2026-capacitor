@@ -48,6 +48,14 @@ describe("a velocidade de verdade", () => {
     let n = 0; for (const c of cenas) for (const v of voos(c)) if (!v.ultimo && v.alto < 0.2 && v.d > 3) { n++; expect(v.v, `${c.onde} em ${v.de}`).toBeLessThan(21.5); }
     expect(n).toBeGreaterThan(300);
   });
+  test("o passe rasteiro sai forte e perde força na grama", () => {
+    let n = 0; for (const c of cenas) for (const [i, j] of c.rolos) {
+      const de = c.bola[i][0], ate = c.bola[j][0];
+      const [a, b, d, e] = [0, 0.2, 0.8, 1].map(k => R.quadroEm(c, de + (ate - de) * k).bola), anda = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]); n++;
+      expect(anda(d, e), `${c.onde} em ${de}`).toBeLessThan(anda(a, b) * 0.85); expect(anda(d, e), `${c.onde} em ${de}`).toBeGreaterThan(anda(a, b) * 0.35);
+    }
+    expect(n).toBeGreaterThan(300);
+  });
   test("pelo ar, a bola sobe e cai na gravidade, e quanto mais tempo no ar, mais alta", () => {
     let n = 0;
     for (const c of cenas) for (const [i, j] of c.arcos) {

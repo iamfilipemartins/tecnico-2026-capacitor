@@ -94,9 +94,9 @@ export function criarCena(rot: Roteiro, op: OpcoesCena): Cena3D {
     const j = criarJogador(aparenciaDe(a.id ?? i * 31 + rot.i), un); j.raiz.scale.multiplyScalar(CORPO); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j;
   });
   const bola = ponha(new SphereGeometry(RB, 32, 24), new MeshStandardMaterial({map: guarda(pintarBola()), roughness: 0.4})); bola.castShadow = true;
-  // quanto a bola já rolou em cada instante: o giro dela é o mesmo em qualquer ordem de instantes
+  // quanto a bola já rolou em cada instante: o giro dela é o mesmo em qualquer ordem de instantes. Pelo ar, ela gira para trás
   const NB = 200, giros = [new Quaternion()], q1 = new Quaternion(), eixo = new Vector3();
-  for (let i = 1; i <= NB; i++) { const a = elenco.bola((i - 1) / NB), b = elenco.bola(i / NB), dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), q = giros[i - 1].clone(); if (d > 1e-4) q.premultiply(q1.setFromAxisAngle(eixo.set(dz / d, 0, -dx / d), Math.min(0.9, d / RB))); giros.push(q); }
+  for (let i = 1; i <= NB; i++) { const a = elenco.bola((i - 1) / NB), b = elenco.bola(i / NB), dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), q = giros[i - 1].clone(), ar = Math.min(a[2], b[2]) > RB * 1.5 && i / NB <= rot.tGol; if (d > 1e-4) q.premultiply(q1.setFromAxisAngle(eixo.set(dz / d, 0, -dx / d), Math.min(0.9, d / RB) * (ar ? -0.4 : 1))); giros.push(q); }
   const v = new Vector3();
   return {cena, camera,
     ir(t) {

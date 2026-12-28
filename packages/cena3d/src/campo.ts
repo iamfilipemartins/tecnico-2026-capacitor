@@ -116,7 +116,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       // no salto, o corpo inteiro é o de goleiro.ts; antes dele, um pulinho na espera
       const d = jogo.defesa(g); if (d) { const p = suavizar(c.mem, mistura(d.postura, naEspera(marcha(g.passos, g.dir)), d.volta), a, [1, 1], agora).postura; ponhaCorpo(c.j, d.x, d.z, d.dir, p, d.quadril && [d.quadril[0], d.quadril[1] * (1 - d.volta)], d.maos, mix(c.mem.alt, alturaDe(p), suave((agora - c.mem.t) / 0.2))); return sinal(c, g, d.x, d.z); }
     }
-    const gesto: Gesto | null = a && a.tipo !== "defesa" && a.tipo !== "segura" ? {tipo: a.tipo, u, direita: a.direita, forca: a.tipo === "chute" ? a.forca : 1} : null, toque = g.prox && g.prox.t - agora < 0.14 ? g.prox : g.toque;
+    const gesto: Gesto | null = a && a.tipo !== "defesa" && a.tipo !== "segura" ? {tipo: a.tipo, u, direita: a.direita, forca: a.tipo === "chute" ? a.forca : 1, jeito: a.tipo === "chute" ? a.jeito : undefined} : null, toque = g.prox && g.prox.t - agora < 0.14 ? g.prox : g.toque;
     const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
     pisa(g, solto ? NA_ESPERA : SOLTO);
     const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => k > 0 ? segurando(p, k) : solto ? {...naEspera(p), y: pulo} : p);

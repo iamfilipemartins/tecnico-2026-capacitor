@@ -7,10 +7,26 @@ import type {Maos} from "./goleiro.ts";
 import {base, com, espelho, giro, janela, lim, mistura, sequencia, suave, type Postura} from "./postura.ts";
 import {apoiar, criarMemoria, marcha, suavizar, type Contato, type Corpo, type Memoria, type Passada} from "./passada.ts";
 
-// o chute com a perna direita (o espelho para a esquerda): arma, bate e acompanha
+// a batida com a perna direita (o espelho para a esquerda): arma, bate e acompanha. Primeiro o chute forte, de peito de pé
 const ARMA = com({tronco: 0.02, torce: -0.45, tomba: 0.1, cabeca: 0.25, omE: 0.65, omEa: 1.05, coE: 0.4, omD: -0.5, omDa: 0.55, coD: 0.7, qE: 0.32, qEa: 0.02, jE: 0.42, qD: -0.68, qDa: 0.2, jD: 1.65, tD: -0.6});
 const BATE = com({tronco: 0.16, torce: 0.1, tomba: 0.16, cabeca: 0.3, omE: 0.1, omEa: 1.1, coE: 0.35, omD: 0.05, omDa: 0.65, coD: 0.5, qE: 0.1, qEa: -0.02, jE: 0.3, qD: 0.5, qDa: 0.12, jD: 0.3, tD: -0.6});
 const SEGUE = com({tronco: 0.05, torce: 0.45, tomba: 0.1, cabeca: 0.05, omE: -0.45, omEa: 0.75, coE: 0.45, omD: 0.7, omDa: 0.45, coD: 0.5, qE: -0.05, qEa: 0, jE: 0.16, tE: -0.35, qD: 1.35, qDa: -0.08, jD: 0.28, tD: -0.4, y: 0.04});
+// de chapa: o pé aberto, de lado para a bola, e o corpo por cima dela
+const ARMA_C = com({tronco: 0.1, torce: -0.34, tomba: 0.09, cabeca: 0.32, omE: 0.45, omEa: 0.95, coE: 0.42, omD: -0.35, omDa: 0.55, coD: 0.6, qE: 0.28, qEa: 0.02, jE: 0.4, qD: -0.46, qDa: 0.34, jD: 1.15, tD: 0.05});
+const BATE_C = com({tronco: 0.2, torce: 0.02, tomba: 0.12, cabeca: 0.34, omE: 0.15, omEa: 1, coE: 0.4, omD: -0.05, omDa: 0.6, coD: 0.5, qE: 0.14, qEa: -0.02, jE: 0.32, qD: 0.42, qDa: 0.36, jD: 0.3, tD: 0.15});
+const SEGUE_C = com({tronco: 0.12, torce: 0.34, tomba: 0.06, cabeca: 0.1, omE: -0.3, omEa: 0.7, coE: 0.45, omD: 0.4, omDa: 0.45, coD: 0.5, qE: 0, qEa: 0, jE: 0.18, tE: -0.12, qD: 1.02, qDa: 0.08, jD: 0.24, tD: 0.1, y: 0.01});
+// o passe: o mesmo pé aberto, num balanço curto, com os braços quase como os de quem anda
+const ARMA_P = com({tronco: 0.12, torce: -0.2, tomba: 0.05, cabeca: 0.34, omE: 0.3, omEa: 0.6, coE: 0.55, omD: -0.25, omDa: 0.42, coD: 0.65, qE: 0.24, qEa: 0.02, jE: 0.36, qD: -0.26, qDa: 0.32, jD: 0.78, tD: 0.1});
+const BATE_P = com({tronco: 0.18, torce: 0, tomba: 0.07, cabeca: 0.36, omE: 0.1, omEa: 0.6, coE: 0.5, omD: 0, omDa: 0.42, coD: 0.6, qE: 0.14, qEa: 0, jE: 0.3, qD: 0.34, qDa: 0.34, jD: 0.28, tD: 0.15});
+const SEGUE_P = com({tronco: 0.12, torce: 0.16, tomba: 0.03, cabeca: 0.12, omE: -0.12, omEa: 0.5, coE: 0.55, omD: 0.24, omDa: 0.36, coD: 0.6, qE: 0.06, qEa: 0, jE: 0.2, qD: 0.66, qDa: 0.16, jD: 0.24, tD: 0.12});
+// por baixo da bola (o lançamento, o cruzamento): o corpo vai para trás, e a perna sobe
+const ARMA_A = com({...ARMA, tronco: -0.02, tomba: 0.18, omEa: 1.2, qDa: 0.3, jD: 1.45});
+const BATE_A = com({...BATE, tronco: -0.08, tomba: 0.24, omEa: 1.25, qD: 0.56, qDa: 0.24, jD: 0.22, tD: -0.35});
+const SEGUE_A = com({...SEGUE, tronco: -0.12, tomba: 0.16, qD: 1.5, qDa: -0.02, jD: 0.18, tD: -0.3});
+/** como se bate na bola: forte (de peito de pé), de chapa, num passe, ou por baixo dela, para ir pelo alto */
+export type Batida = "forte" | "chapa" | "passe" | "alto";
+// as três posturas e quando o movimento começa, está todo na postura, começa a acabar e acaba (s, a partir do toque)
+const BATIDAS: Record<Batida, {q: [Postura, Postura, Postura]; j: [number, number, number, number]}> = {forte: {q: [ARMA, BATE, SEGUE], j: [-0.36, -0.17, 0.2, 0.5]}, chapa: {q: [ARMA_C, BATE_C, SEGUE_C], j: [-0.34, -0.16, 0.17, 0.46]}, passe: {q: [ARMA_P, BATE_P, SEGUE_P], j: [-0.3, -0.13, 0.12, 0.38]}, alto: {q: [ARMA_A, BATE_A, SEGUE_A], j: [-0.36, -0.17, 0.2, 0.52]}};
 const SOBE = com({tronco: -0.3, cabeca: -0.3, omE: 0.5, omEa: 0.95, coE: 1, omD: 0.5, omDa: 0.95, coD: 1, qE: -0.2, jE: 0.95, tE: -0.5, qD: 0.1, jD: 0.75, tD: -0.5});
 const CABECEIA = com({tronco: 0.42, cabeca: 0.25, omE: -0.5, omEa: 0.8, coE: 1.1, omD: -0.5, omDa: 0.8, coD: 1.1, qE: 0.35, jE: 0.4, tE: -0.5, qD: 0.2, jD: 0.55, tD: -0.5});
 // o goleiro na espera, com os joelhos dobrados e as mãos na frente (o lance dele está em goleiro.ts)
@@ -20,11 +36,11 @@ export const LAMENTA = com({tronco: 0.12, cabeca: 0.42, omE: 2.15, omEa: 0.75, c
 export const CINTURA = com({tronco: 0.12, cabeca: 0.42, omE: -0.42, omEa: 0.72, coE: 1.5, omD: -0.42, omDa: 0.72, coD: 1.5});
 
 const PARADO = com({tronco: 0.12, qE: 0.2, jE: 0.36, tE: 0.16, qD: 0.2, jD: 0.36, tD: 0.16, qEa: 0.12, qDa: 0.12, coE: 0.6, coD: 0.6, omEa: 0.24, omDa: 0.24, y: 0});
-/** a postura p com o chute, u segundos depois do toque (antes dele, arma), com a perna direita ou a esquerda */
-export function chutando(p: Postura, u: number, forca: number, direita: boolean): Postura {
+/** a postura p com a batida, u segundos depois do toque (antes dele, arma), com a perna direita ou a esquerda */
+export function chutando(p: Postura, u: number, forca: number, direita: boolean, jeito: Batida = "forte"): Postura {
   if (u < -0.4 || u > 0.55) return p;
-  const mov = sequencia([[-0.14, ARMA], [0, BATE], [0.17, SEGUE]], u);
-  return mistura(p, direita ? mov : espelho(mov), noChute(u, forca));
+  const [a, b, c] = BATIDAS[jeito].q, mov = sequencia([[-0.14, a], [0, b], [0.17, c]], u);
+  return mistura(p, direita ? mov : espelho(mov), noChute(u, forca, jeito));
 }
 // os gestos do campinho ao vivo (campo.ts), com a perna direita (o espelho para a esquerda)
 const DOMINA = com({tronco: 0.1, torce: -0.12, cabeca: 0.38, omE: 0.2, omEa: 0.75, coE: 0.5, omD: -0.1, omDa: 0.6, coD: 0.6, qE: 0.2, qEa: 0.02, jE: 0.42, tE: 0.18, qD: 0.62, qDa: 0.16, jD: 0.5, tD: 0.15});
@@ -48,11 +64,11 @@ export const aplaudindo = (p: Postura, t: number, k: number): Postura => { const
 export const erguendo = (k: number) => mistura(PARADO, ERGUE, k);
 const PEITO = com({tronco: -0.3, cabeca: 0.42, omE: -0.35, omEa: 0.95, coE: 0.9, omD: -0.35, omDa: 0.95, coD: 0.9, qE: 0.05, jE: 0.3, qD: 0.05, jD: 0.3});
 /** o que o corpo faz além de correr; u: quantos segundos depois do toque (antes dele, negativo) */
-export interface Gesto {tipo: "chute" | "domina" | "cabeca" | "bote" | "peito"; u: number; direita: boolean; forca?: number; /** no cabeceio, a altura do salto (m) */ pulo?: number}
+export interface Gesto {tipo: "chute" | "domina" | "cabeca" | "bote" | "peito"; u: number; direita: boolean; forca?: number; jeito?: Batida; /** no cabeceio, a altura do salto (m) */ pulo?: number}
 // a postura com o gesto, e o quanto cada perna (esquerda e direita) sai da passada para fazê-lo
-function comGesto(p: Postura, {tipo, u, direita, forca = 1, pulo}: Gesto): [Postura, [number, number]] {
+function comGesto(p: Postura, {tipo, u, direita, forca = 1, jeito, pulo}: Gesto): [Postura, [number, number]] {
   const uma = (k: number): [number, number] => direita ? [0, k] : [k, 0];
-  if (tipo === "chute") return [chutando(p, u, forca, direita), uma(noChute(u, forca))];
+  if (tipo === "chute") return [chutando(p, u, forca, direita, jeito), uma(noChute(u, forca, jeito))];
   if (tipo === "domina") return [dominando(p, u, direita), uma(janela(u, -0.24, -0.03, 0.06, 0.3) * 0.7)];
   if (tipo === "bote") return [dividindo(p, u, direita), uma(janela(u, -0.2, -0.02, 0.12, 0.45))];
   if (tipo === "peito") return [mistura(p, PEITO, janela(u, -0.28, -0.04, 0.08, 0.34)), [0, 0]];
@@ -66,8 +82,8 @@ export function emPe(s: Passada, m: Memoria, c: Corpo, E: number, agora: number,
 }
 /** o goleiro na espera, de frente para a bola (as pernas são as da passada dele) */
 export const naEspera = (p: Postura): Postura => ({...ESPERA, torce: p.torce * 0.4, tomba: p.tomba * 0.6, omE: ESPERA.omE + p.omE * 0.15, omD: ESPERA.omD + p.omD * 0.15});
-/** o quanto o corpo está no chute (0 a 1) */
-export const noChute = (u: number, forca: number) => janela(u, -0.36, -0.17, 0.2, 0.5) * lim(forca / 1.6, 0.25, 1);
+/** o quanto o corpo está na batida (0 a 1) */
+export const noChute = (u: number, forca: number, jeito: Batida = "forte") => janela(u, ...BATIDAS[jeito].j) * lim(forca / 1.6, 0.25, 1);
 
 // o quadril na altura da perna de apoio
 const daPernaDe = (q: number, a: number, joelho: number) => Math.cos(a) * (PERNA.coxa * Math.cos(q) + PERNA.canela * Math.cos(q - joelho)) + PERNA.pe;

@@ -72,7 +72,7 @@ describe("os replays", () => {
       const el = prepararElenco(r, E, vooDa(r)), n = Math.round(el.dura * 60);
       el.atores.forEach((ator, i) => {
         let a = null; for (let k = 0; k <= n; k++) {
-          const s = k / n * el.dura, m = instante(el, i, k / n), salta = r.atores[i].papel === "g" && (k / n - r.tGol) * el.dura > -0.9; if (salta) break; poe(m);
+          const s = k / n * el.dura, m = instante(el, i, k / n), salta = r.atores[i].papel === "g" && k / n > Math.min(r.tGol - 0.9 / el.dura, (r.salto?.t ?? 1) - 0.3 / el.dura); if (salta) break; poe(m);
           const cur = {pes: ["peE", "peD"].map(o => sola(j, o, E)), rot: JUNTAS.map(o => j.ossos[o].rotation.x), dir: m.dir, x: m.x, y: m.y, v: null}; if (a) {
             cur.v = [(m.x - a.x) * 60 / E, (m.y - a.y) * 60 / E]; P.v.push(Math.hypot(...cur.v)); P.giro.push(volta(m.dir, a.dir) * 60 * 180 / Math.PI); if (a.v) P.ac.push(Math.hypot(cur.v[0] - a.v[0], cur.v[1] - a.v[1]) * 60);
             cur.rot.forEach((q, o) => P.junta.push(Math.abs(q - a.rot[o]) * 60));
