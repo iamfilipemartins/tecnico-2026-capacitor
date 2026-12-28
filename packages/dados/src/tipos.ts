@@ -35,12 +35,12 @@ export interface Nomes {
  * Sem desenho, a camisa é lisa: corpo na cor 1, mangas e gola na cor 2. */
 export interface Uniforme {
   /** v: listras verticais; h: listras horizontais; f: faixa diagonal (do ombro direito ao quadril esquerdo de quem
-   * olha); p: faixas horizontais no peito */
-  t: "v" | "h" | "f" | "p";
+   * olha); p: faixas horizontais no peito; l: lisa, para dizer a cor das mangas e da gola */
+  t: "v" | "h" | "f" | "p" | "l";
   /** v e h: [cor, largura] que se repetem de um lado ao outro do corpo (v) ou do ombro à barra (h); p: as faixas do
    * peito, de cima para baixo */
   s?: [string, number][];
-  /** cor de fundo (f e p) */
+  /** cor de fundo (f, p e l) */
   b?: string;
   /** cor da faixa diagonal (f) */
   k?: string;

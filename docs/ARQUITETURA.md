@@ -16,6 +16,8 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 ├─ narrador.ts           o narrador do seu jogo: textos, comentários de cada lance e o registro (P.narr), sem HTML de tela
 ├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
 ├─ consultas.ts          o que as telas (web e app) leem do jogo: agenda do clube, formatos, notas, potencial, capitão
+├─ camisa.ts             as camisas, iguais em todas as telas: cores, corte da gola, escudo, cor do número, e as formas em SVG
+├─ letras.ts             os números e as letras das camisas, em contornos
 ├─ regras.ts             o texto das regras que o jogador lê (antes do primeiro jogo e na aba Carreira)
 ├─ marca.ts              nome e proposta do jogo (do conjunto de dados)
 ├─ save/compactar.ts     o jogo compactado (o que vai para o jogo salvo)
@@ -30,6 +32,8 @@ packages/motor/bench/    medição de uma temporada no Node e no Hermes (docs/DE
 packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o que uma base exporta)
 packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campinho ao vivo em 3D, sem DOM; a tela dá o renderer
 ├─ corpo.ts              o corpo dos jogadores: a malha, o esqueleto e a aparência (sorteada pelo id)
+├─ tronco.ts             a camisa em volta do corpo, a abertura do pescoço e as golas (redonda, em V e polo)
+├─ letras.ts             os números e os nomes pintados nas camisas, a partir dos contornos do motor
 ├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
 ├─ passada.ts            andar, trotar e correr: o pé de apoio preso no chão, a inclinação e a passagem de um gesto para outro
 ├─ elenco.ts             por onde anda cada um no replay: o caminho até a bola, do toque para trás, no limite do que alguém corre
@@ -38,7 +42,7 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo, a bola que o encobre ou que ele segura no alto
 ├─ voo.ts                o caminho da bola: o do roteiro até o chute (as altas, em parábolas) e, dali em diante, a mesma direção e velocidade até a rede
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
-├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama, a rede, a torcida
+├─ camisa.ts             as pinturas: a camisa com o desenho do clube, o nome e o número, a bola, a grama, a rede, a torcida
 ├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
 ├─ campo.ts              o campinho ao vivo: o desenho dos 22, do árbitro, da bola e do radar, e a câmera
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação

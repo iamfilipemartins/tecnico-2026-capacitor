@@ -74,6 +74,8 @@ export interface OpcoesCena {
   aparencia?(id: Id): Aparencia;
   /** o número de cada ator, pela chave dele */
   numeros?: Record<string, number>;
+  /** o nome nas costas de cada ator, pela chave dele */
+  nomes?: Record<string, string>;
   /** o tamanho do mapa de sombras */
   sombra?: number;
 }
@@ -93,7 +95,7 @@ export function criarCena(rot: Roteiro, op: OpcoesCena): Cena3D {
   // os jogadores
   const pinta = {at: pintarCamisa(op.vestes.at.camisa), def: pintarCamisa(op.vestes.def.camisa), gol: pintarCamisa(op.vestes.gol.camisa)}, caras = rot.atores.map((a, i) => a.id == null ? aparenciaDe(i * 31 + rot.i) : (op.aparencia ?? aparenciaDe)(a.id)), elenco = prepararElenco(rot, CORPO, voo, caras.map(c => c.altura));
   const gente = rot.atores.map((a, i) => {
-    const l = a.papel === "g" ? "gol" : a.papel === "d" ? "def" : "at", v = op.vestes[l], un: Uniforme = {...v, textura: guarda(pinta[l](op.numeros?.[a.k], caras[i].pele)), golaV: v.camisa.golaV, luva: l === "gol" ? "#eef1f3" : undefined};
+    const l = a.papel === "g" ? "gol" : a.papel === "d" ? "def" : "at", v = op.vestes[l], un: Uniforme = {...v, textura: guarda(pinta[l](op.numeros?.[a.k], op.nomes?.[a.k])), corte: v.camisa.corte, luva: l === "gol" ? "#eef1f3" : undefined};
     const j = criarJogador(caras[i], un); j.raiz.scale.multiplyScalar(CORPO); cena.add(j.raiz); livres.push({dispose: j.livrar}); return j;
   });
   const bola = ponha(new SphereGeometry(RB, 32, 24), new MeshStandardMaterial({map: guarda(pintarBola()), roughness: 0.4})); bola.castShadow = true;

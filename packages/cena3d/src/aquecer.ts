@@ -1,5 +1,6 @@
 // O preparo antes do primeiro lance, para a cena abrir na hora: as formas e as pinturas, que são sempre as mesmas, e uma cena
 // de molde, para o renderer deixar prontos os programas da placa de vídeo (enquanto ela existe, eles ficam guardados)
+import {CORTES} from "@jogo/motor/camisa";
 import {montarCobranca} from "@jogo/motor/replay";
 import type {Jogador, Partida} from "@jogo/motor/tipos";
 import {passosDasCamisas, pintarBola, pintarGrama, pintarRede} from "./camisa.ts";
@@ -11,14 +12,14 @@ import {opcoesDoCampo, uniformes} from "./opcoes.ts";
 
 /** os passos do preparo, curtos: quem usa devolve a vez à tela entre um e outro */
 export function passosDoPreparo(): (() => void)[] {
-  const gente = [1, 2, 3, 4].map(i => ({ap: aparenciaDe(i), golaV: i % 2 > 0, luva: i > 2})); return [() => { pintarBola(); }, () => { pintarGrama(); }, () => { pintarRede(); }, ...formas(gente), ...formas(gente, true)];
+  const gente = [1, 2, 3, 4].map(i => ({ap: aparenciaDe(i), corte: i > 3 ? "redonda" as const : CORTES[i - 1], luva: i > 3})); return [() => { pintarBola(); }, () => { pintarGrama(); }, () => { pintarRede(); }, ...formas(gente), ...formas(gente, true)];
 }
 /** as formas de quem começa esta partida (os corpos e as cabeças de perto) e as camisas dos dois times, em passos curtos: feitos com
  *  o jogo já na tela, o primeiro lance não espera por eles */
 export function passosDaPartida(G: {P: readonly Jogador[]}, P: Partida): (() => void)[] {
   const v = opcoesDoCampo(G, P, {proporcao: 1, numero: () => null}), ap = v.aparencia!;
   const camisas = Object.values(v.vestes).map(x => x.camisa);
-  return [...passosDasCamisas(camisas, 256), ...formas((["h", "a"] as const).flatMap(l => P.L[l].on.map(id => { const gol = G.P[id].s === "G"; return {ap: ap(id), golaV: !!v.vestes[gol ? (l === "h" ? "gh" : "ga") : l].camisa.golaV, luva: gol}; })))];
+  return [...passosDasCamisas(camisas, 256), ...formas((["h", "a"] as const).flatMap(l => P.L[l].on.map(id => { const gol = G.P[id].s === "G"; return {ap: ap(id), corte: v.vestes[gol ? (l === "h" ? "gh" : "ga") : l].camisa.corte ?? "redonda", luva: gol}; })))];
 }
 const CORES = {at: ["#cc2222", "#ffffff"] as [string, string], def: ["#2244cc", "#ffffff"] as [string, string], gol: "#e8b923", um: {at: null, def: null}};
 export function cenaDeMolde(proporcao: number): Cena3D {

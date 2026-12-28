@@ -20,7 +20,7 @@ const iO = (o: Osso) => OSSOS.indexOf(o);
 // ---------- a malha: anéis ligados uns aos outros ----------
 export type Peso = [Osso, Osso?, number?];
 export interface Anel {c: [number, number, number]; rx: number; rz: number; w: Peso; n?: number}
-export const ZONAS = ["pele", "calcao", "lista", "meia", "punhoMeia", "chuteira", "sola", "gola", "luva", "cabelo", "olho", "iris", "boca", "sobrancelha", "palpebra", "barba", "faixa"] as const;
+export const ZONAS = ["pele", "calcao", "lista", "meia", "punhoMeia", "chuteira", "sola", "gola", "vivo", "luva", "cabelo", "olho", "iris", "boca", "sobrancelha", "palpebra", "barba", "faixa"] as const;
 export type Zona = typeof ZONAS[number];
 /** o quanto cada parte do corpo é mais larga (1: a medida do atleta médio) */
 export type Largura = Partial<Record<Osso, number>>;
@@ -55,6 +55,11 @@ export class Malha {
     const tampa = (r: Anel, l: number[], vira: boolean) => { const m = this.ponto(...r.c, zona, r.w, uv?.(...r.c)); for (let j = 0; j < seg; j++) if (vira) tri(m, l[j + 1], l[j]); else tri(m, l[j], l[j + 1]); };
     if (ini) tampa(aneis[0], L[0], true);
     if (fim) tampa(aneis[aneis.length - 1], L[L.length - 1], false);
+  }
+  /** uma rede de pontos: filas de baixo para cima, cada uma em volta do corpo (do lado esquerdo dele para a frente) */
+  rede(filas: {w: Peso; p: [number, number, number][]}[], zona: Zona, uv?: (p: [number, number, number]) => [number, number]) {
+    const L = filas.map(({w, p}) => p.map(q => this.ponto(...q, zona, w, uv?.(q))));
+    for (let i = 0; i + 1 < L.length; i++) for (let j = 0; j + 1 < L[i].length; j++) this.idx.push(L[i][j], L[i + 1][j], L[i][j + 1], L[i][j + 1], L[i + 1][j], L[i + 1][j + 1]);
   }
   /** uma bola achatada, com a forma mexida por f */
   bola(c: [number, number, number], r: [number, number, number], zona: Zona | ((x: number, y: number, z: number) => readonly [Zona, number]), w: Peso, sx = 12, sy = 8, f?: (x: number, y: number, z: number) => [number, number, number]) {

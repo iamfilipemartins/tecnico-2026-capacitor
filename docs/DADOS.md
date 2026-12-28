@@ -15,7 +15,7 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 | `PICO`, `HAB_REAL` | auge e características especiais de alguns jogadores (`"nome\|clube"`) |
 | `CHAVES_ANT`, `F_ANT` | migração de jogos salvos muito antigos de outra base (vazias aqui) |
 | `NOMES` | `id` (prefixo do armazenamento), `liga`, `copa`, textos das regras e a descrição do artefato |
-| `UNIFORMES` | opcional: o desenho da camisa 1 por clube (listras, faixa diagonal ou faixas no peito; veja abaixo) |
+| `UNIFORMES` | opcional: o desenho da camisa 1 por clube (listras, faixa diagonal, faixas no peito ou lisa; veja abaixo) |
 | `CALCOES` | opcional: `[calção, meião]` de cada clube com a camisa 1, nas cenas em 3D |
 | `APARENCIA` | opcional: a aparência dos jogadores nas cenas em 3D, por `nome\|clube` do começo do jogo (veja abaixo) |
 
@@ -23,15 +23,15 @@ O conjunto de dados é um módulo com estas exportações (o alias `@dados` apon
 
 Sem desenho em `UNIFORMES`, a camisa do clube é lisa: corpo na cor 1, mangas e gola na cor 2 (como as da base fictícia).
 Com ele, a camisa 1 ganha o desenho do clube, na versão web, no artefato e no app (`Uniforme`, em
-`packages/dados/src/tipos.ts`; as formas saem de `desenhoCamisa`, em `packages/motor/src/consultas.ts`). As medidas são
+`packages/dados/src/tipos.ts`; as formas saem de `packages/motor/src/camisa.ts`). As medidas são
 as do viewBox `0 0 24 24` da camisa, em que o corpo vai de x 6,7 a 17,3 e de y 2,5 a 21,5:
 
 | Campo | O que é |
 |---|---|
-| `t` | `v` listras verticais, `h` listras horizontais, `f` faixa diagonal, `p` faixas no peito |
+| `t` | `v` listras verticais, `h` listras horizontais, `f` faixa diagonal, `p` faixas no peito, `l` lisa (para dizer a cor das mangas e da gola) |
 | `s` | `v` e `h`: `[cor, largura]` que se repetem pelo corpo; `p`: as faixas do peito, de cima para baixo |
-| `b`, `k`, `y` | cor de fundo (`f` e `p`), cor da faixa diagonal (`f`) e onde começam as faixas do peito (`p`) |
-| `m`, `g` | cor das mangas (sem ela, as listras seguem pelas mangas) e cor da gola (sem ela, a cor 2) |
+| `b`, `k`, `y` | cor de fundo (`f`, `p` e `l`), cor da faixa diagonal (`f`) e onde começam as faixas do peito (`p`) |
+| `m`, `g` | cor das mangas (sem ela, as listras seguem pelas mangas) e cor da gola e dos punhos (sem ela, a cor 2) |
 
 ```js
 export const UNIFORMES = {
@@ -40,8 +40,17 @@ export const UNIFORMES = {
 };
 ```
 
-As cores do placar, do cachecol do cabeçalho e da camisa de goleiro continuam saindo das cores 1 e 2. Na prancheta, o
-número fica na cor que se lê no centro do peito e, nas camisas com desenho, ganha um contorno.
+A mesma camisa aparece em todas as telas: `formasDaCamisa` dá o desenho dela em formas de SVG, que a web
+(`apps/web/src/ui/camisa.js`) e o app (`componentes/Camisa.tsx`) só põem na tela, e as cenas em 3D a pintam no corpo.
+
+- **Gola**: redonda, em V ou polo, sempre a mesma em cada clube, escolhida pela sigla.
+- **Número**: só nas costas (nas cenas em 3D, com o nome em cima). Onde há um número na tela (prancheta, campo visto de cima, ficha
+  do jogador, craque do jogo), a camisa aparece de costas; no resto, de frente, com o escudo, que não é o do clube.
+- **Cor do número**: a primeira cor do clube que se lê em tudo o que passa atrás dele, ou branco ou preto. Se nenhuma se lê
+  (listras claras e escuras), uma tarja lisa vai atrás; com a faixa diagonal, as costas ficam lisas.
+- **Listras verticais**: ficam centradas no peito.
+
+As cores do placar, do cachecol do cabeçalho e da camisa de goleiro continuam saindo das cores 1 e 2.
 
 ### Aparência dos jogadores
 
@@ -133,7 +142,7 @@ está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D �
 `packages/cena3d` (three.js), a mesma na web (`apps/web/src/ui/replay3d.js`, com WebGL) e no app
 (`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A aparência de cada jogador é a de
 `APARENCIA` ou, sem ela, sorteada pelo id dele (não retrata ninguém). O calção e as meias da camisa 1 são os de `CALCOES`;
-sem eles, e com a camisa trocada, usam as duas cores da camisa. O número vai só nas costas.
+sem eles, e com a camisa trocada, usam as duas cores da camisa. O nome e o número vão só nas costas.
 
 O 3D é preparado antes do jogo começar (`prepara3D`: a biblioteca, as formas dos corpos e os programas da placa de vídeo).
 Os lances vão na velocidade de um jogo de verdade: uma unidade do campo são 0,68 m, e o tempo da cena em 1x são segundos.

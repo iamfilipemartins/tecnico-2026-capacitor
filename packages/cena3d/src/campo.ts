@@ -96,7 +96,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const semSinal = (c: Corpo) => { if (!c.sinal) return; cena.remove(c.sinal); c.sinal.traverse(o => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } }); c.sinal = null; };
   const corpo = (id: Id, l: Lado, gol: boolean): Corpo => {
     const ja = corpos.get(id); if (ja && ja.gol === gol) return ja; ja?.solta();
-    const k = gol ? (l === "h" ? "gh" : "ga") : l, v = op.vestes[k], ap = cara(id), textura = pinta[k](op.numero(id), ap.pele), j = criarJogador(ap, {...v, textura, golaV: v.camisa.golaV, luva: gol ? "#eef1f3" : undefined}, true);
+    const k = gol ? (l === "h" ? "gh" : "ga") : l, v = op.vestes[k], ap = cara(id), textura = pinta[k](op.numero(id)), j = criarJogador(ap, {...v, textura, corte: v.camisa.corte, luva: gol ? "#eef1f3" : undefined}, true);
     j.raiz.scale.multiplyScalar(E); cena.add(j.raiz);
     const c: Corpo = {id, gol, j, marca: "", sinal: null, mem: criarMemoria(), mao: 0, solta() { semSinal(c); cena.remove(j.raiz); j.livrar(); textura.dispose(); if (corpos.get(id) === c) corpos.delete(id); }}; corpos.set(id, c); return c;
   };

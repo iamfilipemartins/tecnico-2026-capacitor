@@ -34,7 +34,7 @@ export function dadosFicha(p) {
 }
 export function fichaUm(p) {
   const d = dadosFicha(p), xs = temporadasDe(p), clube = p.c === LIVRE ? "sem clube" : nomeC(p.c);
-  let h = `<header class="fh">${p.c !== LIVRE ? `<span class="fh-c">${p.s === "G" ? camisaGoleiro(p.c) : camisa(p.c)}</span>` : ""}<div><h2>${esc(p.n)}</h2><p>${psHTML(p)} ${esc([clube, d.i != null ? d.i + " anos" : "", d.papel].filter(Boolean).join(" · "))}</p></div></header>`;
+  let h = `<header class="fh">${p.c !== LIVRE ? `<span class="fh-c">${p.s === "G" ? camisaGoleiro(p.c, "sw", {numero: p.cam, detalhes: true}) : camisa(p.c, "sw", null, {numero: p.cam, detalhes: true})}</span>` : ""}<div><h2>${esc(p.n)}</h2><p>${psHTML(p)} ${esc([clube, d.i != null ? d.i + " anos" : "", d.papel].filter(Boolean).join(" · "))}</p></div></header>`;
   h += `<div class="fn"><div><small>Overall</small><b>${selo(d.ov)}</b><i>${d.lo}–${d.hi} na temporada</i></div><div><small>Potencial</small><b>${selo(d.pot)}</b><i>${cresceAinda(p) ? "teto ao crescer" : "maior da carreira"}</i></div><div><small>Valor</small><b>${d.val != null ? virg1(d.val) : "–"}</b><i>${d.val != null ? "R$ milhões" : ""}</i></div></div>`;
   h += `<dl class="fd"><dt>Características</dt><dd>${p.hab.length ? esc(p.hab.map(x => `${x} (${HAB_N[x] || x})`).join(", ")) : "nenhuma"}</dd>` +
     (d.ct ? `<dt>Contrato</dt><dd>até ${d.ct}${p.ep ? ` (com ${esc(nomeC(p.ep))})` : ""}</dd>` : "") + (d.sal != null ? `<dt>Salário</dt><dd>${salTxt(d.sal)} (mercado: ${salTxt(d.sm)})</dd>` : `<dt>Salário de mercado</dt><dd>${salTxt(d.sm)}</dd>`) + `</dl>`;

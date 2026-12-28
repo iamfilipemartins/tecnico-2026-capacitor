@@ -4,8 +4,7 @@ import {useState} from "react";
 import {StyleSheet, Text, View} from "react-native";
 import Svg, {Defs, Ellipse, LinearGradient, Path, Rect, Stop} from "react-native-svg";
 import {disp} from "@jogo/motor/engine/nucleo";
-import {capEsc, corGoleiro, corPeito, desenhoCamisa, formacaoDe, nomeCurto} from "@jogo/motor/consultas";
-import {txt} from "@jogo/motor/texto";
+import {capEsc, formacaoDe, nomeCurto} from "@jogo/motor/consultas";
 import type {Id, Jogador, Jogo, Setor} from "@jogo/motor/tipos";
 import {Camisa, CamisaGoleiro, Selo} from "../../componentes";
 import {FIXAS, texto, titulo, useEscuro} from "../../tema";
@@ -36,13 +35,11 @@ function Linhas({w}: {w: number}) {
 
 /** um titular no campo: camisa com o número e o selo de força, e o nome curto embaixo */
 function Titular({G, p, cap}: {G: Jogo; p: Jogador; cap: boolean}) {
-  // o número na cor que se lê no centro do peito; nas camisas com desenho (listras, faixas), com um contorno na cor oposta
-  const gk = p.s === "G", cor = txt(gk ? corGoleiro(G.clube) : corPeito(G.clube)), contorno = !gk && !!desenhoCamisa(G.clube);
+  const op = {s: G.clube, tam: 44, contorno: "rgba(0,0,0,.35)", numero: p.cam};
   return (
     <View style={[estilos.tk, !disp(p) && {opacity: 0.45}]}>
       <View style={estilos.cm}>
-        {gk ? <CamisaGoleiro s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" /> : <Camisa s={G.clube} tam={44} contorno="rgba(0,0,0,.35)" />}
-        {p.cam ? <Text style={[estilos.num, {color: cor}, contorno && {textShadowColor: cor === "#fff" ? "#111" : "#fff", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2}]} maxFontSizeMultiplier={1.3}>{p.cam}</Text> : null}
+        {p.s === "G" ? <CamisaGoleiro {...op} /> : <Camisa {...op} />}
         <View style={estilos.selo}><Selo f={p.f} tam={21} /></View>
       </View>
       <View style={estilos.tn}>
@@ -75,7 +72,6 @@ const estilos = StyleSheet.create({
   fila: {flex: 1, flexDirection: "row", justifyContent: "space-evenly", alignItems: "center"},
   tk: {flexGrow: 0, flexShrink: 1, flexBasis: 96, minWidth: 0, alignItems: "center", gap: 4},
   cm: {width: 44, height: 44},
-  num: {position: "absolute", left: 0, right: 0, top: 18, textAlign: "center", fontFamily: titulo(800), fontSize: 14, lineHeight: 14},
   // selo menor que o das listas (21 de altura): o mesmo, reduzido a partir do canto de cima à direita
   selo: {position: "absolute", top: -7, right: -15},
   tn: {maxWidth: "100%", flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5, backgroundColor: "rgba(0,0,0,.34)"},

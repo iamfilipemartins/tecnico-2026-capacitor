@@ -33,7 +33,7 @@ export function coresCorpo(s: Sigla): [cor: string, peso: number][] {
     add(u.b || c.c1, 1 - alt); const tot = sq.reduce((t, [, a]) => t + a, 0) || 1;
     for (const [cor, a] of sq) add(cor, alt * a / tot);
   } else if (sq.length) { const tot = sq.reduce((t, [, w]) => t + w, 0); for (const [cor, w] of sq) add(cor, w / tot); }
-  else add(c.c1, 1);
+  else add(u.b || c.c1, 1);
   return [...soma].sort((x, y) => y[1] - x[1]);
 }
 

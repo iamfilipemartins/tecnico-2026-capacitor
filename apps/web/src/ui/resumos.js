@@ -60,7 +60,7 @@ export function craqueHTML(j) {
   if (defs) itens.push(["🧤", pl(defs, "defesa difícil", "defesas difíceis")]);
   if (!sofreu && (p.s === "G" || p.s === "D")) itens.push(["", "sem sofrer gol"]);
   if (entrou) itens.push(["", `entrou aos ${entrou[0]}'`]); else if (saiu) itens.push(["", `saiu aos ${saiu[0]}'`]);
-  const camisaC = p.s === "G" ? camisaGoleiro(clube, "sw cqsw") : camisa(clube, "sw cqsw", kitNoJogo(j.h, j.a, clube));
+  const camisaC = p.s === "G" ? camisaGoleiro(clube, "sw cqsw", {numero: p.cam}) : camisa(clube, "sw cqsw", kitNoJogo(j.h, j.a, clube), {numero: p.cam});
   return `<div class="stt cqb"><small class="cql">Craque do jogo</small><div class="cqr">${camisaC}<div class="cqn"><b>${esc(p.n)}</b><span>${psHTML(p)}${esc(nomeC(clube))}</span></div>` +
     `<span class="nt n-${faixaNota(nota)} cqnt" title="nota ${virg(nota.toFixed(1))}"><i aria-hidden="true">★</i>${virg(nota.toFixed(1))}</span></div>` +
     (itens.length ? `<ul class="cqs">${itens.map(([ic, t]) => `<li>${ic ? `<span aria-hidden="true">${ic}</span>` : ""}${esc(t)}</li>`).join("")}</ul>` : "") + `</div>`;

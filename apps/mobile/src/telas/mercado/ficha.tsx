@@ -59,7 +59,7 @@ function Um({G, p}: {G: Jogo; p: Jogador}) {
   return (
     <View>
       <View style={estilos.fh}>
-        {p.c !== LIVRE ? (p.s === "G" ? <CamisaGoleiro s={p.c} tam={56} /> : <Camisa s={p.c} tam={56} />) : null}
+        {p.c !== LIVRE ? (p.s === "G" ? <CamisaGoleiro s={p.c} tam={56} numero={p.cam} /> : <Camisa s={p.c} tam={56} numero={p.cam} />) : null}
         <View style={{flex: 1}}>
           <T v="h2" tam={24}>{p.n}</T>
           <View style={estilos.fhP}><Pos p={p} /><T v="peq" tam={14} muted style={{flexShrink: 1}}>{[clube, d.i != null ? d.i + " anos" : "", d.papel].filter(Boolean).join(" · ")}</T></View>

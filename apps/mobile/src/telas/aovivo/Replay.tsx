@@ -9,14 +9,15 @@ import {memo, useEffect, useMemo, useRef, useState} from "react";
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, ClipPath, Defs, Ellipse, G as Grupo, Path, RadialGradient, Rect, Stop} from "react-native-svg";
 import {cenaNaTela, emSuspense, tempoDaCena, type Festa} from "@jogo/motor/aovivo";
-import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
+import {camisaNaCena} from "@jogo/motor/camisa";
+import {nomeCurto} from "@jogo/motor/consultas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {comoDoGol} from "@jogo/motor/narrador";
 import {BOLA, CAMPO, DESENHO, alturaNoDesenho, cameraCena, estufaCena, inicioDaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
-import {nomeC, txt} from "@jogo/motor/texto";
+import {nomeC} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
-import {Camisa} from "../../componentes";
+import {CamisaDe} from "../../componentes";
 import {texto, titulo, useCores} from "../../tema";
 import {vv} from "./estado";
 import {pularReplay} from "./relogio";
@@ -26,8 +27,6 @@ import {PARADAS} from "./paradas";
 type Rep = NonNullable<Festa["rep"]>;
 // o que aparece na cena quando a jogada se resolve
 const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!", linha: "TIROU!"} as const;
-const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z";
-const MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
 /** o contorno das camisas no gramado (também no campinho ao vivo) */
 export const TRACO = "rgba(0,0,0,.45)";
 const {esc: ESC, larg: LARG, alt: ALT} = DESENHO, FUNDO = CAMPO.fundo, nativo = Platform.OS !== "web";
@@ -35,19 +34,6 @@ const {esc: ESC, larg: LARG, alt: ALT} = DESENHO, FUNDO = CAMPO.fundo, nativo = 
 const LINHAS = `M0 0H100V${FUNDO}H0ZM20.35 0V24.26H79.65V0M36.53 0V8.09H63.47V0M39.24 24.26A13.46 13.46 0 0 0 60.76 24.26M36.54 ${FUNDO}A13.46 13.46 0 0 1 63.46 ${FUNDO}M0 1.5A1.5 1.5 0 0 0 1.5 0M98.5 0A1.5 1.5 0 0 0 100 1.5`;
 const FD = -CAMPO.rede, REDE = Array.from({length: 8}, (_, i) => `M${(45.82 + i * 1.2).toFixed(2)} ${FD}V0`).join("") + [1, 2, 3].map(k => `M44.62 ${(FD * k / 4).toFixed(2)}H55.38`).join("");
 const PathAnimado = Animated.createAnimatedComponent(Path);
-
-/** camisa lisa nas cores dadas (o visitante de camisa trocada) ou a de goleiro (faixa no peito); também no campinho ao vivo */
-export const CamisaCores = memo(function CamisaCores({tam, corpo, mangas, gola, faixa}: {tam: number; corpo: string; mangas: string; gola: string; faixa?: boolean}) {
-  return (
-    <Svg width={tam} height={tam} viewBox="0 0 24 24" accessible={false}>
-      <Path d={CAM} fill={corpo} />
-      <Path d={MANGAS} fill={mangas} />
-      {faixa ? <Path d="M6.7 12h10.6v2.2H6.7Z" fill={mangas} /> : null}
-      <Path d="M8.6 2.5Q12 4.7 15.4 2.5" fill="none" stroke={gola} strokeWidth={1.6} />
-      <Path d={CAM} fill="none" stroke={TRACO} strokeWidth={0.9} />
-    </Svg>
-  );
-});
 
 // a bola: o desenho do motor (BOLA), como na versão web (bolaSVG em replay.js). Um id por bola (na versão web do app, todos
 // os SVG ficam na mesma página)
@@ -157,16 +143,12 @@ const Cena = memo(function Cena({G, P, rep, suspense}: {G: Jogo; P: Partida; rep
     return {numeros, nomes};
   }, [rot, G, citaGoleiro]);
   const ator = ({a, x, y}: {a: AtorCena; x: Animated.AnimatedInterpolation<number>; y: Animated.AnimatedInterpolation<number>}) => {
-    const gk = a.papel === "g", lado = a.papel === "d" || gk ? "def" : "at", um = gk ? null : rot.cores.um[lado], p = a.id != null ? G.P[a.id] : null;
-    const tinta = txt(gk ? rot.cores.gol : um ? corPeito(um) : rot.cores[lado][0]), borda = !!um && !!desenhoCamisa(um), tam = 7.4 * u;
+    const gk = a.papel === "g", p = a.id != null ? G.P[a.id] : null, tam = 7.4 * u;
     const nome = p && (a.papel === "a" || a.papel === "b" || (gk && citaGoleiro)) ? nomeCurto(p.n) : "";
     return (
       <Animated.View key={a.k} style={[estilos.ator, {width: tam, height: tam, transform: [{translateX: x}, {translateY: y}]}]}>
         <View style={{position: "absolute", left: 0.8 * u, top: 6.55 * u, width: 5.8 * u, height: 1.9 * u, borderRadius: u, backgroundColor: "rgba(0,0,0,.2)"}} />
-        {gk ? <CamisaCores tam={tam} corpo={rot.cores.gol} mangas={escurecer(rot.cores.gol, 0.72)} gola={rot.cores.def[0]} faixa />
-          : um ? <Camisa s={um} tam={tam} contorno={TRACO} />
-          : <CamisaCores tam={tam} corpo={rot.cores[lado][0]} mangas={rot.cores[lado][1]} gola={rot.cores[lado][1]} />}
-        {p?.cam ? <Text maxFontSizeMultiplier={1} style={[estilos.num, {top: 2.85 * u, fontSize: 3.4 * u, lineHeight: 3.9 * u, color: tinta}, borda && {textShadowColor: tinta === "#fff" ? "#111" : "#fff", textShadowRadius: 0.45 * u}]}>{p.cam}</Text> : null}
+        <CamisaDe c={camisaNaCena(rot.cores, gk ? "gol" : a.papel === "d" ? "def" : "at")} tam={tam} contorno={TRACO} numero={p?.cam} />
         {nome ? (
           <View style={{position: "absolute", left: -11.3 * u, width: 30 * u, top: (gk && !inv ? -4.1 : 7.9) * u, alignItems: "center"}}>
             <Text numberOfLines={1} maxFontSizeMultiplier={1} style={[estilos.nome, {fontSize: 3.1 * u, lineHeight: 3.7 * u}]}>{nome}</Text>
@@ -235,7 +217,6 @@ const estilos = StyleSheet.create({
   rep: {marginBottom: 16, backgroundColor: "#0f3b25", borderRadius: 18, overflow: "hidden"},
   quadro: {width: "100%", overflow: "hidden"},
   ator: {position: "absolute", left: 0, top: 0},
-  num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
   nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2.5},
   gol: {position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center"},
   golTxt: {fontFamily: titulo(800), letterSpacing: 6, color: "#ffd400", textShadowColor: "rgba(0,0,0,.55)", textShadowOffset: {width: 0, height: 3}, textShadowRadius: 6},

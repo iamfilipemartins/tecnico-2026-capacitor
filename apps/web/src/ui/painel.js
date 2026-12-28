@@ -2,7 +2,6 @@
 import {vibrar} from "@plataforma";
 import {ESTADIOS, FINAL_COPA, NOMES} from "@dados";
 import {G, S} from "../estado.js";
-import {CLUBES} from "@jogo/motor/data/base";
 import {FORM, MOT, compAtual, disp, elenco, escalarAuto, faixaDe, faixaSobe, idadeEm, lesionado, semanasFora, suspenso} from "@jogo/motor/engine/nucleo";
 import {EST, estDe} from "@jogo/motor/engine/estrategia";
 import {ladoDe} from "@jogo/motor/engine/rodada";
@@ -14,8 +13,8 @@ import {virg1} from "@jogo/motor/engine/propostas";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {inicioDaCena} from "@jogo/motor/replay";
-import {$, SETORES, camisa, camisaGoleiro, corGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
-import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
+import {$, SETORES, camisa, camisaGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
+import {esc, lum, nomeC} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
 import {abrirCena, atrasarFesta, cenaNaTela, deixa, emSuspense, festa, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
 import {PARADAS} from "./campinho.js";
@@ -25,7 +24,7 @@ import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
-import {conta, corPeito, desenhoCamisa, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
+import {conta, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
 
 // público e renda do jogo (tela do fim da partida)
 // público e renda no fim do jogo: os dois números, a ocupação do estádio e o porquê do público
@@ -106,9 +105,7 @@ export function replayNaTela(P) {
   const abre = () => {
     const desde = tempoDaCena(r, performance.now());
     if (tem3D()) { cenaViva = cena3D(el, G, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar}); return; }
-    // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
-    const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
-    el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape, grito});
+    el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, rodape, grito});
     cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde, aoGol: vibrar});
   }, chegando = chegando3D();
   if (!chegando) return abre();
@@ -142,12 +139,11 @@ export const LINHAS_CAMPO = `<svg class="cal" viewBox="0 0 100 118" preserveAspe
 // nome curto (campinho e cobradores): "Juan Rios" vira "J. Rios"; sobrenome longo fica sozinho
 export {nomeCurto, conta};
 export function campinhoHTML(ids) {
-  // o número na cor que se lê no centro do peito; nas camisas com desenho, com um contorno na cor oposta
-  const cor = txt(corPeito(G.clube)), sombra = desenhoCamisa(G.clube) ? `;text-shadow:${[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => `${x}px ${y}px 0 ${cor === "#fff" ? "#111" : "#fff"}`).join(",")}` : "", por = {G: [], D: [], M: [], A: []};
+  const por = {G: [], D: [], M: [], A: []};
   for (const id of ids) por[G.P[id].s]?.push(G.P[id]);
   const curto = nomeCurto;
-  const tk = p => { const gk = p.s === "G", k = gk ? corGoleiro(G.clube) : null;
-    return `<div class="tk${disp(p) ? "" : " off"}${gk ? " gk" : ""}"><span class="cm">${gk ? camisaGoleiro(G.clube, "tc") : camisa(G.clube, "tc")}${p.cam ? `<i style="color:${gk ? txt(k) : cor + sombra}">${p.cam}</i>` : ""}${selo(p.f)}</span><span class="tn">${capEsc() === p.id ? '<b class="cap" title="capitão">C</b>' : ""}${esc(curto(p.n))}</span></div>`; };
+  const tk = p => { const gk = p.s === "G", op = {numero: p.cam};
+    return `<div class="tk${disp(p) ? "" : " off"}${gk ? " gk" : ""}"><span class="cm">${gk ? camisaGoleiro(G.clube, "tc", op) : camisa(G.clube, "tc", null, op)}${selo(p.f)}</span><span class="tn">${capEsc() === p.id ? '<b class="cap" title="capitão">C</b>' : ""}${esc(curto(p.n))}</span></div>`; };
   const filas = ["A", "M", "D", "G"].map(s => `<div class="fila">${por[s].map(tk).join("")}</div>`).join("");
   return `<div class="campinho" role="img" aria-label="${esc(ids.length ? `Em campo, ${formacaoDe(ids)}: ${ids.map(id => G.P[id].n).join(", ")}` : "Ninguém escalado")}">${LINHAS_CAMPO}${ids.length ? filas : '<p class="vazio">Escolha os titulares na lista abaixo.</p>'}</div>`;
 }

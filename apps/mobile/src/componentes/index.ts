@@ -9,7 +9,7 @@ export {Seletor, type Opcao} from "./Seletor";
 export {Detalhes} from "./Detalhes";
 export {Pos, corSetor, comAlfa} from "./Pos";
 export {Selo} from "./Selo";
-export {Camisa, CamisaGoleiro} from "./Camisa";
+export {Camisa, CamisaDe, CamisaGoleiro} from "./Camisa";
 export {Placar} from "./Placar";
 export {Barra} from "./Barra";
 export {Grama} from "./Grama";

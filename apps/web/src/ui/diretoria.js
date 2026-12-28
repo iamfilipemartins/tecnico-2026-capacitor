@@ -47,7 +47,7 @@ export function dirHTML() {
 // um clube que oferece o cargo: camisa, divisão, posição, força do time e caixa
 export function ofertaClube(s) {
   const d = divDe(G, s), p = posAtual(G, s);
-  return `<div class="ofc"><span class="ofc-c">${camisa(s)}</span><span class="nm"><b>${esc(nomeC(s))}</b><small>Série ${d}${(G.tab?.[s]?.j || 0) ? ` · ${p}º lugar` : ""} · força ${virg1(forcaTime(G, s))} · caixa de ${reais(G.cx[s] ?? 0)}</small></span><button type="button" class="pri" data-assume="${s}">Assumir</button></div>`;
+  return `<div class="ofc"><span class="ofc-c">${camisa(s, "sw", null, {detalhes: true})}</span><span class="nm"><b>${esc(nomeC(s))}</b><small>Série ${d}${(G.tab?.[s]?.j || 0) ? ` · ${p}º lugar` : ""} · força ${virg1(forcaTime(G, s))} · caixa de ${reais(G.cx[s] ?? 0)}</small></span><button type="button" class="pri" data-assume="${s}">Assumir</button></div>`;
 }
 // demitido: a escolha do clube novo (o jogo só continua depois dela)
 export function pDem() {

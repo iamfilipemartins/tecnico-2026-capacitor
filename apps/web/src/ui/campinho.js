@@ -9,11 +9,13 @@ import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, quadroDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {msPorMinuto, ritmoDaDeixa} from "@jogo/motor/aovivo";
-import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
+import {camisaNaCena} from "@jogo/motor/camisa";
+import {nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
 import {$} from "./base.js";
 import {campo3D, levando3D, noCampo3D, pode3D} from "./campinho3d.js";
-import {bolaDefs, bolaSVG, camisa, corTxt} from "./replay.js";
+import {camisaEm, recorte} from "./camisa.js";
+import {bolaDefs, bolaSVG} from "./replay.js";
 import {tem3D} from "./replay3d.js";
 
 const {larg: W, alt: H} = CAMPINHO, ESCALA = .62;
@@ -37,7 +39,7 @@ function linhas() {
 export function campinhoHTML() {
   if (!campinhoLigado()) return "";
   return `<div class="cpv" id="vivoCampo" aria-hidden="true"><svg viewBox="-3 -3 ${W + 6} ${H + 6}">` +
-    `<defs><clipPath id="cpCam"><path d="M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z"/></clipPath>${bolaDefs("cpBola")}</defs>${linhas()}` +
+    `<defs>${recorte("cpCam")}${bolaDefs("cpBola")}</defs>${linhas()}` +
     `<g class="cpj"></g><g class="cpb"><g transform="scale(${Math.round(.95 / DESENHO.bola * 1e4) / 1e4})">${bolaSVG("cpBola")}</g></g></svg><div class="cptr" hidden></div><div class="cpav" hidden></div></div>`;
 }
 // as marcas dos lances dos últimos minutos, sobre a cabeça do jogador
@@ -46,13 +48,10 @@ const MARCA = {
   vm: `<rect x="-.75" y="-4.6" width="1.5" height="2.1" rx=".2" fill="#e03b3b" stroke="#0005" stroke-width=".15"/>`,
   les: `<path d="M-.35-4.8h.7v.75h.75v.7h-.75v.75h-.7v-.75h-.75v-.7h.75Z" fill="#e03b3b" stroke="#fff" stroke-width=".18"/>`,
   ent: `<path d="M0-5 1-3.5H-1Z" fill="#5fd38a" stroke="#0005" stroke-width=".15"/>`};
-// o desenho de um jogador: a camisa (do goleiro, ou do time, com as listras da camisa 1) e o número
+// o desenho de um jogador: a camisa (do goleiro, ou do time) de costas, com o número
 function jogadorSVG(P, j, cores) {
-  const gk = j.s === "G", papel = gk ? "g" : j.l === "h" ? "a" : "d", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h;
-  const um = j.l === "h" ? c.um.at : c.um.def, d = !gk && um ? desenhoCamisa(um) : null, p = G.P[j.id];
-  const tinta = corTxt(gk ? c.gol : d && corPeito(um) || (j.l === "h" ? c.at : c.def)[0]);
-  const borda = d ? ` style="paint-order:stroke;stroke:${tinta === "#fff" ? "#111" : "#fff"};stroke-width:.7px"` : "";
-  return `<g transform="scale(${ESCALA})">${camisa(papel, c, d, "cpCam")}${p?.cam ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(p.cam)}</text>` : ""}</g>`;
+  const gk = j.s === "G", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h;
+  return `<g transform="scale(${ESCALA})">${camisaEm(camisaNaCena(c, gk ? "gol" : j.l === "h" ? "at" : "def"), G.P[j.id]?.cam, "cpCam")}</g>`;
 }
 // a tarja da substituição: o nome de quem entra e o de quem sai, uma linha para cada troca, com a cor do time
 function tarja(raiz, P, parada) {

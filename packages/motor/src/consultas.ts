@@ -15,6 +15,8 @@ import {reais, virg1} from "./engine/propostas.ts";
 // ---------- números e textos ----------
 /** "1 jogo", "3 jogos" */
 export const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** o nome nas costas da camisa: inteiro, se couber, ou o último */
+export const nomeNaCamisa = (n: string): string => (n.length <= 14 ? n : n.split(" ").filter(Boolean).at(-1) ?? n).toUpperCase();
 /** nome curto para o campinho e listas apertadas: "J. Silva", ou só o sobrenome se for longo */
 export const nomeCurto = (n: string) => { const w = n.split(" ").filter(Boolean), u = w[w.length - 1]; return n.length <= 9 || w.length < 2 ? n : u.length <= 7 ? `${w[0][0]}. ${u}` : u; };
 /** número com vírgula decimal */
@@ -59,29 +61,19 @@ export function desenhoCamisa(s: Sigla): {fundo?: string; pecas: PecaCamisa[]; f
   if ((u.t === "v" || u.t === "h") && sq.length) {
     // listras do começo ao fim do corpo (v: de x 6,7 a 17,3; h: de y 2,5 a 21,5), um pouco sobrepostas para não abrir fresta
     const [ini, fim] = u.t === "v" ? [6.7, 17.3] : [2.5, 21.5];
-    for (let p = ini, i = 0; p < fim; i++) { const [cor, w] = sq[i % sq.length]; pecas.push(u.t === "v" ? {x: arred(p), y: 2, w: arred(w + .02), h: 20, cor} : {x: 1, y: arred(p), w: 22, h: arred(w + .02), cor}); p += w; }
+    // as da última listra, quando ela não é da cor da primeira, sobram metade de cada lado: o desenho fica no meio do peito
+    let p0 = ini; if (u.t === "v") { let p = ini, i = 0; for (; p < fim - .01; i++) p += sq[i % sq.length][1]; const [cor, w] = sq[(i - 1) % sq.length]; if (cor !== sq[0][0]) { p0 = ini + w / 2; pecas.push({x: ini, y: 2, w: arred(w / 2 + .02), h: 20, cor}); } }
+    for (let p = p0, i = 0; p < fim - .01; i++) { const [cor, w] = sq[i % sq.length]; pecas.push(u.t === "v" ? {x: arred(p), y: 2, w: arred(w + .02), h: 20, cor} : {x: 1, y: arred(p), w: 22, h: arred(w + .02), cor}); p += w; }
   } else if (u.t === "p") {
     let y = u.y ?? 9.6;
     for (const [cor, a] of sq) { pecas.push({x: 1, y: arred(y), w: 22, h: arred(a + .02), cor}); y += a; }
   }
-  return {fundo: u.t === "f" || u.t === "p" ? u.b || c.c1 : undefined, pecas, faixa: u.t === "f" ? {d: "M18.4 2.2 5.6 21.8", cor: u.k || c.c2, larg: 3.3} : undefined,
+  return {fundo: u.t === "f" || u.t === "p" || u.t === "l" ? u.b || c.c1 : undefined, pecas, faixa: u.t === "f" ? {d: "M18.4 2.2 5.6 21.8", cor: u.k || c.c2, larg: 3.3} : undefined,
     mangas: u.m, gola: u.g || c.c2};
 }
 /** a aparência do jogador nas cenas em 3D, na base (null: não está lá), pelo nome e o clube de origem: vale para jogos já salvos e
  *  acompanha quem muda de clube */
 export const aparenciaDaBase = (p: Pick<Jogador, "n" | "c" | "on" | "oc">): string | null => APARENCIA[`${p.on ?? p.n}|${p.oc ?? p.c}`] ?? null;
-/** cor no centro do peito da camisa 1, onde fica o número na prancheta (para escolher a cor do número) */
-export function corPeito(s: Sigla): string {
-  const u = UNIFORMES[s], c = CLUBES[s];
-  if (!c) return "#9aa3ad";
-  if (!u) return c.c1;
-  if (u.t === "f") return u.k || c.c2;
-  const sq = u.s || [], alvo = u.t === "v" ? 12 : 13.6;
-  if (u.t === "p") { let y = u.y ?? 9.6; for (const [cor, a] of sq) { if (alvo >= y && alvo < y + a) return cor; y += a; } return u.b || c.c1; }
-  if (!sq.length) return c.c1;
-  for (let p = u.t === "v" ? 6.7 : 2.5, i = 0; ; i++) { const [cor, w] = sq[i % sq.length]; if (alvo < p + w) return cor; p += w; }
-}
-
 // ---------- jogadores ----------
 /** "4-4-2" (com o número de goleiros quando não é um) */
 export function formacaoDe(G: Jogo, ids: Id[]) {

@@ -12,15 +12,15 @@ import Svg, {Circle, Path, Rect} from "react-native-svg";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, quadroDaDeixa, quadroDepois, quadroDoCampo, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
 import {msPorMinuto, type Deixa, type Parada} from "@jogo/motor/aovivo";
-import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consultas";
+import {camisaNaCena} from "@jogo/motor/camisa";
+import {nomeCurto} from "@jogo/motor/consultas";
 import {coresDaCena, type BolaParada} from "@jogo/motor/replay";
-import {txt} from "@jogo/motor/texto";
 import type {Id, Jogo, Lado, Partida} from "@jogo/motor/tipos";
-import {Camisa} from "../../componentes";
+import {CamisaDe} from "../../componentes";
 import {texto, titulo} from "../../tema";
 import {vv} from "./estado";
 import {Quadro3DCampo} from "./Campo3D";
-import {BolaDesenho, CamisaCores, TRACO} from "./Replay";
+import {BolaDesenho, TRACO} from "./Replay";
 import {tem3D} from "./Replay3D";
 import {PARADAS} from "./paradas";
 import {abreJa, pularTroca} from "./relogio";
@@ -67,16 +67,11 @@ interface Pos {x: Animated.Value; y: Animated.Value}
 /** um jogador: a camisa (do goleiro, ou do time, com o desenho da camisa 1), o número, a marca do lance e, com a bola, o
  *  nome. Fica em (0, 0) e anda pelas transformações */
 const Jogador = memo(function Jogador({G, j, pos, cores, u, nome}: {G: Jogo; j: NoCampo; pos: Pos; cores: Record<Lado, Cores>; u: number; nome: string}) {
-  const gk = j.s === "G", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h, lado = j.l === "h" ? "at" : "def";
-  const um = gk ? null : c.um[lado], cor = c[lado], p = G.P[j.id], tam = 7.4 * ESCALA * u;
-  const tinta = txt(gk ? c.gol : um ? corPeito(um) : cor[0]), borda = !!um && !!desenhoCamisa(um);
+  const gk = j.s === "G", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h, tam = 7.4 * ESCALA * u;
   return (
     <Animated.View style={[estilos.no, {opacity: j.marca === "vm" ? 0.55 : 1, transform: [{translateX: pos.x}, {translateY: pos.y}]}]}>
       <View style={{position: "absolute", left: -tam / 2, top: -4 * ESCALA * u, width: tam, height: tam}}>
-        {gk ? <CamisaCores tam={tam} corpo={c.gol} mangas={escurecer(c.gol, 0.72)} gola={c.def[0]} faixa />
-          : um ? <Camisa s={um} tam={tam} contorno={TRACO} />
-          : <CamisaCores tam={tam} corpo={cor[0]} mangas={cor[1]} gola={cor[1]} />}
-        {p?.cam ? <Text maxFontSizeMultiplier={1} style={[estilos.num, {top: 2.85 * ESCALA * u, fontSize: 3.4 * ESCALA * u, lineHeight: 3.9 * ESCALA * u, color: tinta}, borda && {textShadowColor: tinta === "#fff" ? "#111" : "#fff", textShadowRadius: 0.3 * u}]}>{p.cam}</Text> : null}
+        <CamisaDe c={camisaNaCena(c, gk ? "gol" : j.l === "h" ? "at" : "def")} tam={tam} contorno={TRACO} numero={G.P[j.id]?.cam} />
       </View>
       {j.marca ? (
         <View style={{position: "absolute", left: -1.5 * u, top: -5.2 * u}}>
@@ -237,7 +232,6 @@ const estilos = StyleSheet.create({
   cam: {fontFamily: texto(600), fontSize: 12, lineHeight: 16, color: "#b9cabf", fontVariant: ["tabular-nums"]},
   quemNome: {flexShrink: 1, fontFamily: titulo(700), fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "#fff"},
   no: {position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "visible"},
-  num: {position: "absolute", left: 0, right: 0, textAlign: "center", fontFamily: titulo(800), textShadowOffset: {width: 0, height: 0}},
   nome: {textAlign: "center", fontFamily: titulo(700), letterSpacing: 0.1, color: "#fff", textShadowColor: "rgba(0,0,0,.8)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 2},
   bola: {position: "absolute", backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 1, shadowOffset: {width: 0, height: 0.5}, elevation: 1}
 });

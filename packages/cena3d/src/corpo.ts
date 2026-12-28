@@ -4,41 +4,15 @@
 import {Bone, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, type DataTexture} from "three";
 import type {Aparencia, Porte} from "./aparencia.ts";
 import {malhaCabeca} from "./cabeca.ts";
-import {an, LUGAR, Malha, OSSOS, ZONAS, type Largura, type Osso, type Zona} from "./malha.ts";
+import {an, LUGAR, Malha, OSSOS, ZONAS, type Osso, type Zona} from "./malha.ts";
+import type {Corte} from "@jogo/motor/camisa";
+import {LARGURA, malhaCamisa, poeGola} from "./tronco.ts";
 
 export {PERNA} from "./malha.ts";
-// a camisa: a frente, as costas (cada uma com a sua metade da textura) e as mangas. A textura (camisa.ts): a frente em u de
-// 0 a FAIXA, as costas até 2×FAIXA e as mangas no resto; v de cima (0) para baixo (1)
-export const FAIXA = 0.40625;
-export const TOPO = 1.5, BARRA = 0.875, MEIA = 0.205;
-/** a ponta da gola em V (m, a partir do chão) e a metade da largura dela em cima: a pintura da camisa abre ali */
-export const DECOTE = {y: 1.462, meia: 0.058} as const;
-/** o quanto cada porte alarga ou estreita cada parte do corpo */
-const LARGURA: Record<Porte, Largura> = {medio: {}, magro: {pescoco: 0.93, peito: 0.95, coluna: 0.93, quadril: 0.95, ombroE: 0.9, ombroD: 0.9, cotoveloE: 0.92, cotoveloD: 0.92, coxaE: 0.93, coxaD: 0.93, joelhoE: 0.95, joelhoD: 0.95},
-  forte: {pescoco: 1.12, peito: 1.07, coluna: 1.07, quadril: 1.05, ombroE: 1.14, ombroD: 1.14, cotoveloE: 1.11, cotoveloD: 1.11, coxaE: 1.08, coxaD: 1.08, joelhoE: 1.06, joelhoD: 1.06}};
-function malhaCamisa(porte: Porte, leve: boolean) {
-  const m = new Malha(leve, LARGURA[porte]), v = (y: number) => Math.max(0.01, Math.min(0.99, (TOPO - y) / (TOPO - BARRA))), h = (x: number) => Math.max(0.01, Math.min(0.99, 0.5 + x / (2 * MEIA)));
-  const T = [
-    an(0, 0.875, 0, 0.203, 0.143, ["quadril"], 2.3), an(0, 0.9, 0, 0.198, 0.14, ["quadril"], 2.3), an(0, 0.96, 0, 0.183, 0.13, ["quadril", "coluna", 0.3], 2.3), an(0, 1.03, 0.003, 0.169, 0.119, ["quadril", "coluna", 0.7], 2.3),
-    an(0, 1.1, 0.006, 0.16, 0.112, ["coluna"], 2.3), an(0, 1.17, 0.006, 0.165, 0.115, ["coluna", "peito", 0.4], 2.3), an(0, 1.24, 0.006, 0.174, 0.121, ["coluna", "peito", 0.8], 2.35), an(0, 1.31, 0.006, 0.183, 0.126, ["peito"], 2.4),
-    an(0, 1.37, 0.002, 0.189, 0.122, ["peito"], 2.4), an(0, 1.405, -0.003, 0.187, 0.115, ["peito"], 2.35), an(0, 1.435, -0.006, 0.176, 0.105, ["peito"], 2.25), an(0, 1.46, -0.009, 0.152, 0.094, ["peito"], 2.15), an(0, 1.48, -0.011, 0.122, 0.084, ["peito"], 2.05), an(0, 1.497, -0.012, 0.092, 0.074, ["peito"]), an(0, 1.51, -0.012, 0.066, 0.063, ["peito"])
-  ];
-  m.tubo(T, 26, "pele", {de: 0, ate: Math.PI, uv: (x, y) => [h(x) * FAIXA, v(y)]});
-  m.tubo(T, 26, "pele", {de: Math.PI, ate: Math.PI * 2, uv: (x, y) => [FAIXA + h(-x) * FAIXA, v(y)]});
-  for (const [s, o] of [[1, "ombroE"], [-1, "ombroD"]] as const) {
-    const M = [an(s * 0.158, 1.459, -0.007, 0.012, 0.018, ["peito", o, 0.5]), an(s * 0.163, 1.456, -0.007, 0.027, 0.036, ["peito", o, 0.55]), an(s * 0.17, 1.446, -0.007, 0.043, 0.053, ["peito", o, 0.65]), an(s * 0.177, 1.428, -0.007, 0.055, 0.065, ["peito", o, 0.78]), an(s * 0.184, 1.4, -0.007, 0.063, 0.071, ["peito", o, 0.9]), an(s * 0.191, 1.36, -0.007, 0.065, 0.071, [o]), an(s * 0.197, 1.32, -0.007, 0.065, 0.07, [o]),
-      an(s * 0.203, 1.27, -0.008, 0.067, 0.071, [o]), an(s * 0.208, 1.21, -0.009, 0.07, 0.074, [o]), an(s * 0.208, 1.205, -0.009, 0.062, 0.066, [o])];
-    m.tubo(M, 22, "pele", {ini: true, uv: (x, y, z) => [2 * FAIXA + (1 - 2 * FAIXA) * Math.max(0.04, Math.min(0.96, 0.5 + z / 0.16)), v(1.5 - (1.47 - y) * 2)]});
-  }
-  return m;
-}
 // o resto do corpo: o pescoço, a gola, os braços, as mãos (ou as luvas), o calção, as pernas, as meias e as chuteiras
-function malhaCorpo(luvas: boolean, golaV: boolean, porte: Porte, leve: boolean) {
+function malhaCorpo(luvas: boolean, corte: Corte, porte: Porte, leve: boolean) {
   const m = new Malha(leve, LARGURA[porte]);
-  m.tubo([an(0, 1.46, -0.014, 0.074, 0.064, ["peito"]), an(0, 1.5, -0.014, 0.058, 0.056, ["peito", "pescoco", 0.5]), an(0, 1.54, -0.008, 0.0505, 0.053, ["pescoco"]), an(0, 1.6, -0.004, 0.0495, 0.055, ["pescoco", "cabeca", 0.7]), an(0, 1.622, 0.002, 0.047, 0.052, ["cabeca"]), an(0, 1.65, 0.012, 0.036, 0.038, ["cabeca"])], 16, "pele");
-  m.tubo([an(0, 1.503, -0.01, 0.078, 0.07, ["peito"]), an(0, 1.52, -0.011, 0.07, 0.066, ["peito"]), an(0, 1.525, -0.011, 0.063, 0.06, ["peito"]), an(0, 1.508, -0.01, 0.06, 0.056, ["peito"])], leve ? 24 : 28, "gola",
-    // a gola em V desce na frente, por cima do peito
-    golaV ? {mexe: (x, y, z) => { const k = z > 0 ? Math.max(0, 1 - Math.abs(x) / DECOTE.meia) : 0; return [x, y - (1.514 - DECOTE.y) * k, z + 0.024 * k]; }} : undefined);
+  poeGola(m, corte);
   // o calção: a cintura e as duas pernas dele, largas, com a barra solta na metade da coxa
   m.tubo([an(0, 0.74, -0.002, 0.02, 0.03, ["quadril"], 2.4), an(0, 0.765, -0.002, 0.035, 0.052, ["quadril"], 2.4), an(0, 0.8, -0.003, 0.055, 0.072, ["quadril"], 2.6), an(0, 0.845, -0.005, 0.12, 0.094, ["quadril"], 2.6), an(0, 0.885, -0.005, 0.166, 0.108, ["quadril"], 2.3), an(0, 0.93, -0.004, 0.164, 0.114, ["quadril"], 2.3), an(0, 1, 0, 0.158, 0.11, ["quadril", "coluna", 0.4], 2.3)], 24, "calcao");
   for (const [s, E] of [[1, "E"], [-1, "D"]] as const) {
@@ -72,16 +46,16 @@ function malhaCorpo(luvas: boolean, golaV: boolean, porte: Porte, leve: boolean)
 }
 
 // ---------- as cores e o jogador ----------
-export interface Uniforme {textura: DataTexture; calcao: string; /** a lista do lado do calção */ lista?: string; meia: string; /** a barra e as listras do meião */ punho?: string; gola: string; golaV?: boolean; luva?: string}
+export interface Uniforme {textura: DataTexture; calcao: string; /** a lista do lado do calção */ lista?: string; meia: string; /** a barra e as listras do meião */ punho?: string; gola: string; /** a borda de dentro da gola */ vivo?: string; corte?: Corte; luva?: string}
 
 const guardadas = new Map<string, {g: BufferGeometry; zona: number[]; tom: number[]}>();
 function malha(ch: string, faz: () => Malha) { let v = guardadas.get(ch); if (!v) { const m = faz(); v = {g: m.geometria(), zona: m.zona, tom: m.tom}; guardadas.set(ch, v); } return v; }
-const corpoDe = (luva: boolean, golaV: boolean, porte: Porte, leve: boolean) => malha(`corpo${luva}${golaV}${porte}${leve}`, () => malhaCorpo(luva, golaV, porte, leve)), camisaDe = (porte: Porte, leve: boolean) => malha(`camisa${porte}${leve}`, () => malhaCamisa(porte, leve));
+const corpoDe = (luva: boolean, corte: Corte, porte: Porte, leve: boolean) => malha(`corpo${luva}${corte}${porte}${leve}`, () => malhaCorpo(luva, corte, porte, leve)), camisaDe = (porte: Porte, corte: Corte, leve: boolean) => malha(`camisa${porte}${corte}${leve}`, () => malhaCamisa(porte, corte, leve));
 const cabecaDe = (a: Aparencia, leve: boolean) => malha(`cabeca${a.cabelo}${a.barba}${a.faixa}${leve}`, () => malhaCabeca(a.cabelo, a.barba, a.faixa, leve));
 /** as formas de que estes jogadores precisam, uma função para cada: feitas aos poucos antes da primeira cena, ela abre na hora */
-export function formas(gente: readonly {ap: Aparencia; golaV: boolean; luva: boolean}[], leve = false): (() => void)[] {
+export function formas(gente: readonly {ap: Aparencia; corte: Corte; luva: boolean}[], leve = false): (() => void)[] {
   const l = new Map<string, () => void>();
-  for (const {ap, golaV, luva} of gente) { l.set(`a${ap.porte}`, () => { camisaDe(ap.porte, leve); }); l.set(`b${luva}${golaV}${ap.porte}`, () => { corpoDe(luva, golaV, ap.porte, leve); }); l.set(`c${ap.cabelo}${ap.barba}${ap.faixa}`, () => { cabecaDe(ap, leve); }); }
+  for (const {ap, corte, luva} of gente) { l.set(`a${ap.porte}${corte}`, () => { camisaDe(ap.porte, corte, leve); }); l.set(`b${luva}${corte}${ap.porte}`, () => { corpoDe(luva, corte, ap.porte, leve); }); l.set(`c${ap.cabelo}${ap.barba}${ap.faixa}`, () => { cabecaDe(ap, leve); }); }
   return [...l.values()];
 }
 // a mesma forma (compartilhada) com as cores de cada um
@@ -99,8 +73,8 @@ export function criarJogador(ap: Aparencia, un: Uniforme, leve = false): Jogador
   for (const o of OSSOS) { const [pai, x, y, z] = LUGAR[o], p = pai ? LUGAR[pai] : null; ossos[o].position.set(x - (p?.[1] ?? 0), y - (p?.[2] ?? 0), z - (p?.[3] ?? 0)); (pai ? ossos[pai] : raiz).add(ossos[o]); }
   raiz.updateMatrixWorld(true);
   const pele = new Color(ap.pele), mistura = (cor: string, k: number) => "#" + pele.clone().lerp(new Color(cor), k).getHexString();
-  const cores: Record<Zona, string> = {pele: ap.pele, calcao: un.calcao, lista: un.lista ?? un.calcao, meia: un.meia, punhoMeia: un.punho ?? un.calcao, chuteira: ap.chuteira, sola: "#23252a", gola: un.gola, luva: un.luva ?? "#f4f4f4", olho: "#ddd6cd", palpebra: mistura("#1a0f0a", 0.6), iris: "#1d130d", boca: mistura("#8c2f2c", 0.42), sobrancelha: mistura(ap.corBarba, 0.8), barba: mistura(ap.corBarba, 0.85), cabelo: ap.corCabelo, faixa: "#f3f3f0"};
-  const corpo = pintada(corpoDe(!!un.luva, !!un.golaV, ap.porte, leve), cores), cab = pintada(cabecaDe(ap, leve), cores), cam = camisaDe(ap.porte, leve).g;
+  const cores: Record<Zona, string> = {pele: ap.pele, calcao: un.calcao, lista: un.lista ?? un.calcao, meia: un.meia, punhoMeia: un.punho ?? un.calcao, chuteira: ap.chuteira, sola: "#23252a", gola: un.gola, vivo: un.vivo ?? un.gola, luva: un.luva ?? "#f4f4f4", olho: "#ddd6cd", palpebra: mistura("#1a0f0a", 0.6), iris: "#1d130d", boca: mistura("#8c2f2c", 0.42), sobrancelha: mistura(ap.corBarba, 0.8), barba: mistura(ap.corBarba, 0.85), cabelo: ap.corCabelo, faixa: "#f3f3f0"};
+  const corte = un.corte ?? "redonda", corpo = pintada(corpoDe(!!un.luva, corte, ap.porte, leve), cores), cab = pintada(cabecaDe(ap, leve), cores), cam = camisaDe(ap.porte, corte, leve).g;
   const mCorpo = new MeshStandardMaterial({vertexColors: true, roughness: 0.72, side: DoubleSide}), mCam = new MeshStandardMaterial({map: un.textura, roughness: 0.85, side: DoubleSide});
   const esq = new Skeleton(lista);
   for (const [g, m] of [[corpo, mCorpo], [cam, mCam]] as const) { const s = new SkinnedMesh(g, m); s.bind(esq); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; raiz.add(s); }

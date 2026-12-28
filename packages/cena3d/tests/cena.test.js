@@ -84,11 +84,11 @@ describe("a cena em 3D", () => {
     expect(Object.keys(planos).filter(k => k.startsWith("gol")).length).toBeGreaterThan(2); expect(planos["def ponte"]).toBeGreaterThan(5);
   });
   test("a camisa pintada aos poucos é igual à pintada de uma vez, e uma não suja a outra", () => {
-    const c = i => ({corpo: `#c8102${i}`, mangas: "#111111", tinta: "#fff", gola: "#111111", golaV: true, escudo: ["#0000ff", "#00ff00"]}), dados = t => Buffer.from(t.image.data);
-    const passos = passosDasCamisas([c(1), c(2)], 256); expect(passos.length).toBe(12); passos.forEach(f => f()); const antes = dados(pintarCamisa(c(1))(null));
-    // com só um pedaço pronto, quem usa pinta o resto; e o número e a pele de um não ficam na camisa guardada
-    passosDasCamisas([c(3)], 256).slice(0, 5).forEach(f => f()); const tres = dados(pintarCamisa(c(3))(null)); expect(tres.every((v, i) => i % 4 < 3 || v === 255)).toBe(true); expect(tres.filter((v, i) => v !== antes[i] && i % 4 !== 2).length).toBeLessThan(tres.length * 0.01);
-    pintarCamisa(c(1))(88, "#452a1d"); expect(dados(pintarCamisa(c(1))(null)).equals(antes)).toBe(true);
+    const c = i => ({corpo: `#c8102${i}`, mangas: "#111111", tinta: "#fff", gola: "#111111", corte: "polo", escudo: ["#0000ff", "#00ff00"]}), dados = t => Buffer.from(t.image.data);
+    const passos = passosDasCamisas([c(1), c(2)], 256); expect(passos.length).toBe(22); passos.forEach(f => f()); const antes = dados(pintarCamisa(c(1))(null));
+    // com só um pedaço pronto, quem usa pinta o resto; e o número e o nome de um não ficam na camisa guardada
+    passosDasCamisas([c(3)], 256).slice(0, 15).forEach(f => f()); const tres = dados(pintarCamisa(c(3))(null)); expect(tres.every((v, i) => i % 4 < 3 || v === 255)).toBe(true); expect(tres.filter((v, i) => v !== antes[i] && i % 4 !== 2).length).toBeLessThan(tres.length * 0.01);
+    pintarCamisa(c(1))(88, "FULANO"); expect(dados(pintarCamisa(c(1))(null)).equals(antes)).toBe(true);
   });
   test("as pinturas: a camisa com as cores do time e o número, a bola com gomos pretos e brancos", () => {
     const pinta = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff"}), px = (t, x, y) => [...t.image.data.slice((y * t.image.width + x) * 4, (y * t.image.width + x) * 4 + 3)];
@@ -98,8 +98,10 @@ describe("a cena em 3D", () => {
     // o número fica só nas costas: a frente e as mangas são iguais com e sem ele
     com9.image.data.forEach((v, i) => { if (v !== lisa.image.data[i]) { const x = (i >> 2) % W; muda[x < FRENTE ? 0 : x < 2 * FRENTE ? 1 : 2]++; } });
     expect(muda[0]).toBe(0); expect(muda[2]).toBe(0); expect(muda[1]).toBeGreaterThan(1000);
-    // a gola em V mostra a pele de cada um; o escudo, as duas cores dele
-    const v = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff", gola: "#111111", golaV: true, escudo: ["#0000ff", "#00ff00"]})(9, "#7f4f31"); expect(px(v, FRENTE / 2, 3)).toEqual([127, 79, 49]);
+    // o nome vai em cima do número, também só nas costas; a tarja lisa, atrás dos dois; e o escudo tem as duas cores dele
+    const nome = pinta(9, "ÇÃO"); let acima = 0; nome.image.data.forEach((v, i) => { if (v !== com9.image.data[i]) { const x = (i >> 2) % W, y = (i >> 2) / W; expect(x >= FRENTE && x < 2 * FRENTE && y > 30 && y < 62).toBe(true); acima++; } }); expect(acima).toBeGreaterThan(300);
+    const listras = {fundo: undefined, pecas: [0, 1, 2, 3, 4, 5].map(i => ({x: 6.7 + i * 1.767, y: 2, w: 1.79, h: 20, cor: i % 2 ? "#ffffff" : "#111111"})), gola: "#111111"}, z = pintarCamisa({corpo: "#111111", mangas: "#111111", desenho: listras, tinta: "#ffffff", tarja: "#111111"})(null), claros = x0 => { let q = 0; for (let y = 50; y < 150; y++) for (let x = 45; x < 163; x++) if (px(z, x0 + x, y)[0] > 150) q++; return q; }; expect(claros(0)).toBeGreaterThan(3000); expect(claros(FRENTE)).toBe(0);
+    const v = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff", gola: "#111111", escudo: ["#0000ff", "#00ff00"]})(9);
     const cores = new Set(); for (let y = 30; y < 80; y++) for (let x = 110; x < 190; x++) { const [r, g, b] = px(v, x, y); if (b > 200 && r < 40) cores.add("azul"); if (g > 200 && r < 40) cores.add("verde"); } expect(cores.size).toBe(2);
     const d = pintarBola().image.data; let pretos = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60) pretos++;
     expect(pretos / (d.length / 4)).toBeGreaterThan(0.1); expect(pretos / (d.length / 4)).toBeLessThan(0.5);
