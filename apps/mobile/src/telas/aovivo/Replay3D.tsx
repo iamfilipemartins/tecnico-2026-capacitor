@@ -23,6 +23,14 @@ export function prepara3D() {
   const passos = passosDoPreparo(), faz = () => { passos.shift()?.(); if (passos.length) setTimeout(faz, 40); };
   setTimeout(faz, 1000);
 }
+/** o renderer do three no contexto do expo-gl (também no campinho, Campo3D.tsx) */
+export function rendererDo(gl: ExpoWebGLRenderingContext): WebGLRenderer {
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  // o three pede um canvas; no aparelho não há um, e o contexto já vem pronto
+  const canvas = {width: w, height: h, clientWidth: w, clientHeight: h, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl};
+  const r = new WebGLRenderer({canvas: canvas as unknown as HTMLCanvasElement, context: gl as unknown as WebGL2RenderingContext, antialias: true});
+  r.setPixelRatio(1); r.setSize(w, h, false); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; return r;
+}
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
 const PASSO = 80;
 /** tempo: o da cena (0 a 1), que esta tela move e o grito acompanha */
@@ -39,12 +47,8 @@ export function Quadro3D({rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Prop
     // sem 3D, a cena vista de cima começa de onde estava: o tempo desta tentativa não conta
     const desiste = () => { const agora = performance.now(); if (!c) atrasarFesta(vv, rep, agora - chegou.current, agora); falhou = true; cancelAnimationFrame(laco.current); if (vivo.current) aoFalhar(); };
     try {
-      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-      // o three pede um canvas; no aparelho não há um, e o contexto já vem pronto
-      const canvas = {width: w, height: h, clientWidth: w, clientHeight: h, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl};
-      r = new WebGLRenderer({canvas: canvas as unknown as HTMLCanvasElement, context: gl as unknown as WebGL2RenderingContext, antialias: true});
-      r.setPixelRatio(1); r.setSize(w, h, false); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
-      c = criarCena(rot, opcoesDaCena(rot, {dur, proporcao: w / h, numeros, sombra: 1024}));
+      r = rendererDo(gl);
+      c = criarCena(rot, opcoesDaCena(rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024}));
     } catch { r?.dispose(); desiste(); return; }
     // o tempo só começa a contar com o primeiro quadro na tela; o que o preparo levou não é pulado
     const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0;

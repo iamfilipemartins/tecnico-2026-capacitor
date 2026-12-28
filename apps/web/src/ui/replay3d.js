@@ -3,10 +3,10 @@
 // 3D vem à parte, buscada antes de o jogo ao vivo começar (prepara3D), e um renderer só serve para todas as cenas.
 
 const PROP = 106 / 74.5, esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-let mod = null, buscando = null, ren = null, falhou = false, molde = null;
+let mod = null, buscando = null, ren = null, falhou = false, moldes = null;
 const respira = () => new Promise(r => setTimeout(r, 0));  // devolve a vez à tela entre um passo e outro
 /** busca a biblioteca 3D e deixa tudo pronto (o renderer e, com uma cena de molde que fica guardada, os programas da placa
- *  de vídeo), para o primeiro lance abrir na hora; sem WebGL, não faz nada (o replay fica no desenho visto de cima) */
+ *  de vídeo), para o campinho e o primeiro lance abrirem na hora; sem WebGL, não faz nada (o replay fica no desenho visto de cima) */
 export function prepara3D() {
   if (ren || falhou || buscando) return buscando;
   return buscando = import("./tres.js").then(async m => {
@@ -20,8 +20,11 @@ export function prepara3D() {
     // os programas do campo e dos corpos saem do compileAsync, sem travar a tela; os da sombra, dos dois primeiros quadros de
     // uma cena nova, que fica guardada
     r.setPixelRatio(1); r.setSize(320, Math.round(320 / PROP)); await respira();
-    const primeira = m.cenaDeMolde(PROP); await r.compileAsync(primeira.cena, primeira.camera);
-    molde = m.cenaDeMolde(PROP); for (let i = 0; i < 2; i++) r.render(molde.cena, molde.camera); primeira.livrar();
+    for (const faz of [m.cenaDeMolde, m.campoDeMolde]) {
+      const primeira = faz(PROP); await r.compileAsync(primeira.cena, primeira.camera); await respira();
+      const molde = faz(PROP); for (let i = 0; i < 2; i++) { r.render(molde.cena, molde.camera); await respira(); }
+      primeira.livrar(); (moldes ??= []).push(molde);
+    }
     if (!falhou) { mod = m; ren = r; }
   }).catch(() => { falhou = true; }).finally(() => { buscando = null; });
 }
@@ -29,6 +32,8 @@ export function prepara3D() {
 let marcado = false;
 export function aquece3D() { if (marcado) return; marcado = true; (window.requestIdleCallback || (f => setTimeout(f, 600)))(() => prepara3D(), {timeout: 3000}); }
 export const tem3D = () => !!ren;
+/** a biblioteca (m) e o renderer, para o campinho (campinho3d.js); null sem 3D */
+export const pecas3D = () => ren && {m: mod, ren};
 /** ainda preparando: a promessa de quando acaba (null: pronto, ou não há 3D) */
 export const chegando3D = () => ren || falhou ? null : buscando;
 // o quadro da cena com os textos (os nomes e o grito)

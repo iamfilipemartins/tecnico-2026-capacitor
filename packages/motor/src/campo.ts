@@ -185,3 +185,13 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   for (const j of jog) if (j.l !== posse && j.marca !== "vm") j.y = arred(entre(j.y + (bola.y - CAMPINHO.alt / 2) * DESLIZA[j.s], 2, 62));
   return {jog, bola, posse, ataque, lance};
 }
+/** o que a cena em 3D do campinho recebe no minuto m, na ordem (ela tem o ritmo dela e faz o caminho entre os quadros). era: a
+ *  jogada que já está nela (null: nenhuma); voltou: a cena estava escondida por um replay. corte: todos aparecem no lugar, em
+ *  vez de correr até ele (no começo, na saída de bola e na volta) */
+export function quadrosDaCena(G: Jogo, P: Partida, m: number, era: string | null, voltou: boolean): {q: QuadroCampo; corte: boolean}[] {
+  const q = quadroDoCampo(G, P, m);
+  // a jogada que sai do meio começa na saída, mesmo se ela não chegou a ser desenhada
+  const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
+  if (k >= 0 && (voltou || era == null || (era !== q.lance && era !== `s${k}`))) return [{q: quadroDoCampo(G, P, k), corte: true}, {q, corte: false}];
+  return [{q, corte: voltou || era == null || (q.lance[0] === "s" && q.lance !== era)}];
+}

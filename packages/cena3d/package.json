@@ -2,7 +2,7 @@
   "name": "@jogo/cena3d",
   "version": "0.1.0",
   "private": true,
-  "description": "A cena do replay em 3D (three.js): o campo, o gol, os jogadores e a bola. Sem nada do navegador: quem desenha dá o renderer.",
+  "description": "As cenas em 3D (three.js) do replay e do campinho ao vivo: o campo, o gol, os jogadores e a bola. Sem nada do navegador: quem desenha dá o renderer.",
   "type": "module",
   "exports": {
     "./*": "./src/*.ts"

@@ -2,16 +2,19 @@
 // está vem do motor (@jogo/motor/campo, quadroDoCampo: a posse, a pressão, a estratégia e os lances do minuto); aqui só se
 // desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura LANCE minutos do relógio: a cada
 // jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a recebe, nesse mesmo tempo, o que dá o
-// movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro.
+// movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro. Com WebGL, o campinho é
+// em 3D (campinho3d.js), e este desenho fica escondido.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, LANCE, quadroDoCampo} from "@jogo/motor/campo";
+import {CAMPINHO, LANCE, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {msPorMinuto} from "@jogo/motor/aovivo";
 import {corPeito, desenhoCamisa, nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
 import {$} from "./base.js";
+import {campo3D, noCampo3D, pode3D} from "./campinho3d.js";
 import {bolaDefs, bolaSVG, camisa, corTxt} from "./replay.js";
+import {tem3D} from "./replay3d.js";
 
 const {larg: W, alt: H} = CAMPINHO, ESCALA = .62;
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -52,10 +55,15 @@ function jogadorSVG(P, j, cores) {
   return `<g transform="scale(${ESCALA})">${camisa(papel, c, d, "cpCam")}${p?.cam ? `<text class="nu" y="1.9" fill="${tinta}"${borda}>${esc(p.cam)}</text>` : ""}</g>`;
 }
 /** o campinho no minuto m: cria quem chegou, tira quem saiu, marca os lances e, numa jogada nova, manda cada um (e a bola)
- *  para o lugar do quadro novo */
-export function campinhoNaTela(P, m, esconder) {
+ *  para o lugar do quadro novo. replay: há uma cena na tela (o campinho está escondido pelo estilo, .emrep), e em 3D o canvas
+ *  é dela */
+export function campinhoNaTela(P, m, esconder, replay) {
   const raiz = $("vivoCampo"); if (!raiz) return;
-  raiz.hidden = !!esconder; if (esconder) return;
+  raiz.hidden = !!esconder; if (esconder || (replay && tem3D())) { raiz.dataset.esc = "1"; return; }
+  if (pode3D()) return em3D(raiz, P, m);
+  // o aparelho perdeu o 3D no meio do jogo, ou não acompanha: volta o desenho
+  if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
+  delete raiz.dataset.esc;
   if (raiz.dataset.m === String(m)) return;
   const primeiro = !raiz.dataset.m; raiz.dataset.m = m;
   const q = quadroDoCampo(G, P, m);
@@ -66,6 +74,13 @@ export function campinhoNaTela(P, m, esconder) {
   const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
   if (!parado && k >= 0 && raiz.dataset.lance !== q.lance && raiz.dataset.lance !== `s${k}`) { desenhar(raiz, P, quadroDoCampo(G, P, k), "0ms"); raiz.getBoundingClientRect(); }
   desenhar(raiz, P, q, parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
+}
+// em 3D: a cena tem o ritmo dela; daqui vão só os quadros do minuto (quadrosDaCena, no motor)
+function em3D(raiz, P, m) {
+  const voltou = !!raiz.dataset.esc; if (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m)) return;
+  const op = {parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+  for (const {q, corte} of quadrosDaCena(G, P, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou)) { campo3D(raiz, P, q, {...op, corte}); raiz.dataset.lance = q.lance; }
+  raiz.dataset.m = m; delete raiz.dataset.esc;
 }
 function desenhar(raiz, P, q, tempo) {
   const jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");

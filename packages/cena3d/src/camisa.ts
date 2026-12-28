@@ -105,3 +105,21 @@ function rede(W: number, H: number) {
   }
   return d;
 }
+const CABELO: Cor = [28, 22, 18];
+/** a torcida: as fileiras da arquibancada, com a maioria nas cores do time, num pedaço que se repete (24 pessoas por 12 filas) */
+export function pintarTorcida(cores: readonly string[]) {
+  const W = 192, H = 96, C = 8, d = new Uint8Array(W * H * 4), fundo = rgb("#27312f"), degrau = rgb("#3a4643"), roupas = [cores[0], cores[0], cores[0], cores[0], cores[1] ?? cores[0], cores[1] ?? cores[0], "#e9e9e4", "#5d6670", "#23272d"].map(rgb), peles = ["#f0c5a2", "#c98e62", "#a86f47", "#7f4f31", "#5c3825"].map(rgb);
+  let s = 11; const r = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 4294967296, poe = (x: number, y: number, c: Cor, k = 1) => { const i = (y * W + (x + W) % W) * 4; for (let q = 0; q < 3; q++) d[i + q] = c[q] * k; };
+  for (let i = 0; i < W * H; i++) d[i * 4 + 3] = 255;
+  for (let f = 0; f < H / C; f++) {
+    for (let y = 0; y < C; y++) for (let x = 0; x < W; x++) poe(x, f * C + y, y === 0 ? degrau : fundo);
+    // cada um: a camisa, a cabeça em cima e, de vez em quando, uma cadeira vazia. v cresce para cima na arquibancada
+    for (let p = 0; p < W / C; p++) {
+      if (r() < 0.08) continue;
+      const x0 = p * C + (f % 2) * 4 + Math.floor(r() * 2), roupa = roupas[Math.floor(r() * roupas.length)], pele = peles[Math.floor(r() * peles.length)], luz = 0.75 + r() * 0.3;
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) if (y < 4 || (x > 0 && x < 5)) poe(x0 + x, f * C + y + 1, roupa, Math.min(1, luz));
+      for (let y = 5; y < 8; y++) for (let x = 1; x < 5; x++) if (y < 7 || (x > 1 && x < 4)) poe(x0 + x, f * C + y, y === 7 ? CABELO : pele, Math.min(1, luz));
+    }
+  }
+  const t = textura(d, W, H); t.wrapS = t.wrapT = RepeatWrapping; return t;
+}

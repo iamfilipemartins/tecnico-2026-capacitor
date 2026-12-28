@@ -700,3 +700,8 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .cpv .cn{font:700 2.6px/1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.62);stroke-width:.8px;stroke-linejoin:round}
 .cpv .cpb circle{filter:drop-shadow(0 .25px .3px rgba(0,0,0,.5))}
 @media (prefers-reduced-motion:reduce){.cpv .cj,.cpv .cpb{transition:none}}
+/* em 3D: o canvas dos replays no lugar do desenho, com o nome de quem está com a bola por cima */
+.cpv.v3{position:relative;aspect-ratio:106/70;background:#0d2a1c}
+.cpv.v3>svg,.cpv:not(.v3) :is(.cp3,.cp3n){display:none}
+.cp3,.cp3 canvas{display:block;width:100%!important;height:100%!important}
+.cp3n{position:absolute;left:0;top:0;font:700 14px/1.1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;color:#fff;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px rgba(0,0,0,.85),0 1px 1px rgba(0,0,0,.6)}

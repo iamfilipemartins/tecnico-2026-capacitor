@@ -119,3 +119,21 @@ test("o campinho de cada minuto de algumas rodadas", () => {
   expect(linhaAtaque[1]).toBeGreaterThan(0); expect(linhaAtaque[2]).toBeGreaterThan(50); expect(linhaAtaque.abertos).toBe(linhaAtaque[3]);
   expect(mesmo).toBeGreaterThan(100);
 });
+
+test("os quadros que vão para o campinho em 3D: corte na saída de bola e na volta de um replay; o resto, correndo", () => {
+  globalThis.reiniciarSorte(5);
+  const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G; C.proximoPasso(G); const vv = A.novoAoVivo(); A.iniciarAoVivo(vv);
+  const P = Ro.minhaPartida(G); let t = 0, era = null, saidas = 0, correndo = 0, gols = 0;
+  for (let k = 0; k < 4000 && G.partida && G.partida.min < 90; k++) {
+    const m = G.partida.min, l = F.quadrosDaCena(G, P, m, era, false), fim = l[l.length - 1], q = F.quadroDoCampo(G, P, m);
+    expect(fim.q.lance).toBe(q.lance);
+    if (era == null) expect(l[0].corte).toBe(true);
+    else if (q.lance[0] === "s") { saidas += q.lance !== era ? 1 : 0; expect(l).toHaveLength(1); expect(fim.corte).toBe(q.lance !== era); }
+    else { correndo++; expect(fim.corte).toBe(false); if (l.length > 1) { expect(l[0].corte).toBe(true); expect(l[0].q.lance[0]).toBe("s"); expect(q.lance[0]).toBe("p"); } }
+    // depois do replay de um gol, a volta é na saída de bola, com todos no lugar
+    const v = F.quadrosDaCena(G, P, m, era, true); expect(v[0].corte).toBe(true);
+    if (P.ev.some(e => e[0] === m && e[1] === "gol") && m > 0) { gols++; expect(v[0].q.lance).toBe(`s${m}`); }
+    era = fim.q.lance; t += 250; A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } }
+  }
+  expect(saidas).toBeGreaterThan(0); expect(correndo).toBeGreaterThan(20); expect(gols).toBeGreaterThan(0);
+});

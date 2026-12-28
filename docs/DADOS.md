@@ -128,6 +128,14 @@ na cena a encerra (`pularFesta`). Na cena vista de cima, o gol do adversário é
 Opções, o técnico escolhe entre todos os gols, só os do seu time ou nenhum (`G.rep`); com a preferência do aparelho por
 menos movimento, a comemoração é a de sempre. Sem `replayGol`, o jogo ao vivo é o do artefato original.
 
+O campinho ao vivo, logo abaixo do placar, também é em 3D: `packages/cena3d/src/campo.ts`, mostrado por
+`apps/web/src/ui/campinho3d.js` e `apps/mobile/src/telas/aovivo/Campo3D.tsx`. O motor continua dizendo onde cada um está e
+quem tem a bola (`quadroDoCampo`, uma jogada a cada 2 minutos do relógio); a cena faz o caminho entre um quadro e outro. Um
+passe de verdade leva mais que meio segundo, então ela tem o ritmo dela: uma jogada dura pelo menos 1,15 s e, quando acaba, a
+seguinte é a do minuto em que o jogo está. A duração da partida não muda. Na saída de bola e na volta de um replay
+(`quadrosDaCena`), todos já aparecem no lugar. Na web há um canvas só, que passa do campinho para o replay e volta. Sem 3D,
+ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
+
 Uma frase nova de gol no narrador pede a sua jogada em `JOGADAS`, na mesma posição: o teste `replay.test.js` confere
 que as duas listas têm o mesmo tamanho, que a jogada combina com a frase (cabeçada, escanteio, lado do campo, saída do
 goleiro...) e que todo roteiro fecha (ninguém sai do campo ou se teletransporta, a bola termina na rede).

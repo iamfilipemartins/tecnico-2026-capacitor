@@ -28,15 +28,16 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 └─ texto.ts
 packages/motor/bench/    medição de uma temporada no Node e no Hermes (docs/DESEMPENHO.md)
 packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o que uma base exporta)
-packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay em 3D, sem DOM; a tela dá o renderer
+packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campinho ao vivo em 3D, sem DOM; a tela dá o renderer
 ├─ corpo.ts              o corpo dos jogadores: a malha, o esqueleto e a aparência (sorteada pelo id)
 ├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
 ├─ movimento.ts          as posturas: correr, chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
 ├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo
 ├─ voo.ts                o caminho da bola: o do roteiro até o chute e, dali em diante, a mesma direção e velocidade até a rede
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
-├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama, a rede
-├─ aquecer.ts            o preparo antes do primeiro lance: as formas, as pinturas e uma cena de molde
+├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama, a rede, a torcida
+├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
+├─ campo.ts              o campinho ao vivo: o campo inteiro, os 22 correndo entre os quadros do motor, os passes e a câmera
 ├─ cena.ts               o campo, os jogadores, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
 └─ opcoes.ts             as camisas, os calções e as meias a partir do roteiro
 apps/web/src/            @jogo/web (JavaScript)

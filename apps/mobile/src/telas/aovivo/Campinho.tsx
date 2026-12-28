@@ -3,7 +3,8 @@
 // minuto e a saída de bola); aqui só se desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura
 // LANCE minutos do relógio: a cada jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a
 // recebe, nesse mesmo tempo (no driver nativo). Em 4x e com movimento reduzido, eles pulam de um quadro para o outro.
-// Versão web: campinho.js e .cpv em 07-jogo.css
+// Onde há 3D, a cena é a de Campo3D.tsx, e este desenho fica para quem não consegue. Versão web: campinho.js e .cpv em
+// 07-jogo.css
 import {memo, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Animated, Easing, Platform, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
@@ -17,7 +18,9 @@ import type {Id, Jogo, Lado, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
 import {titulo} from "../../tema";
 import {vv} from "./estado";
+import {Quadro3DCampo} from "./Campo3D";
 import {BolaDesenho, CamisaCores, TRACO} from "./Replay";
+import {tem3D} from "./Replay3D";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -86,8 +89,23 @@ const Jogador = memo(function Jogador({G, j, pos, cores, u, nome}: {G: Jogo; j: 
   );
 });
 
-/** o campinho no minuto m (escondido na cena de um lance e na disputa de pênaltis, sem perder onde cada um estava) */
-export const Campinho = memo(function Campinho({G, P, m, esconder}: {G: Jogo; P: Partida; m: number; esconder: boolean}) {
+interface PropsCampinho {G: Jogo; P: Partida; m: number; esconder: boolean}
+let falhou = false;  // o campinho em 3D não deu neste aparelho
+/** o campinho no minuto m: em 3D, ou visto de cima quando o aparelho não consegue */
+export function Campinho(p: PropsCampinho) {
+  const [em3D, setEm3D] = useState(() => tem3D() && !falhou), [larg, setLarg] = useState(0);
+  if (!em3D) return <CampinhoDeCima {...p} />;
+  // escondido, sai do caminho sem se desmontar: a cena e o contexto continuam prontos para a volta
+  return (
+    <View testID="vivoCampo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden pointerEvents="none"
+      onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w && !p.esconder && w !== larg) setLarg(w); }}
+      style={[estilos.campo, {aspectRatio: LW / LH}, p.esconder && {position: "absolute", left: 0, top: 0, width: larg || 1, opacity: 0}]}>
+      {larg ? <Quadro3DCampo key={larg} {...p} larg={larg} alt={larg * LH / LW} aoFalhar={() => { falhou = true; setEm3D(false); }} /> : null}
+    </View>
+  );
+}
+/** o campo visto de cima (escondido na cena de um lance e na disputa de pênaltis, sem perder onde cada um estava) */
+const CampinhoDeCima = memo(function CampinhoDeCima({G, P, m, esconder}: PropsCampinho) {
   const [larg, setLarg] = useState(0), u = larg / LW;
   // o que já está desenhado: o minuto, a jogada, a escala, se ficou escondido desde então, a posição de cada um e da bola
   const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null}).current;

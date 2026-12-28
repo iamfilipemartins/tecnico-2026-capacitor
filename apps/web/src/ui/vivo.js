@@ -14,6 +14,7 @@ import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
 import {estVivoHTML, golNoPainel, painelVivo, pararReplay, replayNaTela} from "./painel.js";
 import {prepara3D} from "./replay3d.js";
+import {soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
@@ -30,7 +31,7 @@ export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLiga
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 // apito final: o motor fecha os jogos do dia; a tela para o relógio e mostra o resultado
 export function apitoFinal() { apitoNoMotor(G, vv); fimNaTela(); }
-export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); pararReplay(); render(); salvar(); scrollTo(0, 0); }
+export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); pararReplay(); soltaCampo3D(); render(); salvar(); scrollTo(0, 0); }
 // bolinhas da disputa: cada cobrança (converteu ou perdeu) e as que faltam até a 5ª
 export function disputaHTML(P) {
   const feitas = {h: [], a: []}, n = placarDisputa(P);
@@ -116,7 +117,7 @@ export function atualizarVivo() {
   $("vivoSt").innerHTML = m > 0 && P.st ? estatHTML(P, true) : "";
   $("vivoPen").innerHTML = disp ? disputaHTML(P) : "";
   replayNaTela(P);
-  campinhoNaTela(P, m, disp);
+  campinhoNaTela(P, m, disp, $("vivoBox").classList.contains("emrep"));
   narrarVivo(cartaoNarrador(G, vv, performance.now()), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)
