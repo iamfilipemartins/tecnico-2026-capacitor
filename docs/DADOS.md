@@ -115,6 +115,10 @@ está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D �
 pelo id dele: não retratam ninguém. O calção e as meias usam as duas cores da camisa.
 
 O 3D é preparado antes do jogo começar (`prepara3D`: a biblioteca, as formas dos corpos e os programas da placa de vídeo).
+Os lances vão na velocidade de um jogo de verdade: uma unidade do campo são 0,68 m, e o tempo da cena em 1x são segundos.
+Cada chute tem a velocidade dele (`VEL`, em `replay.ts`); a bola pelo alto sobe e cai na gravidade, e por isso um lançamento ou
+uma cobertura demoram mais, com uma cena maior; ninguém corre mais do que uma pessoa. O teste `tempos.test.js` confere.
+
 O tempo da cena só conta com o primeiro quadro na tela; se o aparelho engasga, a cena espera em vez de pular um pedaço, e a
 comemoração acaba mais tarde (`atrasarFesta`, no motor). Um lance que chega durante o preparo espera até 2,5 s por ele.
 

@@ -18,7 +18,7 @@ beforeAll(async () => {
 // o que toda cena de lance perdido cumpre
 function confere(cena, onde) {
   const {atores, bola, tGol, dur, toques} = cena, [p0, p1] = R.CAMPO.gol;
-  expect(dur, onde).toBeGreaterThan(2400); expect(dur, onde).toBeLessThan(8000);
+  expect(dur, onde).toBeGreaterThan(2400); expect(dur, onde).toBeLessThan(9000);
   expect(tGol, onde).toBeGreaterThan(0.2); expect(tGol, onde).toBeLessThan(0.86);
   for (const t of toques) { expect(t, onde).toBeGreaterThanOrEqual(0); expect(t, onde).toBeLessThanOrEqual(tGol + 1e-6); }
   expect(atores.filter(a => a.papel === "a").length, onde).toBe(1);
@@ -31,17 +31,16 @@ function confere(cena, onde) {
     expect(t, onde).toBeLessThanOrEqual(1);
     expect(x, `${onde} ${a.k} x`).toBeGreaterThanOrEqual(1); expect(x, `${onde} ${a.k} x`).toBeLessThanOrEqual(99);
     expect(y, `${onde} ${a.k} y`).toBeGreaterThanOrEqual(1.4); expect(y, `${onde} ${a.k} y`).toBeLessThanOrEqual(R.CAMPO.fundo);
-    if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; if (dt > 0) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} ${a.k} em ${t}`).toBeLessThan(75); else expect(Math.hypot(x - x0, y - y0), `${onde} ${a.k} em ${t}`).toBeLessThan(0.2); }
+    if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; expect(Math.hypot(x - x0, y - y0) * R.METRO, `${onde} ${a.k} em ${t}`).toBeLessThan((a.papel === "g" ? 19 : 9.8) * dt + 0.15); }
   }
   expect(bola[0][0], onde).toBe(0);
   for (let j = 1; j < bola.length; j++) {
     const [t, x, y, h] = bola[j], [t0, x0, y0] = bola[j - 1], dt = (t - t0) * dur / 1000;
     expect(t, `${onde} bola`).toBeGreaterThanOrEqual(t0);
-    expect(h, onde).toBeGreaterThanOrEqual(0); expect(h, onde).toBeLessThanOrEqual(1.3);
+    expect(h, onde).toBeGreaterThanOrEqual(0); expect(h, onde).toBeLessThanOrEqual(3.2);
     expect(x, `${onde} bola x`).toBeGreaterThanOrEqual(0); expect(x, `${onde} bola x`).toBeLessThanOrEqual(100);
     if (t < tGol - 1e-6) expect(y, `${onde} bola em ${t}`).toBeGreaterThanOrEqual(0);
-    if (dt > 0.012) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} bola em ${t}`).toBeLessThan(260);
-    else expect(Math.hypot(x - x0, y - y0), `${onde} bola em ${t}`).toBeLessThan(1.2);
+    expect(Math.hypot(x - x0, y - y0) * R.METRO, `${onde} bola em ${t}`).toBeLessThan(30.5 * dt + 0.3);
   }
   // como termina: em nenhum caso a bola entra
   const q = R.quadroEm(cena, cena.tGol), [bx, by, bh] = q.bola, f = bola[bola.length - 1];
@@ -50,7 +49,10 @@ function confere(cena, onde) {
   expect(R.estufaCena(cena), `${onde} rede`).toBeNull();
   if (cena.fim === "def") {  // a bola para no goleiro e volta para o campo
     const g = q.atores[atores.findIndex(a => a.papel === "g")];
-    expect(Math.hypot(g[0] - bx, g[1] - by), onde).toBeLessThan(3); expect(by, onde).toBeGreaterThan(0.5); expect(f[2], onde).toBeGreaterThan(4);
+    expect(Math.hypot(g[0] - bx, g[1] - by), onde).toBeLessThan(3); expect(by, onde).toBeGreaterThan(0.5);
+    // na cobertura ele pega a bola no alto e fica com ela, como diz a frase ("recua e segura firme"); nas outras, ela volta para o campo
+    expect(!!cena.segura, onde).toBe(cena.jogada.includes("x:cob"));
+    if (cena.segura) { const [gx, gy] = R.quadroEm(cena, 1).atores[atores.findIndex(a => a.papel === "g")]; expect(bh * R.ALTURA, onde).toBeGreaterThan(3); expect(Math.hypot(gx - f[1], gy - f[2]), onde).toBeLessThan(1); } else expect(f[2], onde).toBeGreaterThan(4);
   } else if (cena.fim === "trave") {  // na trave ou no travessão, e volta
     expect(Math.min(Math.abs(bx - p0), Math.abs(bx - p1)) < 0.3 || (cena.alto && bh > 0.9), onde).toBe(true); expect(f[2], onde).toBeGreaterThan(5);
   } else if (cena.fim === "fora") {  // ao lado do gol ou por cima dele

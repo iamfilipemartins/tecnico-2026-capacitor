@@ -3,7 +3,7 @@
 // de cima: o seu time ataca para cima (como na prancheta da escalação) e o adversário para baixo.
 
 // a geometria do desenho (a escala, o tamanho, a câmera) é a do motor, a mesma do app
-import {BOLA, DESENHO, cameraCena as camera, estufaCena, origemCena, pontoCena as ponto, redeCena} from "@jogo/motor/replay";
+import {BOLA, DESENHO, alturaNoDesenho, cameraCena as camera, estufaCena, origemCena, pontoCena as ponto, redeCena} from "@jogo/motor/replay";
 
 const ESC = DESENHO.esc, YM = 77.2 * ESC, LARG = DESENHO.larg, ALT = DESENHO.alt;
 const CAM = "M8.6 2.5 2 6.3l2.3 4.6 2.4-1.2v11.8h10.6V9.7l2.4 1.2L22 6.3l-6.6-3.8Q12 4.7 8.6 2.5Z", MANGAS = "M2 6.3 4.3 10.9 6.7 9.7V3.6ZM22 6.3l-2.3 4.6-2.4-1.2V3.6Z";
@@ -80,9 +80,10 @@ export function animarCena(raiz, rot, {inv = false, dur, desde = 0, aoGol} = {})
   // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca. Dentro do gol, a bola fica menor e por baixo
   // da malha da rede: na hora do gol, a bola em campo some e a de dentro do gol aparece no mesmo lugar
   const es = perdeu(rot) ? null : estufaCena(rot), dentro = p => es && p[2] < 0 ? DESENHO.dentro : 1, g = rot.tGol, depois = s => Math.min(1, g + s * 1000 / dur);
-  for (const el of raiz.querySelectorAll(".bl")) anima(el, quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(x, r2(y - p[3] * 1.6), ` scale(${r2((1 + p[3] * .55) * dentro(p))})`)}; }));
+  const voo = rot.bola.map(([t, x, y, h]) => [t, x, y, alturaNoDesenho(h)]);
+  for (const el of raiz.querySelectorAll(".bl")) anima(el, quadros(voo, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(x, r2(y - p[3] * 1.6), ` scale(${r2((1 + p[3] * .55) * dentro(p))})`)}; }));
   if (es) for (const [c, a] of [[".blf", 1], [".bld", 0]]) anima(raiz.querySelector(c), [{offset: 0, opacity: a}, {offset: g, opacity: a}, {offset: Math.min(1, g + 1e-4), opacity: 1 - a}, {offset: 1, opacity: 1 - a}]);
-  anima(raiz.querySelector(".sb"), quadros(rot.bola, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(r2(x + p[3] * 1.2), r2(y + .9 + p[3] * 1.4), ` scale(${dentro(p)})`), opacity: r2(1 - p[3] * .45)}; }));
+  anima(raiz.querySelector(".sb"), quadros(voo, p => { const [x, y] = ponto(inv, p[1], p[2]); return {transform: T(r2(x + p[3] * 1.2), r2(y + .9 + p[3] * 1.4), ` scale(${dentro(p)})`), opacity: r2(1 - p[3] * .45)}; }));
   anima(raiz.querySelector(".cam"), camera(rot, inv).map(v => ({offset: v[0], transform: vista(inv, v)})));
   // na hora do gol, o GOOOL! aparece
   anima(raiz.querySelector(".repgol"), [{offset: 0, opacity: 0}, {offset: g, opacity: 0}, {offset: depois(.06), opacity: 1}, {offset: 1, opacity: 1}]);

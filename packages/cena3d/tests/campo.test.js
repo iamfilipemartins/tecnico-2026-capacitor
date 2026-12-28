@@ -52,6 +52,20 @@ describe("o campinho em 3D", () => {
     const t = quadro(6, 9); t.jog = t.jog.filter(j => j.id !== 6); delete t.tatica[6];
     c.jogada(t, false); expect(vistos(c).length).toBe(22 + 1); SEGUNDOS(c, 12); expect(vistos(c).length).toBe(21 + 1); c.livrar();
   });
+  test("com o jogo parado logo depois do corte (o intervalo, um jogo reaberto), todos estão em pé, com os pés embaixo do corpo", () => {
+    const c = abre(), E = MEDIDAS_CAMPO.corpo, v = new Vector3(), osso = (o, n) => o.getObjectByName(n).getWorldPosition(v).clone(), errados = [];
+    const confere = quando => {
+      c.cena.updateMatrixWorld(true); expect(vistos(c).length).toBe(22 + 1);
+      for (const o of vistos(c)) {
+        const pes = ["peE", "peD"].map(n => osso(o, n)), cabeca = osso(o, "cabeca"), longe = Math.max(...pes.map(p => Math.hypot(p.x - o.position.x, p.z - o.position.z))) / E, alto = Math.max(...pes.map(p => p.y)) / E;
+        if (longe > 0.45 || alto > 0.16 || cabeca.y / E < 1.2) errados.push([quando, longe.toFixed(2), alto.toFixed(2), (cabeca.y / E).toFixed(2)].join(" "));
+      }
+    };
+    c.jogada(quadro(4, 7), true); confere("no começo"); c.passo(0); confere("no começo, redesenhado");
+    // no meio de cada jogada (correndo, chutando, o goleiro no salto), o intervalo
+    for (let k = 1; k <= 24; k++) { c.jogada(quadro(k, [7, 9, 106, 3, 110, 5][k % 6]), false); SEGUNDOS(c, 0.9 + k % 5 / 7); c.jogada(quadro(k + 40, 9, {lance: `s${k}`, bola: {x: 50, y: 32, dono: 9}}), true); confere(`corte ${k}`); c.passo(0); }
+    expect(errados).toEqual([]); c.livrar();
+  });
   test("a saída de bola: a bola espera na marca do meio, com quem dá a saída, e o jogo começa com um passe", () => {
     const c = abre(), s = quadro(8, 9, {lance: "s0", bola: {x: 50, y: 32, dono: 9}}), d = s.jog.find(j => j.id === 9); d.x = 48.6; d.y = 32; c.jogada(s, true);
     expect([bola(c).x, bola(c).z]).toEqual([50, 32]); expect(c.nome().id).toBe(9);

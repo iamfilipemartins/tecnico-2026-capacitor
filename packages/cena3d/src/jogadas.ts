@@ -206,7 +206,7 @@ export function criarJogo(M: Medidas, longe: (x: number) => number = () => 0) {
     if (!gl) return;
     const tg = (fase as {v: Voo}).v.t + T, ini = tg - T;
     // o goleiro age no referencial do gol: x ao longo da linha, z para dentro do campo
-    const plano = planoDoGoleiro({tGol: tg, fim: noGol ? "def" : "fora"}, {chute: ini, bola: () => { const [x, , z] = praOGol(gl.l, [X, 0, pz]); return [x, z, py]; }}, () => { const [x, , z] = praOGol(gl.l, [gl.x, 0, gl.z]); return [x, z]; }, 1, E);
+    const plano = planoDoGoleiro({tGol: tg, fim: noGol ? "def" : "fora"}, {chute: ini, bola: () => { const [x, , z] = praOGol(gl.l, [X, 0, pz]); return [x, z, py]; }}, () => { const [x, , z] = praOGol(gl.l, [gl.x, 0, gl.z]); return [x, z]; }, 1, E, Math.max(0, ini - t));
     gl.acao = {tipo: "defesa", t: tg, plano, ini}; gl.ax = gl.x; gl.az = gl.z;
   };
   const cruza = (g: Atleta) => {

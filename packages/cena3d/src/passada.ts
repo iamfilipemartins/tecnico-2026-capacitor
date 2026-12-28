@@ -54,7 +54,7 @@ export function andar(s: Passada, c: Corpo, E: number, dt: number, agora = 0, j:
   // o lugar dos pés parado (dos lados do corpo), a partir do quadril: para o lado (esquerdo é +) e para a frente
   const lugar = (lado: number, frente: number): [number, number] => [c.x + (lado * C + frente * S) * E, c.z + (frente * C - lado * S) * E];
   if (s.nova) {
-    s.nova = false; s.vx = vx; s.vz = vz; s.ax = s.az = 0; s.alt = QUADRIL - j.baixa;
+    s.nova = false; s.v = v; s.vx = vx; s.vz = vz; s.ax = s.az = 0; s.alt = QUADRIL - j.baixa;
     s.pes.forEach((p, i) => { const f = v > 0.4 ? (0.3 - 0.6 * frac(s.fase + i * 0.5)) : 0; [p.x, p.z] = lugar(i ? -j.abre : j.abre, 0.1 + f); p.chao = true; p.y = p.c = 0; });
   }
   if (!(dt > 0)) return;  // o tempo não andou: o corpo fica como estava

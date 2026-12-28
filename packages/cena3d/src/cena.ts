@@ -28,10 +28,11 @@ function recuoPara(de: P3, para: P3, p: P3, f: number) {
   const olha = n([para[0] - de[0], para[1] - de[1], para[2] - de[2]]), lado = n(x(olha, [0, 1, 0])), cima = x(lado, olha), d: P3 = [p[0] - de[0], p[1] - de[1], p[2] - de[2]];
   return Math.max(0, Math.abs(e(d, lado)) / (f * 0.82 * TAN * PROPORCAO) - e(d, olha), Math.abs(e(d, cima)) / (f * TAN) - e(d, olha));
 }
-/** a câmera no instante t: onde está (de) e para onde olha (para). Segue a jogada por trás, como na TV; quando a bola
+/** a câmera no instante t: onde está (de) e para onde olha (para). Segue a jogada por trás, como na TV; num lançamento, vai na
+ *  frente da bola, para mostrar quem vai receber; quando a bola
  *  entra, chega perto do gol pelo outro lado, para a trave não ficar na frente dela */
 export function cameraEm(rot: Roteiro, voo: Voo, t: number): {de: P3; para: P3} {
-  let bx = 0, bz = 0, n = 0; for (let d = -0.08; d <= 0.0801; d += 0.01) { const q = voo.bola(Math.min(1, Math.max(0, t + d))); bx += q[0]; bz += q[1]; n++; }
+  let bx = 0, bz = 0, n = 0; for (let d = -0.08; d <= 0.0801; d += 0.01) { const u = Math.min(1, Math.max(0, t + d)), q = voo.bola(u), v = voo.destino(u), k = v ? 0.4 * suave(v[2] / 0.35) : 0; bx += v ? mix(q[0], v[0], k) : q[0]; bz += v ? mix(q[1], v[1], k * 0.5) : q[1]; n++; }
   bx /= n; bz = Math.max(0, bz / n);
   const longe = Math.max(0, bz - 18), aberta = Math.abs(bx - 50) / 28;  // da ponta, um pouco de lado, olhando para ela
   let para: P3 = [mix(bx, 50, 0.22 - 0.05 * aberta), 0.6, bz * 0.74 - longe * 0.1], de: P3 = [mix(para[0], 50, 0.25), 9 + bz * 0.2, bz + 17.5 + longe * 0.12 + aberta * 1.5];

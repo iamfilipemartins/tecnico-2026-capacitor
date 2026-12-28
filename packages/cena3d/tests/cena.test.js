@@ -73,7 +73,9 @@ describe("a cena em 3D", () => {
       const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
       const perto = (t, lista) => { poe(t); const [x, z, h] = voo.bola(t); v.set(x, h, z); return Math.min(...lista.map(n => onde(n).distanceTo(v) / E)); };
       if (r.fim === "def") { const d = perto(r.tGol, el.plano.tipo === "fecha" ? partes : ["punhoE", "punhoD"]); if (d > (el.plano.tipo === "fecha" ? 0.75 : 0.3)) ruim.push(`DEF ${nome} ${d.toFixed(2)}`); }
-      else if (!r.fim || r.fim === "gol") for (let ms = -60; ms <= 80; ms += 10) { const d = perto(r.tGol + ms / r.dur, partes); if (d <= 0.12) ruim.push(`${nome} ${ms} ${d.toFixed(2)} falta ${((voo.bola(r.tGol)[0] - instante(el, g, voo.chute).x) / E).toFixed(2)} h ${(voo.bola(r.tGol)[2] / E).toFixed(2)}`); }
+      // quem segura fica com a bola nas mãos até o fim da cena
+      if (r.segura) for (let ms = 0; r.tGol + ms / r.dur < 1; ms += 100) { const d = perto(r.tGol + ms / r.dur, ["punhoE", "punhoD"]); if (d > 0.3) ruim.push(`SEGURA ${nome} ${ms} ${d.toFixed(2)}`); }
+      if (!r.fim || r.fim === "gol") for (let ms = -60; ms <= 80; ms += 10) { const d = perto(r.tGol + ms / r.dur, partes); if (d <= 0.12) ruim.push(`${nome} ${ms} ${d.toFixed(2)} falta ${((voo.bola(r.tGol)[0] - instante(el, g, voo.chute).x) / E).toFixed(2)} h ${(voo.bola(r.tGol)[2] / E).toFixed(2)}`); }
       for (let k = 0; k <= 30; k++) { poe(k / 30); for (const n of partes) if (onde(n).y / E < -0.06) ruim.push(`CHAO ${nome} ${n} ${k} ${(onde(n).y / E).toFixed(2)}`); }
     }
     expect(ruim).toEqual([]);

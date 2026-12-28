@@ -37,7 +37,7 @@ function dentroDoGol(cena, onde) {
 // o que o roteiro de uma jogada precisa cumprir, espelhado ou não
 function confere(cena, onde) {
   const {atores, bola, tGol, gx, dur, toques} = cena;
-  expect(dur, onde).toBeGreaterThan(3000); expect(dur, onde).toBeLessThan(8600);
+  expect(dur, onde).toBeGreaterThan(3000); expect(dur, onde).toBeLessThan(9600);
   expect(tGol, onde).toBeGreaterThan(0.2); expect(tGol, onde).toBeLessThan(0.82);
   expect(gx, onde).toBeGreaterThan(R.CAMPO.gol[0] + 0.3); expect(gx, onde).toBeLessThan(R.CAMPO.gol[1] - 0.3);
   for (const t of toques) { expect(t, onde).toBeGreaterThanOrEqual(0); expect(t, onde).toBeLessThanOrEqual(tGol + 1e-6); }
@@ -53,21 +53,20 @@ function confere(cena, onde) {
       expect(t, onde).toBeLessThanOrEqual(1);
       expect(x, `${onde} ${a.k} x`).toBeGreaterThanOrEqual(1); expect(x, `${onde} ${a.k} x`).toBeLessThanOrEqual(99);
       expect(y, `${onde} ${a.k} y`).toBeGreaterThanOrEqual(1.4); expect(y, `${onde} ${a.k} y`).toBeLessThanOrEqual(R.CAMPO.fundo);
-      // ninguém se teletransporta: no máximo 75 unidades por segundo (51 m/s na escala da cena, acelerada)
-      if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; if (dt > 0) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} ${a.k} em ${t}`).toBeLessThan(75); else expect(Math.hypot(x - x0, y - y0), `${onde} ${a.k} em ${t}`).toBeLessThan(0.2); }
+      // ninguém corre mais do que uma pessoa: uns 9,5 m/s (o goleiro, no salto, vai mais depressa); os lugares são arredondados
+      if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; expect(Math.hypot(x - x0, y - y0) * R.METRO, `${onde} ${a.k} em ${t}`).toBeLessThan((a.papel === "g" ? 19 : 9.8) * dt + 0.15); }
     }
   }
   expect(bola[0][0], onde).toBe(0);
   for (let j = 1; j < bola.length; j++) {
     const [t, x, y, h] = bola[j], [t0, x0, y0] = bola[j - 1], dt = (t - t0) * dur / 1000;
     expect(t, `${onde} bola`).toBeGreaterThanOrEqual(t0);
-    expect(h, onde).toBeGreaterThanOrEqual(0); expect(h, onde).toBeLessThanOrEqual(1.3);
+    expect(h, onde).toBeGreaterThanOrEqual(0); expect(h, onde).toBeLessThanOrEqual(3.2);
     expect(x, `${onde} bola x`).toBeGreaterThanOrEqual(0); expect(x, `${onde} bola x`).toBeLessThanOrEqual(100);
     expect(y, `${onde} bola y`).toBeLessThanOrEqual(R.CAMPO.fundo);
     // antes do gol a bola fica dentro do campo; e não salta de um lugar para outro
     if (t < tGol - 1e-6) expect(y, `${onde} bola em ${t}`).toBeGreaterThanOrEqual(0);
-    if (dt > 0.012) expect(Math.hypot(x - x0, y - y0) / dt, `${onde} bola em ${t}`).toBeLessThan(260);
-    else expect(Math.hypot(x - x0, y - y0), `${onde} bola em ${t}`).toBeLessThan(1.2);
+    expect(Math.hypot(x - x0, y - y0) * R.METRO, `${onde} bola em ${t}`).toBeLessThan(30.5 * dt + 0.3);
   }
   // cruza a linha entre as traves na hora do gol e termina na rede
   const q = R.quadroEm(cena, tGol).bola, f = bola[bola.length - 1];

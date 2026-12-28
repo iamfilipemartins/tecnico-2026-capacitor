@@ -8,18 +8,29 @@ import {com, espelho, lim, mistura, sequencia, suave, type Postura} from "./post
 import type {Voo} from "./voo.ts";
 
 // FRENTE: ele não passa para trás da linha do gol nem da trave; ALCANCE: do quadril até a mão, com o braço esticado ao longo
-// do corpo; DEITADO: a altura do quadril no chão; GRAV: a queda, no ritmo lento da cena
-const FRENTE = 1, ALCANCE = 1.02, DEITADO = 0.19, GRAV = 7.4;
+// do corpo; DEITADO: a altura do quadril no chão; GRAV: a queda; REAGE: quanto ele demora para sair depois do chute
+const FRENTE = 1, ALCANCE = 1.02, DEITADO = 0.19, GRAV = 9.81, REAGE = 0.2;
 interface Ponte {tipo: "ponte"; lado: 1 | -1; x0: number; z0: number; x: number; z: number; alto: number; giro: number; ini: number; atraso: number; alvo: P3; uma: boolean; pega: boolean}
 interface EmPe {tipo: "empe"; pega: boolean; x0: number; z0: number; x: number; z: number; alto: number; ini: number; alvo: P3}
 interface Fecha {tipo: "fecha"; lado: 1 | -1; ini: number}
+/** a bola passa por cima dele, em quando: ele se estica e não alcança */
+interface Encobre {tipo: "encobre"; ini: number; quando: number; alvo: P3}
+/** pega a bola no alto, de costas para o gol, e fica com ela no peito */
+interface Segura {tipo: "segura"; ini: number}
 interface Olha {tipo: "olha"}
-export type Plano = Ponte | EmPe | Fecha | Olha;
-/** o que o goleiro faz. pos: onde ele está em cada instante no roteiro (x, z); dur: a duração da cena (s) */
-export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim">, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number): Plano {
+export type Plano = Ponte | EmPe | Fecha | Encobre | Segura | Olha;
+/** o que o goleiro faz. pos: onde ele está em cada instante no roteiro (x, z); dur: a duração da cena (s);
+ *  antes: quanto antes do chute ele já pode sair (s) */
+export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura">, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number, antes = 0.3): Plano {
   const tg = rot.tGol, [bx, bz, bh] = voo.bola(tg), [x0, z0] = pos(voo.chute), [x1, z1] = pos(Math.min(1, tg + 0.08 / dur)), pega = rot.fim === "def", tempo = (tg - voo.chute) * dur;
-  if (z1 > 4.6) return {tipo: "fecha", lado: bx >= x1 ? 1 : -1, ini: -Math.min(0.5, tempo + 0.2)};
-  const vai = (x1 - x0) / E, falta = (bx - x0) / E, L = lim(tempo + 0.13, 0.34, 0.66), alto = lim(bh / E, 0.1, 2.35);
+  if (rot.segura) return {tipo: "segura", ini: -0.5};
+  if (z0 > 4.6) {
+    // fora do gol: se a bola vai por cima, ele estica os braços quando ela passa; senão, fecha o ângulo na hora do chute
+    for (let k = 1; k < 24; k++) { const t = voo.chute + (tg - voo.chute) * k / 24, [x, z, h] = voo.bola(t), p = pos(t); if (z > p[1]) continue; if (h < 1.9 * E) break; const quando = (t - tg) * dur; return {tipo: "encobre", ini: quando - 0.5, quando, alvo: [x, h - 0.45 * E, z]}; }
+    return {tipo: "fecha", lado: bx >= x1 ? 1 : -1, ini: -(tempo + 0.2)};
+  }
+  // quanto mais longe a bola, mais demorado o salto: ele reage ao chute, mas, para chegar a tempo num chute de perto, sai antes
+  const vai = (x1 - x0) / E, falta = (bx - x0) / E, L = lim(Math.max(tempo - REAGE, 0.34 + 0.13 * Math.hypot(falta, (z0 - Math.max(FRENTE, bz)) / E)), 0.34, Math.min(0.68, Math.max(0.34, tempo + antes))), alto = lim(bh / E, 0.1, 2.35);
   // em cima dele: defende em pé (ou agachado); no gol, chega atrasado e a bola passa por cima (ou por baixo) das mãos
   if (pega && Math.abs(falta) < 0.55) return {tipo: "empe", pega, x0, z0, x: bx, z: Math.max(FRENTE, bz - 0.42 * E), alto, ini: -L, alvo: [bx, bh, bz]};
   if (!pega && Math.abs(falta) < 0.8) {
@@ -33,7 +44,7 @@ export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim">, voo: Pick<Voo
   // para baixo, o corpo cai deitado (um pouco além da horizontal); para o ângulo, sobe inclinado
   const giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = certo ? Math.max(0.5, Math.abs(falta) - (pega ? 0 : 0.42)) : Math.min(1.35, Math.abs(vai) + 0.5);
   const x = lim(dx - ALCANCE * Math.sin(giro), -0.25, 2.2), y = lim(H - ALCANCE * Math.cos(giro), 0.24, 1.55), z = certo ? Math.max(FRENTE, bz - 0.3 * E) : z0;
-  return {tipo: "ponte", lado, x0, z0, x: x0 + lado * x * E, z, alto: y, giro, ini: -L, atraso: pega ? 0 : 0.05, alvo: certo ? [pega ? bx : x0 + lado * dx * E, pega ? bh : Math.max(0.12 * E, bh - 0.1 * E), bz] : [x0 + lado * dx * E, H * E, z0 + 0.3 * E], uma: H > 1.45, pega};
+  return {tipo: "ponte", lado, x0, z0, x: x0 + lado * x * E, z, alto: y, giro, ini: -L, atraso: pega ? 0 : lim(L - tempo + 0.12, 0.05, 0.2), alvo: certo ? [pega ? bx : x0 + lado * dx * E, pega ? bh : Math.max(0.12 * E, bh - 0.1 * E), bz] : [x0 + lado * dx * E, H * E, z0 + 0.3 * E], uma: H > 1.45, pega};
 }
 
 // as posturas da ponte, para +x (o lado esquerdo dele): a perna de baixo empurra e fica esticada para trás, a de cima dobra
@@ -48,6 +59,7 @@ const ABATE = com({tronco: 0.05, tomba: -0.1, cabeca: 0.3, omE: 2, omEa: 0.2, co
 const AGACHA = com({tronco: 1.05, cabeca: -0.45, omE: 0.95, omEa: 0.1, coE: 0.35, omD: 0.95, omDa: 0.1, coD: 0.35, qE: 1.25, qEa: 0.32, jE: 1.95, tE: 0.6, qD: 0.95, qDa: 0.3, jD: 1.9, tD: 0.3});
 const PEITO = com({tronco: 0.3, cabeca: 0.05, omE: 1.2, omEa: 0.05, coE: 0.75, omD: 1.2, omDa: 0.05, coD: 0.75, qE: 0.5, qEa: 0.2, jE: 0.8, tE: 0.3, qD: 0.5, qDa: 0.2, jD: 0.8, tD: 0.3});
 const ALTA = com({tronco: -0.08, cabeca: -0.35, omE: 2.75, omEa: 0.12, coE: 0.25, omD: 2.75, omDa: 0.12, coD: 0.25, qE: 0.1, qEa: 0.08, jE: 0.3, tE: -0.4, qD: 0.35, qDa: 0.08, jD: 0.75, tD: -0.4});
+const NO_PEITO = com({tronco: 0.12, cabeca: 0.1, omE: 0.75, omEa: 0.1, coE: 1.5, omD: 0.75, omDa: 0.1, coD: 1.5, qE: 0.16, qEa: 0.12, jE: 0.3, tE: 0.12, qD: 0.16, qDa: 0.12, jD: 0.3, tD: 0.12});
 // fecha o ângulo: um joelho quase no chão, a outra perna aberta, os braços abertos e baixos
 const CRUZ = com({tronco: 0.35, cabeca: -0.2, omE: 0.45, omEa: 1.15, coE: 0.15, omD: 0.45, omDa: 1.15, coD: 0.15, qE: 0.95, qEa: 0.62, jE: 0.75, tE: 0.1, qD: 0.6, qDa: 0.3, jD: 1.75, tD: -0.5});
 
@@ -59,7 +71,7 @@ function tapa(pl: Ponte | EmPe, u: number, bola: P3): P3 {
   if (u <= 0 || !pl.pega) return pl.alvo;
   const d = bola.map((v, i) => v - pl.alvo[i]), k = Math.min(1, 0.45 / (Math.hypot(...d) || 1)); return pl.alvo.map((v, i) => v + d[i] * k) as P3;
 }
-/** o goleiro u segundos depois do lance; p: a postura de espera. null: ainda (ou só) na espera */
+/** o goleiro u segundos depois do lance; p: a postura de espera; bola: onde ela está no mundo (x, altura, z). null: ainda (ou só) na espera */
 export function goleiroEm(pl: Plano, u: number, p: Postura, bola: P3, E: number): NoLance | null {
   if (pl.tipo === "olha") return null;
   if (pl.tipo === "fecha") {
@@ -68,6 +80,14 @@ export function goleiroEm(pl: Plano, u: number, p: Postura, bola: P3, E: number)
     return {x: NaN, z: NaN, postura: mistura(mistura(p, q, k), p, sai), frente: 0};
   }
   if (u < pl.ini) return null;
+  if (pl.tipo === "encobre") {
+    const d = u - pl.quando, k = suave((u - pl.ini) / 0.4) * (1 - suave((d - 0.12) / 0.5)), m = suave((d + 0.3) / 0.25) * (1 - suave((d - 0.05) / 0.2));
+    return {x: NaN, z: NaN, postura: {...mistura(p, ALTA, k), y: 0.1 * Math.max(0, 1 - (d / 0.16) ** 2)}, maos: {E: [pl.alvo, m], D: [pl.alvo, m], bola: 1}, frente: 0};
+  }
+  if (pl.tipo === "segura") {
+    const k = suave((u - pl.ini) / 0.42), m = suave((u + 0.24) / 0.2), peito = suave(u / 0.45);
+    return {x: NaN, z: NaN, postura: mistura(p, mistura(ALTA, NO_PEITO, peito), k), maos: {E: [bola, m], D: [bola, m], bola: 1}, frente: k};
+  }
   if (pl.tipo === "empe") {
     const k = suave((u - pl.ini) / (-pl.ini * 0.68)), q = pl.alto < 0.75 ? mistura(AGACHA, PEITO, suave((pl.alto - 0.35) / 0.5)) : mistura(PEITO, ALTA, suave((pl.alto - 1.35) / 0.5)), pulo = Math.max(0, pl.alto - 1.95) * Math.max(0, 1 - (u / 0.3) ** 2), volta = suave((u - 0.3) / 0.5), m = suave((u + 0.16) / 0.14) * (1 - suave((u - 0.05) / 0.22));
     return {x: pl.x0 + (pl.x - pl.x0) * k, z: pl.z0 + (pl.z - pl.z0) * k, postura: {...mistura(mistura(p, q, k), p, volta), y: pulo}, maos: {E: [tapa(pl, u, bola), m], D: [tapa(pl, u, bola), m], bola: 1}, frente: k * (1 - volta)};

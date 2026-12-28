@@ -14,7 +14,7 @@ import {criarGol, mix} from "./estadio.ts";
 import type {Maos} from "./goleiro.ts";
 import {criarJogo, type Atleta, type JogoDoCampo} from "./jogadas.ts";
 import {alcancar, alturaDe, emPe, erguendo, naEspera, posar, segurando, type Gesto} from "./movimento.ts";
-import {andar, criarMemoria, criarPassada, marcha, suavizar, type Memoria, type Passada} from "./passada.ts";
+import {NA_ESPERA, SOLTO, andar, criarMemoria, criarPassada, marcha, suavizar, type Corpo as NoChao, type Memoria, type Passada} from "./passada.ts";
 import {giro, lim, mistura, suave, type Postura} from "./postura.ts";
 import {QUARTO, encenarTroca, type CenaDaTroca, type Dupla} from "./troca.ts";
 
@@ -106,6 +106,9 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   // ---------- o jogo ----------
   const jogo = criarJogo(MEDIDAS_CAMPO, x => lim((Math.abs(x - foco) - 17.5 * op.proporcao) / 9)), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null;
   const ponhaCorpo = (j: Jogador, x: number, z: number, dir: number, p: Postura, quadril?: [number, number], maos?: Maos, pes?: number) => { j.raiz.visible = true; j.raiz.position.set(x, 0, z); j.raiz.rotation.y = dir; posar(j, p, quadril, pes); if (maos) alcancar(j, maos); };
+  // quem acabou de aparecer no lugar ainda não pisou nele, e o jogo pode estar parado (o intervalo começa na formação da saída de
+  // bola): sem isto, os pés ficariam no canto do campo, com as pernas esticadas até lá
+  const pisa = (g: NoChao & {e: number; passos: Passada}, jeito = SOLTO) => { if (g.passos.nova) andar(g.passos, g, g.e, 0, jogo.tempo, jeito); };
   /** o corpo de quem joga, no instante */
   const veste = (g: Atleta) => {
     const c = corpo(g.id, g.l, g.s === "G"), a = g.acao, agora = jogo.tempo, u = a ? agora - a.t : 0, solto = g.s === "G" && jogo.dono !== g && !g.hora && !g.prox;
@@ -115,6 +118,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     }
     const gesto: Gesto | null = a && a.tipo !== "defesa" && a.tipo !== "segura" ? {tipo: a.tipo, u, direita: a.direita, forca: a.tipo === "chute" ? a.forca : 1} : null, toque = g.prox && g.prox.t - agora < 0.14 ? g.prox : g.toque;
     const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
+    pisa(g, solto ? NA_ESPERA : SOLTO);
     const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => k > 0 ? segurando(p, k) : solto ? {...naEspera(p), y: pulo} : p);
     ponhaCorpo(c.j, g.x, g.z, g.dir, postura, undefined, k > 0 ? {E: [[b.x, b.y, b.z], k], D: [[b.x, b.y, b.z], k], bola: 1} : undefined, alt); sinal(c, g, g.x, g.z);
   };
@@ -158,8 +162,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     const b = jogo.bola, ax = b.x - antes.x, az = b.z - antes.z, anda = Math.hypot(ax, az); if (anda > 1e-4 && anda < 4) bola.quaternion.premultiply(q1.setFromAxisAngle(eixo.set(az / anda, 0, -ax / anda), Math.min(0.9, anda / RB))); antes.x = b.x; antes.z = b.z;
     bola.visible = radar.grupo.visible = true; bola.position.set(b.x, b.y, b.z); quarto.raiz.visible = placa.visible = false;
     for (const g of jogo.gente.values()) veste(g);
-    for (const g of indo) { const p = emPe(g.passos, g.c.mem, g, g.e, jogo.tempo); ponhaCorpo(g.c.j, g.x, g.z, g.dir, p.postura, undefined, undefined, p.alt); }
-    const pa = emPe(arb.passos, arb.mem, arb, arb.e, jogo.tempo); ponhaCorpo(arb.j, arb.x, arb.z, arb.dir, pa.postura, undefined, undefined, pa.alt);
+    for (const g of indo) { pisa(g); const p = emPe(g.passos, g.c.mem, g, g.e, jogo.tempo); ponhaCorpo(g.c.j, g.x, g.z, g.dir, p.postura, undefined, undefined, p.alt); }
+    pisa(arb); const pa = emPe(arb.passos, arb.mem, arb, arb.e, jogo.tempo); ponhaCorpo(arb.j, arb.x, arb.z, arb.dir, pa.postura, undefined, undefined, pa.alt);
     const d = jogo.dono; anel.visible = !!d; if (d) anel.position.set(d.x, 0.05, d.z);
     pontos.length = 0; for (const g of jogo.gente.values()) if (g.marca !== "vm") pontos.push({x: g.x, z: g.z, cor: corDe.aro, raio: 2.9}, {x: g.x, z: g.z, cor: corDe[g.l], raio: 2.25}); pontos.push({x: b.x, z: b.z, cor: corDe.aro, raio: 2.7}, {x: b.x, z: b.z, cor: corDe.bola, raio: 1.9}); radar.mostra(pontos);
   };
@@ -184,7 +188,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       fimDaTroca(); const c = corte || !jogo.lance, {foram} = jogo.quadro(q, c);
       // quem não está mais no jogo: no corte, some; senão, sai andando
       for (const g of foram) { const b = corpos.get(g.id); if (!b || jogo.gente.has(g.id)) continue; if (c) b.solta(); else { semSinal(b); indo.push({c: b, x: g.x, z: g.z, dir: g.dir, vx: g.vx, vz: g.vz, e: g.e, passos: g.passos}); } }
-      if (c) { while (indo.length) indo.pop()!.c.solta(); arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = jogo.bola.z + 8; arb.vx = arb.vz = arb.gira = 0; arb.passos.nova = true; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
+      if (c) { while (indo.length) indo.pop()!.c.solta(); for (const m of [arb.mem, ...[...corpos.values()].map(b => b.mem)]) Object.assign(m, criarMemoria());  // e ninguém traz o gesto de antes
+        arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = jogo.bola.z + 8; arb.vx = arb.vz = arb.gira = 0; arb.passos.nova = true; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
     },
     troca(l, dur) {
       fimDaTroca(); if (!l.length) return desenha(); for (const d of l) { const i = indo.findIndex(g => g.c.id === d.sai.id); if (i >= 0) indo.splice(i, 1); }

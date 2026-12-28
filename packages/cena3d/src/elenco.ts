@@ -4,7 +4,7 @@
 // corre. Por fim, a passada (passada.ts) anda em cima do caminho e se acerta para o pé estar na bola em cada toque.
 // A mesma cena dá sempre os mesmos movimentos, em qualquer ordem de instantes: os quadros são feitos do começo até onde a tela
 // pediu, e guardados.
-import {PE as NO_PE, quadroEm, type Roteiro} from "@jogo/motor/replay";
+import {ALTURA, PE as NO_PE, quadroEm, type Roteiro} from "@jogo/motor/replay";
 import {goleiroEm, planoDoGoleiro, type Maos, type Plano} from "./goleiro.ts";
 import {CINTURA, LAMENTA, VIBRA, alturaDe, emPe, naEspera, type Gesto} from "./movimento.ts";
 import {NA_ESPERA, SOLTO, andar, apoio, cadencia, criarMemoria, criarPassada, noContato, pontoDo, virado, type Contato, type Memoria, type Passada, type Pe} from "./passada.ts";
@@ -12,9 +12,9 @@ import {base, com, giro, lim, mistura, suave, type Postura} from "./postura.ts";
 import type {Voo} from "./voo.ts";
 
 /** a altura (em unidades do campo) de uma bola em h = 1; um chute no ângulo (h = 0,8) passa logo abaixo do travessão */
-export const ALTO = 4.4;
+export const ALTO = ALTURA;
 /** quadros por segundo da cena; o que uma pessoa aguenta (m/s, m/s² e rad/s) */
-const FPS = 60, CORRE = 8.6, ARRANCA = 13, GIRO = 6.5;
+const FPS = 60, CORRE = 7.8, ARRANCA = 13, GIRO = 6.5;
 /** onde a bola fica em relação ao corpo (m): à frente, conforme o toque, e para o lado do pé */
 const FRENTE = {chute: 0.42, toque: 0.6, domina: 0.46, bote: 0.6, cabeca: 0.16, peito: 0.22, lateral: 0.12, corpo: 0.2} as const, LADO = 0.11;
 type Tipo = keyof typeof FRENTE;
@@ -50,10 +50,10 @@ function osToques(rot: Roteiro, voo: Voo, E: number, n: number, dura: number): T
     let i = comEla(t, 0.7);
     if (i < 0) { let md = 99; q.atores.forEach(([x, z], j) => { const e = Math.hypot(x - q.bola[0], z - q.bola[1]) + (quem[j] === "g" ? 1.5 : 0); if (e < md) { md = e; i = j; } }); }
     if (i < 0 || quem[i] === "g") continue;
-    const forte = v0 > 12 && quem[i] === "d" && (rot.fim === "linha" || l.some(k => k.s > s - 0.45 && quem[k.i] !== "d" && k.forca > 3));
-    if (y > 1.35) novo(i, s, v0 < 1 ? "lateral" : y < 1.8 && v1 < 11 ? "peito" : "cabeca", y < 1.8 && v1 < 11 && v0 >= 1 ? [-vem[0], -vem[1]] : vai);
+    const forte = v0 > 10 && quem[i] === "d" && (rot.fim === "linha" || l.some(k => k.s > s - 0.7 && quem[k.i] !== "d" && k.forca > 2.75));
+    if (y > 1.35) novo(i, s, v0 < 1 ? "lateral" : y < 1.8 && v1 < 6.5 ? "peito" : "cabeca", y < 1.8 && v1 < 6.5 && v0 >= 1 ? [-vem[0], -vem[1]] : vai);
     else if (forte) novo(i, s, y > 0.6 ? "corpo" : "bote", [-vem[0], -vem[1]]);
-    else novo(i, s, "chute", vai, v1 * 0.16);
+    else novo(i, s, "chute", vai, v1 * 0.2);
   }
   // quem recebe a bola domina; quem a leva dá um toque a cada meio segundo, mais ou menos
   for (let k = 0; k <= n;) {
@@ -198,7 +198,7 @@ export function instante(el: Elenco, i: number, t: number): Instante {
   const alt = o.quadros[A + LARGO - 1] + (o.quadros[B + LARGO - 1] - o.quadros[A + LARGO - 1]) * f, x = em(o.x, t), y = em(o.z, t), dir = em(o.dir, t);
   if (rot.atores[i].papel === "g") {
     // no lance, o que está em goleiro.ts
-    const u = (t - rot.tGol) * dura, l = goleiroEm(el.plano, u, postura, el.bola(t), el.escala); if (!l) return {x, y, dir, postura, alt};
+    const u = (t - rot.tGol) * dura, [bx, bz, bh] = el.bola(t), l = goleiroEm(el.plano, u, postura, [bx, bh, bz], el.escala); if (!l) return {x, y, dir, postura, alt};
     const so = alturaDe(l.postura), sai = "ini" in el.plano ? suave((u - el.plano.ini) / 0.2) : 1;
     return {x: l.x === l.x ? l.x : x, y: l.z === l.z ? l.z : y, dir: dir + giro(0 - dir) * l.frente, postura: l.postura, alt: alt + (so - alt) * sai, quadril: l.quadril, maos: l.maos};
   }

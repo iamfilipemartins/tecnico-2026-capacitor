@@ -13,7 +13,7 @@ import {corPeito, desenhoCamisa, escurecer, nomeCurto} from "@jogo/motor/consult
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
 import {ladoDe} from "@jogo/motor/engine/rodada";
 import {comoDoGol} from "@jogo/motor/narrador";
-import {BOLA, CAMPO, DESENHO, cameraCena, estufaCena, inicioDaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
+import {BOLA, CAMPO, DESENHO, alturaNoDesenho, cameraCena, estufaCena, inicioDaCena, origemCena, pontoCena, redeCena, type AtorCena} from "@jogo/motor/replay";
 import {nomeC, txt} from "@jogo/motor/texto";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {Camisa} from "../../componentes";
@@ -129,7 +129,7 @@ const Cena = memo(function Cena({G, P, rep, suspense}: {G: Jogo; P: Partida; rep
     // a bola cresce quando sobe; a sombra fica no chão, mais longe e mais fraca. Dentro do gol, a bola fica menor e por baixo
     // da rede: na hora do gol, a bola em campo some (fora) e a de dentro do gol aparece no mesmo lugar (dentro)
     const g = rot.tGol, troca = (a: number) => t.interpolate({inputRange: [0, g, g + 1e-4, 1 + 2e-4], outputRange: [a, a, 1 - a, 1 - a], extrapolate: "clamp"});
-    const B = rot.bola, dentro = (p: readonly number[]) => es && p[2] < 0 ? DESENHO.dentro : 1, bola = {
+    const B = rot.bola.map(([t, x, y, h]) => [t, x, y, alturaNoDesenho(h)] as const), dentro = (p: readonly number[]) => es && p[2] < 0 ? DESENHO.dentro : 1, bola = {
       x: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] - 1.35 * u] as const)), y: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] - (p[3] * 1.6 + 1.35) * u] as const)),
       s: faixaDe(t, B.map(p => [p[0], (1 + p[3] * 0.55) * dentro(p)] as const)), fora: es ? troca(1) : 1, dentro: troca(0),
       sx: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[0] + (p[3] * 1.2 - 1.25) * u] as const)), sy: faixaDe(t, B.map(p => [p[0], px(p[1], p[2])[1] + (0.1 + p[3] * 1.4) * u] as const)),
