@@ -4,7 +4,7 @@
 import {Vector3} from "three";
 import {describe, expect, test} from "vitest";
 import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
-import {pintarBola, pintarCamisa} from "../src/camisa.ts";
+import {passosDasCamisas, pintarBola, pintarCamisa} from "../src/camisa.ts";
 import {MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
 import {aparenciaDe} from "../src/aparencia.ts";
 import {criarJogador} from "../src/corpo.ts";
@@ -82,6 +82,13 @@ describe("a cena em 3D", () => {
     }
     expect(ruim).toEqual([]);
     expect(Object.keys(planos).filter(k => k.startsWith("gol")).length).toBeGreaterThan(2); expect(planos["def ponte"]).toBeGreaterThan(5);
+  });
+  test("a camisa pintada aos poucos é igual à pintada de uma vez, e uma não suja a outra", () => {
+    const c = i => ({corpo: `#c8102${i}`, mangas: "#111111", tinta: "#fff", gola: "#111111", golaV: true, escudo: ["#0000ff", "#00ff00"]}), dados = t => Buffer.from(t.image.data);
+    const passos = passosDasCamisas([c(1), c(2)], 256); expect(passos.length).toBe(12); passos.forEach(f => f()); const antes = dados(pintarCamisa(c(1))(null));
+    // com só um pedaço pronto, quem usa pinta o resto; e o número e a pele de um não ficam na camisa guardada
+    passosDasCamisas([c(3)], 256).slice(0, 5).forEach(f => f()); const tres = dados(pintarCamisa(c(3))(null)); expect(tres.every((v, i) => i % 4 < 3 || v === 255)).toBe(true); expect(tres.filter((v, i) => v !== antes[i] && i % 4 !== 2).length).toBeLessThan(tres.length * 0.01);
+    pintarCamisa(c(1))(88, "#452a1d"); expect(dados(pintarCamisa(c(1))(null)).equals(antes)).toBe(true);
   });
   test("as pinturas: a camisa com as cores do time e o número, a bola com gomos pretos e brancos", () => {
     const pinta = pintarCamisa({corpo: "#c8102e", mangas: "#111111", tinta: "#fff"}), px = (t, x, y) => [...t.image.data.slice((y * t.image.width + x) * 4, (y * t.image.width + x) * 4 + 3)];
