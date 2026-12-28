@@ -174,7 +174,11 @@ para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo 
 Antes da cena de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ela começa: é a deixa. O
 relógio espera até `DEIXA_MS` (2 s, menos em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
 quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
-parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". Até a jogada se resolver, a tela conta a partida como ela estava
+parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". O escanteio nasce de um ataque, e por isso pode levar até
+`DEIXA_ESC_MS` (4 s): o time que vai cobrar recupera a bola, chega perto do gol pelo lado da cobrança, e ela sai num desvio de quem
+defende (cruzamento ou chute travado, cabeçada da zaga, defesa do goleiro, ou o corte de um zagueiro apertado perto do gol). Ninguém
+manda a bola de longe contra o próprio gol. No lateral é igual, em até 2 s. No campo visto de cima são duas etapas: o ataque e a
+saída (`quadrosDaDeixa`). Até a jogada se resolver, a tela conta a partida como ela estava
 antes do lance (`partidaNaTela` e `emSuspense`), para o placar, o narrador e os lances não entregarem o resultado. Na volta de uma chance,
 a bola fica com quem a cena mostrou (`quadroDepois`). Não há deixa em 4x, sem o campinho ou o replay, com a preferência por menos
 movimento, na disputa de pênaltis nem numa tela que não a pede (`vv.deixas`). A partida é a mesma com ou sem ela.

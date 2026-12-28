@@ -26,7 +26,7 @@ beforeAll(async () => {
         A.pularFesta(vv, t); saiu = true; continue;
       }
       if (vista !== m || saiu) { for (const x of quadrosDaCena(G, A.partidaNaTela(G, vv, t), m, era, saiu)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); agora = null; } } vista = m; saiu = false; }
-      if (d && !cena) { cena = {i: d.inicio, t0: t}; campo.levaAte(d.inicio, A.DEIXA_MS / 1000 * A.DEIXA_RITMO); antes.clear(); }
+      if (d && !cena) { cena = {i: d.inicio, t0: t, max: d.dur}; campo.levaAte(d.inicio, d.dur / 1000 * A.DEIXA_RITMO); antes.clear(); }
       campo.passo((d ? A.DEIXA_RITMO : 1) / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
       campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, era0 = agora; agora = {p: [x, y, z], fase: jogo.fase};
       // no tiro de meta, a que saiu fica lá fora e outra aparece na pequena área: não é um salto
@@ -51,7 +51,7 @@ test("na bola parada, a tela diz qual é antes de a cena abrir", () => {
   const l = cenas.filter(c => c.i.parada); expect(l.length).toBeGreaterThan(3); for (const c of l) expect(c.aviso).toBe(c.i.parada);
 });
 test("a deixa dura no máximo o combinado, e a cena abre antes quando a bola chega antes", () => {
-  for (const c of cenas) expect(c.durou).toBeLessThan(A.DEIXA_MS + 40); expect(cenas.some(c => c.durou < A.DEIXA_MS * 0.85)).toBe(true);
+  for (const c of cenas) { expect(c.max).toBe(c.i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS); expect(c.durou).toBeLessThan(c.max + 40); } expect(cenas.some(c => c.durou < c.max * 0.85)).toBe(true);
 });
 test("um quadro sem tempo (o primeiro da tela) não estraga o corpo de ninguém", async () => {
   const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE} = await import("@jogo/motor/estado");

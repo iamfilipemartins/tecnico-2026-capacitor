@@ -6,7 +6,7 @@
 // em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, LANCE, quadroDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
+import {CAMPINHO, LANCE, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {msPorMinuto, ritmoDaDeixa} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
@@ -77,7 +77,7 @@ export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, 
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
   const voltou = !!raiz.dataset.esc; delete raiz.dataset.esc;
   if (deixa && raiz.dataset.m) {
-    if (raiz.dataset.lance !== "deixa") { desenhar(raiz, P, quadroDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), `${deixa.dur}ms`); avisa(raiz, deixa.inicio.parada, deixa.dur * .6); }
+    if (!raiz.dataset.lance?.startsWith("deixa")) { etapas(raiz, P, quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), deixa.dur); avisa(raiz, deixa.inicio.parada, deixa.dur * avisoDaDeixa(deixa.inicio)); }
     return;
   }
   if (!voltou && !trocaNova(raiz, parada) && raiz.dataset.m === String(m)) return;
@@ -90,6 +90,12 @@ export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, 
   const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
   if (!parado && k >= 0 && raiz.dataset.lance !== q.lance && raiz.dataset.lance !== `s${k}`) { desenhar(raiz, P, quadroDoCampo(G, P, k), "0ms"); raiz.getBoundingClientRect(); }
   desenhar(raiz, P, q, parado ? "0ms" : `${LANCE * msPorMinuto(G)}ms`);
+}
+// as etapas de uma deixa, uma depois da outra (a cena do lance pode abrir no meio delas)
+let proxima = 0;
+function etapas(raiz, P, [{q, parte}, ...resto], dur) {
+  clearTimeout(proxima); desenhar(raiz, P, q, `${dur * parte}ms`);
+  if (resto.length) proxima = setTimeout(() => { if (raiz.isConnected && !raiz.dataset.esc && raiz.dataset.lance === q.lance) etapas(raiz, P, resto, dur); }, dur * parte);
 }
 // uma substituição que ainda não foi desenhada
 const trocaNova = (raiz, parada) => { if (!parada || raiz.dataset.par === String(parada.t0)) return false; raiz.dataset.par = parada.t0; return true; };

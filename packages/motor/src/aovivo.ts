@@ -51,6 +51,8 @@ export interface Festa {
 export interface Deixa {t0: number; dur: number; inicio: Inicio}
 /** a deixa dura até isto (ms) */
 export const DEIXA_MS = 2000;
+/** antes de um escanteio, até isto: o time ataca, e a bola sai num desvio de quem defende */
+export const DEIXA_ESC_MS = 4000;
 /** na deixa, o campinho anda um pouco mais depressa do que no resto do jogo (e, em 2x, o mesmo tanto que a cena) */
 export const DEIXA_RITMO = 1.12;
 export const ritmoDaDeixa = (G: Jogo) => DEIXA_RITMO / (G.vel === 2 ? REPLAY_2X : 1);
@@ -219,8 +221,8 @@ export const temDeixa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.dei
 // onde cada um está na tela quando o lance sai: em 3D, o campinho é que diz; no campo visto de cima, é o quadro do minuto anterior
 const ondeNaTela = (G: Jogo, vv: AoVivo, P: Partida, m: number): Onde => temDeixa(G, vv) ? vv.onde?.() ?? new Map(quadroDoCampo(G, P, Math.max(0, m - 1)).jog.map(j => [j.id, [j.x, j.y] as const])) : null;
 function comDeixa(G: Jogo, g: Festa, agora: number) {
-  const dur = Math.round(DEIXA_MS * (G.vel === 2 ? REPLAY_2X : 1));
-  g.deixa = {t0: agora, dur, inicio: inicioDaCena(g.rep!.rot)}; g.rep!.t0 += dur; g.ate += dur;
+  const inicio = inicioDaCena(g.rep!.rot), dur = Math.round((inicio.parada === "esc" ? DEIXA_ESC_MS : DEIXA_MS) * (G.vel === 2 ? REPLAY_2X : 1));
+  g.deixa = {t0: agora, dur, inicio}; g.rep!.t0 += dur; g.ate += dur;
 }
 // substituições novas no seu jogo: o relógio para e o campinho mostra quem sai e quem entra. As do intervalo não param o jogo
 function trocaNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {

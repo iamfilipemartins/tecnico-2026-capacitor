@@ -10,7 +10,7 @@ import {memo, useEffect, useMemo, useRef, useState, type ReactNode} from "react"
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, LANCE, quadroDaDeixa, quadroDepois, quadroDoCampo, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
+import {CAMPINHO, LANCE, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDoCampo, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
 import {msPorMinuto, type Deixa, type Parada} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
 import {nomeCurto} from "@jogo/motor/consultas";
@@ -149,10 +149,13 @@ function Campo(p: PropsCampo) {
 const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parada, deixa, aoAvisar}: Omit<PropsCampo, "rola">) {
   const [larg, setLarg] = useState(0), u = larg / LW;
   // o que já está desenhado: o minuto, a jogada, a escala, se ficou escondido desde então, a posição de cada um e da bola
-  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null}).current;
+  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null, etapa: 0}).current;
   // numa substituição, o quadro do mesmo minuto muda (quem entrou no lugar de quem saiu); na deixa, a bola vai até o começo da cena;
   // e, na volta de uma cena, ela está com quem a cena mostrou
-  const q = useMemo(() => deixa ? quadroDaDeixa(quadroDoCampo(G, T, m), deixa.inicio) : s.escondido && !esconder ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m), [G, T, m, parada, deixa, esconder]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // numa deixa em duas etapas (antes de um escanteio ou de um lateral), a segunda começa quando a primeira acaba
+  const [saiu, setSaiu] = useState<Deixa | null>(null), etapa = deixa && saiu === deixa ? 1 : 0, etapas = useMemo(() => deixa ? quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio) : null, [G, T, m, deixa]);
+  useEffect(() => { if (!deixa || !etapas || etapas.length < 2) return; const k = setTimeout(() => setSaiu(deixa), deixa.dur * etapas[0].parte); return () => clearTimeout(k); }, [deixa, etapas]);
+  const q = useMemo(() => etapas ? etapas[etapa].q : s.escondido && !esconder ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m), [G, T, m, parada, etapas, etapa, esconder]);  // eslint-disable-line react-hooks/exhaustive-deps
   const cores = useMemo(() => ({h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}), [P]);
   const px = (x: number) => (x + MOLDURA) * u;
   // quem chegou agora já aparece no lugar dele; numa substituição, vem da lateral
@@ -163,7 +166,7 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     if (!larg) return;
     if (esconder) { s.escondido = true; return; }
     const troca = parada && parada !== s.parada ? parada : null; s.parada = parada;
-    const leva = deixa && deixa !== s.deixa ? deixa : null; s.deixa = deixa;
+    const leva = deixa && (deixa !== s.deixa || etapa !== s.etapa) ? deixa : null; s.deixa = deixa; s.etapa = etapa;
     if (!troca && !leva && s.m === m && s.u === u && !s.escondido) return;
     // leva todos (e a bola) para o quadro q, no tempo dado (0: na hora)
     const aplicar = (q: QuadroCampo, ms: number) => {
@@ -182,7 +185,7 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     // a jogada que sai do meio depois de uma saída de bola começa na saída, mesmo se ela não chegou a ser desenhada (o
     // relógio andou logo depois da cena do gol, com o campinho escondido): a saída aparece na hora e a bola sai dela
     const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
-    if (leva) aplicar(q, Math.max(200, leva.dur - (performance.now() - leva.t0)));
+    if (leva) aplicar(q, etapa ? leva.dur * etapas![1].parte : Math.max(200, leva.dur * etapas![0].parte - (performance.now() - leva.t0)));
     else if (!parado && k >= 0 && s.lance !== q.lance && s.lance !== `s${k}`) { aplicar(quadroDoCampo(G, P, k), 0); aplicar(q, ms); }
     // numa jogada nova, cada um vai para o lugar novo; depois de escondido, já aparece nele
     else if (s.lance !== q.lance || s.u !== u) aplicar(q, parado || s.escondido ? 0 : ms);
@@ -197,8 +200,8 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     const em = new Set([...q.jog.map(j => j.id), ...(parada?.duplas ?? []).map(d => d.sai.id)]); for (const id of [...s.jog.keys()]) if (!em.has(id)) s.jog.delete(id);
   });
   useEffect(() => () => s.anim?.stop(), [s]);
-  // a bola parada que vem aí é avisada quando a bola está chegando
-  useEffect(() => { const qual = deixa?.inicio.parada; if (!deixa || !qual) return; const k = setTimeout(() => aoAvisar(deixa, qual), deixa.dur * 0.6); return () => clearTimeout(k); }, [deixa, aoAvisar]);
+  // a bola parada que vem aí é avisada quando a bola está chegando (ou já saiu)
+  useEffect(() => { const qual = deixa?.inicio.parada; if (!deixa || !qual) return; const k = setTimeout(() => aoAvisar(deixa, qual), deixa.dur * avisoDaDeixa(deixa.inicio)); return () => clearTimeout(k); }, [deixa, aoAvisar]);
   const bola = 1.9 * u;
   return (
     <View testID="vivoCampo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden

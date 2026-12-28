@@ -21,12 +21,12 @@ function partida(semente, {deixas = true, mexe = () => {}, faz = () => {}} = {})
 }
 
 describe("a deixa", () => {
-  test("todo lance com cena tem a sua: até 2 s, menos em 2x, com o time e quem começa a cena, no campo", () => {
+  test("todo lance com cena tem a sua: até 2 s (4 s antes de um escanteio), menos em 2x, com o time e quem começa a cena, no campo", () => {
     let total = 0, paradas = 0;
     for (const s of [3, 8, 21, 40]) {
       const {G, P, cenas} = partida(s);
       for (const {g, t, antes} of cenas) {
-        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: A.DEIXA_MS}); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
+        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS}); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
         expect(i.bola[0]).toBeGreaterThanOrEqual(0); expect(i.bola[0]).toBeLessThanOrEqual(100); expect(i.bola[1]).toBeGreaterThanOrEqual(0); expect(i.bola[1]).toBeLessThanOrEqual(64);
         // no campo de ataque de quem faz a jogada
         expect(rep.rot.l === "h" ? i.bola[0] : 100 - i.bola[0]).toBeGreaterThanOrEqual(50); expect(["h", "a"]).toContain(i.l);
@@ -38,7 +38,7 @@ describe("a deixa", () => {
       expect(G.partida == null || G.partida.min >= 90).toBe(true);
     }
     expect(total).toBeGreaterThan(12); expect(paradas).toBeGreaterThan(0);
-    const [dois] = partida(8, {mexe: G => { G.vel = 2; }}).cenas; expect(dois.g.deixa.dur).toBe(Math.round(A.DEIXA_MS * A.REPLAY_2X));
+    const [dois] = partida(8, {mexe: G => { G.vel = 2; }}).cenas; expect(dois.g.deixa.dur).toBe(Math.round((dois.g.deixa.inicio.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) * A.REPLAY_2X));
   });
   test("a partida é a mesma com e sem ela; não existe com o campinho ou o replay desligado, em 4x, sem animação ou numa tela que não a mostra", () => {
     const com = partida(8); expect(com.cenas.length).toBeGreaterThan(0);
@@ -67,6 +67,20 @@ describe("a deixa", () => {
       fez++; A.abrirCena(vv, rel.t); expect(A.deixa(vv, rel.t)).toBe(null); expect(A.cenaNaTela(vv, rel.t)).toBe(g.rep); expect(A.tempoDaCena(g.rep, rel.t)).toBe(0); expect(g.ate).toBe(rel.t + dur + 150);
       const {ate} = g; A.abrirCena(vv, rel.t); expect(g.ate).toBe(ate); if (fez === 2) { A.pularFesta(vv, rel.t); expect(A.festa(vv, rel.t)).toBe(null); expect(A.cenaNaTela(vv, rel.t)).toBe(null); }
     }}); expect(fez).toBeGreaterThan(1);
+  });
+  test("no campo visto de cima, antes de um escanteio quem cobra ataca primeiro, com um marcador na frente, e só daí a bola sai", () => {
+    const vistos = {}; for (const s of [3, 8, 21, 40, 52, 60, 71]) {
+      const {G, P, cenas} = partida(s); for (const {g, min} of cenas) {
+        const i = g.deixa.inicio, l = F.quadrosDaDeixa(F.quadroDoCampo(G, P, min), i), av = x => i.l === "h" ? x : 100 - x, p = i.parada ?? "-"; vistos[p] = (vistos[p] ?? 0) + 1; expect(l.reduce((t, e) => t + e.parte, 0)).toBeLessThanOrEqual(1);
+        for (const {q} of l) for (const j of q.jog) { expect(j.x).toBeGreaterThanOrEqual(0); expect(j.x).toBeLessThanOrEqual(100); expect(j.y).toBeGreaterThanOrEqual(0); expect(j.y).toBeLessThanOrEqual(64); }
+        if (p !== "esc" && p !== "lat") { expect(l).toHaveLength(1); expect(Math.hypot(l[0].q.bola.x - i.bola[0], l[0].q.bola.y - i.bola[1])).toBeLessThan(1.5); continue; }
+        const [a, b] = l.map(e => e.q), lado = Math.sign(i.bola[1] - 32); expect(l).toHaveLength(2); expect(a.lance).not.toBe(b.lance); expect(l[0].parte + l[1].parte).toBeGreaterThan(F.avisoDaDeixa(i)); expect(F.avisoDaDeixa(i)).toBeGreaterThan(l[0].parte);
+        // com a bola no campo de ataque, do lado da cobrança; o marcador entre ela e o gol; e ela sai pela linha certa
+        const quem = a.jog.find(j => j.id === a.bola.dono); expect(quem.l).toBe(i.l); expect(av(a.bola.x)).toBeGreaterThan(75); expect((a.bola.y - 32) * lado).toBeGreaterThan(12); expect(a.jog.some(j => j.l !== i.l && Math.hypot(j.x - a.bola.x, j.y - a.bola.y) < 4 && av(j.x) > av(a.bola.x))).toBe(true);
+        expect(b.bola.dono).toBe(null); if (p === "esc") expect(av(b.bola.x)).toBeGreaterThan(100); else expect((b.bola.y - 32) * lado).toBeGreaterThan(32);
+      }
+    }
+    expect(vistos.esc).toBeGreaterThan(0); expect(vistos["-"]).toBeGreaterThan(5);
   });
   test("sem saber onde cada um está, a cena de um lance é a mesma na hora dele e no fim do jogo", () => {
     const faz = (G, P, r) => JSON.stringify(r.ch != null ? Q.roteiroChance(G, P, r.ch) : P.ev[r.i][1] === "pp" ? Q.roteiroPenaltiPerdido(G, P, r.i) : Q.roteiroGol(G, P, r.i)); let total = 0;

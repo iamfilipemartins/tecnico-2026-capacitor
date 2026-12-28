@@ -240,11 +240,21 @@ export function quadroDepois(G: Jogo, P: Partida, m: number): QuadroCampo {
   if (j.s !== "G") { j.x = arred(fundo + f * Math.min(X(j), 12)); j.y = arred(entre(j.y, meio - 9, meio + 9)); }
   return {...q, bola: {x: arred(j.x + f * 1.4), y: arred(j.y + 0.6), dono: j.id}, posse: o, ataque: false};
 }
-/** a deixa no campo visto de cima: a bola e quem está na cena do lance vão para onde ela começa; os outros ficam no quadro q */
-export function quadroDaDeixa(q: QuadroCampo, i: Inicio): QuadroCampo {
-  const onde = new Map(i.gente.map(g => [g.id, g]));
-  return {...q, jog: q.jog.map(j => { const g = onde.get(j.id); return g ? {...j, x: arred(entre(g.x, 1, 99)), y: arred(entre(g.y, 2, 62))} : j; }), bola: {x: arred(entre(i.bola[0], 0.5, 99.5)), y: arred(entre(i.bola[1], 0.5, 63.5)), dono: i.parada ? null : i.id}, posse: i.l, ataque: true, lance: "deixa"};
+/** a deixa no campo visto de cima, em etapas (parte: que parte dela cada uma dura): a bola e quem está na cena do lance vão para
+ *  onde ela começa; os outros ficam no quadro q. Antes de um escanteio ou de um lateral, primeiro quem vai cobrar ataca por
+ *  aquele lado, com um marcador na frente; daí a bola desvia nele e sai do campo */
+export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; parte: number}[] {
+  const onde = new Map(i.gente.map(g => [g.id, [g.x, g.y]])), f = i.l === "h" ? 1 : -1, meio = CAMPINHO.alt / 2, lado = Math.sign(i.bola[1] - meio) || 1;
+  const faz = (x: number, y: number, dono: Id | null, lance: string): QuadroCampo => ({...q, jog: q.jog.map(j => { const g = onde.get(j.id); return g ? {...j, x: arred(entre(g[0], 1, 99)), y: arred(entre(g[1], 2, 62))} : j; }), bola: {x: arred(x), y: arred(y), dono}, posse: i.l, ataque: true, lance});
+  if (i.parada !== "esc" && i.parada !== "lat") return [{q: faz(entre(i.bola[0], 0.5, 99.5), entre(i.bola[1], 0.5, 63.5), i.parada ? null : i.id, "deixa"), parte: 1}];
+  const esc = i.parada === "esc", x = esc ? 50 + f * 35 : i.bola[0], y = meio + lado * (esc ? 19 : 26), m = q.jog.filter(j => j.l !== i.l && j.s !== "G" && j.marca !== "vm").sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (m) onde.set(m.id, [x + f * 3.6, y - lado * (esc ? 1.2 : 0)]);
+  const cobra = i.id != null ? onde.get(i.id) : undefined; if (cobra) onde.set(i.id!, [x, y]);
+  const ataca = {q: faz(x + f * 1.4, y + 0.6, i.id, "deixa"), parte: 0.6}; if (cobra) onde.set(i.id!, cobra);
+  return [ataca, {q: faz(esc ? 50 + f * 51.2 : x + f * 5, esc ? y + lado * 4 : meio + lado * (meio + 1.2), null, "deixa fora"), parte: 0.25}];
 }
+/** quando a tarja da bola parada aparece, no campo visto de cima (que parte da deixa já passou): na que sai do campo, já fora */
+export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;
 /** o que a cena em 3D do campinho recebe no minuto m, na ordem (ela tem o ritmo dela e faz o caminho entre os quadros). era: a
  *  jogada que já está nela (null: nenhuma); voltou: a cena estava escondida por um replay. corte: todos aparecem no lugar, em
  *  vez de correr até ele (no começo, na saída de bola e na volta) */
