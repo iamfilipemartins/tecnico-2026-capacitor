@@ -18,6 +18,7 @@ import {esc, lum, nomeC, txt} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
 import {festa, pularFesta} from "@jogo/motor/aovivo";
 import {animarCena, cenaSVG} from "./replay.js";
+import {cena3D, tem3D} from "./replay3d.js";
 import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
 import {atualizarVivo, vv} from "./vivo.js";
@@ -78,9 +79,12 @@ export function replayNaTela(P) {
   el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
   el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : cha ? `Chance de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`
     : pp ? `Pênalti perdido por ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular` : `Replay do gol de ${autor.n}, ${doC(s)}, aos ${min} minutos. Toque para pular`);
+  const rodape = cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, grito = GRITOS[rot.fim || "gol"];
+  // em 3D; sem WebGL (ou enquanto a biblioteca não chegou), a cena vista de cima
+  if (tem3D()) { cenaViva = cena3D(el, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde: agora - r.t0, aoGol: vibrar}); return; }
   // quem está com a camisa 1 aparece com o desenho dela (listras, faixas)
   const um = rot.cores.um, desenhos = {at: um.at && desenhoCamisa(um.at), def: um.def && desenhoCamisa(um.def)}, peito = {at: um.at && corPeito(um.at), def: um.def && corPeito(um.def)};
-  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape: cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, grito: GRITOS[rot.fim || "gol"]});
+  el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, desenhos, peito, rodape, grito});
   cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde: agora - r.t0, aoGol: vibrar});
 }
 // toque no replay: pula o resto da comemoração

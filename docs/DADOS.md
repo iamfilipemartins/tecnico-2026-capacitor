@@ -104,19 +104,23 @@ como no artefato original.
 
 ### Replay do gol
 
-Com `NOMES.replayGol: true`, cada gol da partida ao vivo é mostrado no campinho: a metade do campo do ataque vista de
-cima, com as camisas dos dois times refazendo a jogada que o narrador descreve e a bola indo para a rede. O motor
+Com `NOMES.replayGol: true`, cada gol da partida ao vivo é mostrado em 3D, com os jogadores dos dois times refazendo a jogada que o narrador descreve e a bola indo para a rede. O motor
 escreve o roteiro (`packages/motor/src/replay.ts`): cada frase de "como saiu o gol" tem a sua jogada em `JOGADAS`, na
 mesma ordem das listas do narrador, e `roteiroGol(G, P, i)` devolve, sempre igual para o mesmo lance, por onde andam
 quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bola (com a altura dela), quando ela cruza
 a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem; quem
-está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A tela só desenha: na web, `apps/web/src/ui/replay.js`
-(um SVG animado); no app, `apps/mobile/src/telas/aovivo/Replay.tsx` (o campo em SVG e as camisas, a bola e a câmera
-movidas pelo `Animated`, no driver nativo). A geometria do desenho e a câmera que acompanha a bola também são do motor
+está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D é a de
+`packages/cena3d` (three.js), a mesma na web (`apps/web/src/ui/replay3d.js`, com WebGL) e no app
+(`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A pele, o cabelo e a altura de cada jogador são sorteados
+pelo id dele: não retratam ninguém. O calção e as meias usam as duas cores da camisa.
+
+Sem WebGL (ou só com o desenhado pelo processador), a cena é a metade do campo vista de cima, com as camisas: na web,
+`apps/web/src/ui/replay.js` (um SVG animado); no app, `apps/mobile/src/telas/aovivo/Replay.tsx` (o campo em SVG e as
+camisas, a bola e a câmera movidas pelo `Animated`, no driver nativo). A geometria do desenho e a câmera que acompanha a bola também são do motor
 (`DESENHO`, `pontoCena`, `cameraCena`), para as duas telas mostrarem a mesma cena.
 
 A comemoração do gol dura a cena (em 2x ela passa mais rápido; em 4x não há cena) e o relógio espera por ela; um toque
-na cena a encerra (`pularFesta`). O gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >
+na cena a encerra (`pularFesta`). Na cena vista de cima, o gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >
 Opções, o técnico escolhe entre todos os gols, só os do seu time ou nenhum (`G.rep`); com a preferência do aparelho por
 menos movimento, a comemoração é a de sempre. Sem `replayGol`, o jogo ao vivo é o do artefato original.
 

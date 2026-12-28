@@ -28,6 +28,12 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 └─ texto.ts
 packages/motor/bench/    medição de uma temporada no Node e no Hermes (docs/DESEMPENHO.md)
 packages/dados/src/      @dados: ficticio.ts (a base fictícia) e tipos.ts (o que uma base exporta)
+packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay em 3D, sem DOM; a tela dá o renderer
+├─ corpo.ts              o corpo dos jogadores: a malha, o esqueleto e a aparência (sorteada pelo id)
+├─ movimento.ts          as posturas: correr, chutar, cabecear, defender, comemorar, a partir do roteiro do motor
+├─ camisa.ts             as pinturas: a camisa com o desenho do clube e o número, a bola, a grama
+├─ cena.ts               o campo, o gol e a rede, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
+└─ opcoes.ts             as camisas, os calções e as meias a partir do roteiro
 apps/web/src/            @jogo/web (JavaScript)
 ├─ main.js               importa tudo na ordem em que estava no artefato e chama iniciarApp(start)
 ├─ save/                 jogos salvos, arquivo .json, código do jogo, banco do artefato
@@ -90,7 +96,7 @@ leem o TypeScript do motor direto, sem etapa de compilação.
 
 ## Tipos
 
-`npm run typecheck` confere a base (`packages/dados`), o motor (`packages/motor`) e as plataformas da interface web
+`npm run typecheck` confere a base (`packages/dados`), o motor (`packages/motor`), a cena em 3D (`packages/cena3d`) e as plataformas da interface web
 (`apps/web/src/platform/conferir.ts` compara `web.js` e `site.js` com `motor/src/plataforma.ts`) e o app
 (`apps/mobile`, que implementa o mesmo contrato em `src/plataforma`). O CI roda isso
 antes dos testes. As regras: `strict`, sem `any` implícito, só sintaxe que some ao tirar os tipos (`erasableSyntaxOnly`),

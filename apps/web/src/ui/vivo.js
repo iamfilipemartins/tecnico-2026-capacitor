@@ -13,6 +13,8 @@ import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
 import {estVivoHTML, golNoPainel, painelVivo, pararReplay, replayNaTela} from "./painel.js";
+import {prepara3D} from "./replay3d.js";
+import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 
@@ -76,6 +78,7 @@ export function assistirHTML() {
 }
 export function pAoVivo() {
   if (!minhaPartida(G)) return pAssistir();
+  if (REPLAY_GOL) prepara3D();  // a biblioteca dos replays em 3D chega antes do primeiro gol
   abrirAoVivo(G, vv);  // reaberto com uma lesão esperando troca
   const P = minhaPartida(G), d = G.partida.B.includes(P) ? "B" : "A";
   let h = G.aviso ? `<div class="aviso">${esc(G.aviso)}</div>` : "";

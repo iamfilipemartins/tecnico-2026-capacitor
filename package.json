@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "npm test -w @jogo/motor",
+    "test": "npm test -w @jogo/motor && npm test -w @jogo/cena3d",
     "dev": "npm run dev -w @jogo/web",
     "build": "npm run build -w @jogo/web",
     "build:artefato": "npm run build:artefato -w @jogo/web",
@@ -19,7 +19,7 @@
     "app": "npm run start -w @jogo/mobile",
     "android": "npm run android -w @jogo/mobile",
     "ios": "npm run ios -w @jogo/mobile",
-    "typecheck": "tsc -p packages/dados && tsc -p packages/motor && tsc -p apps/web && tsc -p apps/mobile && tsc -p apps/mobile/tsconfig.config.json",
+    "typecheck": "tsc -p packages/dados && tsc -p packages/motor && tsc -p packages/cena3d && tsc -p apps/web && tsc -p apps/mobile && tsc -p apps/mobile/tsconfig.config.json",
     "conferir": "node scripts/conferir-build.mjs packages apps/web/src apps/web/dist apps/web/dist-artefato apps/mobile/app apps/mobile/src"
   },
   "devDependencies": {
