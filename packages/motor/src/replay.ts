@@ -33,6 +33,11 @@ export type FimCobranca = "gol" | "def" | "trave" | "fora";
 export type FimLance = FimCobranca | "linha";
 /** os tipos de grande chance perdida (P.ch) */
 export type TipoChance = Chance[2];
+/** cada drible tem o seu movimento (packages/cena3d/src/elenco.ts) */
+export type TipoDrible = "finta" | "pedalada" | "elastico" | "corte" | "caneta" | "chapeu" | "giro" | "goleiro";
+/** quem dribla (k), em cima de quem (de; o goleiro: "g"), de quando começa a fintar (ini) até a hora em que sai com a bola (t) e para
+ *  que lado (1: para +x). vezes: quantas pedaladas; cai: o marcador fica no chão */
+export interface Drible {k: string; de: string; tipo: TipoDrible; ini: number; t: number; lado: 1 | -1; vezes?: number; cai?: true}
 export interface Roteiro {
   /** o lance (posição em P.ev), o lado que marcou e a jogada (a marca dela na tabela JOGADAS) */
   i: number;
@@ -63,6 +68,11 @@ export interface Roteiro {
   salto?: {t: number; x: number; y: number; bola?: number};
   /** instantes dos toques na bola */
   toques: number[];
+  dribles?: Drible[];
+  /** quem finaliza cai no gramado depois de bater */
+  cai?: true;
+  /** como quem marcou comemora */
+  festa?: Festa;
   /** cobrança da disputa de pênaltis (a posição em P.pen.seq; aí i é -1) e como ela termina; sem fim, é gol. Nos erros,
    *  tGol é o instante em que a bola para no goleiro, bate na trave ou sai */
   disp?: number;
@@ -93,10 +103,10 @@ export const JOGADAS: Record<GrupoGol, readonly string[]> = {
     "pas:curto:ml dom x:col:ang", "pas:lado:ea x:col:c", "pas:rola:ml x:rast:c", "pas:curto:ea aj x:bomba:ang", "pas:curto:ea x:prim:c", "pas:lanca:area peito x:vol:c", "pas:curto:ea dom x:col:ang"],
   "fin.sem": ["solo:longe cond x:rast:c", "sobra:ponta:afasta:ea x:bomba:ang", "solo:meio:rouba corre x:rast:cz", "pas:curto:ea aj x:col:c", "solo:longe x:bomba:ang", "solo:longe aj x:curva:ang",
     "sobra:ponta:afasta:ml x:prim:c", "solo:int dri1 x:rast:c", "solo:ea x:bomba:alto", "pas:curto:ea dom x:col:c", "solo:bico x:col:angz"],
-  "dri.com": ["pas:curto:ea dri2 x:saida:c:sai", "pas:tab:area driG x:emp:m:vaz", "pas:lanca:ea chap x:vol:c", "pas:abre:ponta dentro x:col:cz", "pas:curto:ea dri1 x:col:c", "pas:rola:area corta x:rast:c",
-    "pas:curto:area gira x:col:c", "pas:abre:ponta fora x:bomba:cp", "pas:curto:ea dri1 x:rast:c", "pas:enfia:costas dri1 driG x:emp:m:vaz"],
+  "dri.com": ["pas:curto:ea dri2 x:saida:c:sai", "pas:tab:area driG x:emp:m:vaz", "pas:lanca:ea chap x:vol:c", "pas:abre:ponta dentro x:col:cz", "pas:curto:ea dri1:chao x:col:c", "pas:rola:area corta x:rast:c",
+    "pas:curto:area gira x:col:c", "pas:abre:ponta fora x:bomba:cp", "pas:curto:ea dri1:ped x:rast:c", "pas:enfia:ml dri1 driG x:emp:m:vaz"],
   "dri.sem": ["solo:int arr x:rast:c", "solo:area dri2 x:bate:c", "solo:int dri3 x:saida:c:sai", "solo:meio:contra corre x:rast:cz", "solo:costas gira x:rast:c", "solo:meio dri2 corre x:saida:c:sai",
-    "solo:int dri3 x:col:c", "solo:ea dri1 x:rast:c", "solo:ponta dri1 dentro x:bate:c @E", "solo:ea dri1 x:rast:c"],
+    "solo:int dri3 x:col:c", "solo:ea dri1:ela x:rast:c", "solo:ponta dri1 dentro x:bate:c @E", "solo:ea dri1:ped2 x:rast:c"],
   "zag.com": ["sobra:ponta:afasta:m x:prim:c", "sobra:esc:cai:pa x:emp:m", "sobra:fal:quica:perto x:prim:c", "cruz:fundo:R:pa x:emp:m", "cruz:fal:R:1 x:toque:cz:ctr", "pas:enfia:lat x:rast:cz",
     "sobra:lat:cai:m x:prim:c"],
   "zag.sem": ["sobra:esc:bate:perto x:prim:c", "reb:fal:frente x:emp:c", "sobra:esc:cai:pa x:emp:m", "cruz:ponta:R:m x:prim:c", "sobra:fal:bate:pa x:carr:m", "sobra:esc:volta:m x:prim:c",
@@ -107,7 +117,7 @@ export const JOGADAS: Record<GrupoGol, readonly string[]> = {
     "sobra:nada:bate:pa x:emp:m", "reb:chute:meio x:prim:c", "cruz:ponta:R:m x:saida:c:sai", "sobra:nada:bate:pa x:carr:m", "erro:recuo x:cob:m:sai", "erro:press av x:saida:c:sai"],
   pas: ["pas:enfia:costas av x:saida:c:sai", "pas:lanca:lat dom x:rast:cz", "pas:enfia:pa x:emp:cp:par", "pas:lanca40:area x:vol:c", "pas:calc:ea x:prim:c", "pas:enfia:costas av x:saida:c:sai",
     "pas:lanca:area peito x:bate:c", "pas:enfia:costas x:prim:c", "pas:enfia:area dom x:col:c", "pas:vira:ponta diag x:rast:c"],
-  driAst: ["da:fundo:1:rola:pa x:emp:m", "da:ponta:1:rast:m x:prim:c", "da:ea:2:rola:pen x:bomba:c", "da:area:1:tras:ea x:prim:c", "da:int:2:rola:area dom x:bate:c", "da:meio:arr:lado:lado x:bate:c",
+  driAst: ["da:fundo:1:rola:pa x:emp:m", "da:ponta:1:rast:m x:prim:c", "da:ea:2:rola:pen x:bomba:c", "da:area:1:tras:ea x:prim:c", "da:int:2:rola:area:chao dom x:bate:c", "da:meio:arr:lado:lado x:bate:c",
     "da:ponta:1:alto:m x:cab:c", "da:ea:can:rola:pa x:emp:m"],
   pen: ["pen:desloca", "pen:firme", "pen:desloca", "pen:meio", "pen:cav", "pen:alto", "pen:dist", "pen:ang", "pen:parad", "pen:quase"],
   fal: ["fal:ang", "fal:cima", "fal:efeito", "fal:ang", "fal:baixo", "fal:desvio", "fal:cantog", "fal:cai", "fal:quica"]};
@@ -133,9 +143,8 @@ const CAUDA = 1.5;
 // ---------- o tempo de verdade ----------
 /** quantos metros vale uma unidade do campo (a largura, 100, são 68 m) */
 export const METRO = 0.68;
-/** quantas unidades do campo vale a altura 1 da bola; e a gravidade (unidades por s², na tela): entre a da escala do campo e a
- *  dos corpos, que são desenhados um pouco maiores do que ele */
-export const ALTURA = 4.4, GRAVIDADE = 16.4;
+/** quantas unidades do campo vale a altura 1 da bola (o travessão, a 2,44 m, fica em 0,9); e a gravidade (unidades por s², na tela) */
+export const ALTURA = 3.76, GRAVIDADE = 9.81 / METRO;
 // quanto tempo cada bola leva na vida real, em segundos de jogo (d em unidades). Rasteira: sai de 10 m/s e, quanto mais longe,
 // mais forte, até 17; firme: quanto mais depressa que um passe comum. Pelo alto: sobe é a inclinação com que ela sai do pé
 // (0,625, um lançamento; 0,45, um cruzamento), e quanto mais longe ela cai, mais alta e mais demorada. Chute: na velocidade dele
@@ -148,15 +157,15 @@ export const rolando = (s: number) => (1 - Math.exp(-ROLA * s)) / (1 - Math.exp(
 /** a velocidade média de cada chute até o gol (m/s). A cobertura e a cavadinha sobem e caem: valem os tempos delas (s) */
 export const VEL: Record<string, number> = {bomba: 29, vol: 27, desvio: 25, firme: 25, prim: 24, bate: 24, pen: 23, rast: 22, curva: 22, fal: 22, carr: 21, col: 19, parad: 18, saida: 17, toque: 15, emp: 15, cab: 13, peixe: 14, cob: 15};
 const COBRE = 1.5, CAVA = 1.1;
-/** até quanto alguém corre, sem a bola e com ela (unidades por segundo de jogo: uns 9 e uns 8 m/s) */
-const CORRE = 22.5, LEVA = 20;
+/** até quanto alguém corre, sem a bola e com ela (unidades por segundo de jogo: uns 8,2 e uns 7,2 m/s) */
+const CORRE = 20.5, LEVA = 18;
 /** um toque de cabeça, um rebote ou uma bola espirrada não vão mais depressa do que isto (m/s) */
 const ESPIRRA = 14;
 
 class Cena {
   atores = new Map<string, AtorCena>();
   bola: QuadroBola[] = [];
-  toques: number[] = [];
+  toques: number[] = []; dribles: Drible[] = []; cai = false; festa: Festa | null = null;
   /** quando a bola vai no pé de alguém */
   levou: [number, number][] = [];
   /** as bolas soltas: do ponto a ao ponto b de bola; se vai pelo ar (e quanto cai mais do que uma sem efeito) e o tempo mínimo */
@@ -214,10 +223,18 @@ class Cena {
     for (const t of ts) { const [x, y] = this.em(k, t); this.bolaEm(t, x, y - PE); }
   }
   toque(t: number) { this.toques.push(t); }
+  /** fica onde está até o instante t */
+  fica(k: string, t: number) { const q = this.q(k), u = q[q.length - 1]; if (t > u[0] + 1e-3) q.push([t, u[1], u[2]]); }
   /** a altura das bolas que vão pelo ar, na hora em que já se sabe quanto tempo cada uma leva: uma parábola, que cai na gravidade */
   sobe(quando: (t: number) => number) {
     const B = this.bola;
     for (const {a, b, ar, cai} of this.voos) if (ar) { const T = (quando(B[b][0]) - quando(B[a][0])) * RITMO, pico = GRAVIDADE * cai * T * T / 8 / ALTURA, h0 = B[a][3], h1 = B[b][3]; for (let j = a + 1; j < b; j++) { const s = (j - a) / (b - a); B[j][3] = Math.max(0, lerp(h0, h1, s) + pico * 4 * s * (1 - s)); } }
+  }
+  /** passa tudo para o tempo da cena (ver ritmo): dali em diante, a velocidade escrita é a da tela */
+  estica() {
+    this.sobe(t => t); const q = this.ritmo(); for (const a of this.atores.values()) for (const p of a.q) p[0] = q(p[0]); for (const p of this.bola) p[0] = q(p[0]);
+    this.toques = this.toques.map(q); this.levou = this.levou.map(([a, b]) => [q(a), q(b)]); this.tGol = q(this.tGol); if (this.quica != null) this.quica = q(this.quica);
+    if (this.salto) this.salto = {...this.salto, t: q(this.salto.t), ...(this.salto.bola == null ? {} : {bola: q(this.salto.bola)})}; for (const d of this.dribles) { d.ini = q(d.ini); d.t = q(d.t); } for (const v of this.voos) v.min = 0;
   }
   /** quando alguém vai (ou leva a bola) mais depressa do que uma pessoa corre, ou toca nela e precisa estar longe demais no
    *  toque seguinte, ou a bola iria mais depressa do que um passe, a cena se demora ali: do instante escrito para o da cena */
@@ -250,8 +267,12 @@ interface Ctx {
   y: number;
   livres: string[];
   gk: string;
-  /** a próxima etapa pede a bola pelo alto (peito, voleio, cabeça) */
-  ar: boolean;
+  /** a altura em que a próxima etapa pede a bola (0: no chão): no peito, no pé de quem vai dar o chapéu, no voleio ou na cabeça */
+  ar: number;
+  /** quem recebe fica de costas para o gol */
+  costas: boolean;
+  /** o que vem depois da etapa */
+  prox?: string;
   /** a finalização não entra (grande chance): como termina */
   fim?: FimLance;
 }
@@ -307,16 +328,17 @@ function cruz(c: Ctx, de: string, alt: string, alvo: string, v = "") {
     C.toque(tA); t1 = tA + 0.36; C.bolaVai(tA, t1, tx, ty, true, 0.75);
   } else {
     const d = dist(u[1], u[2], tx, ty); t1 = t0 + (alto ? peloAlto(d, 0.45) : rasteira(d, 1.25));
-    C.bolaVai(t0, t1, tx, ty, alto, alto ? 0.75 : 0, alto && de !== "lat" ? -2.4 : 0, true);
+    C.bolaVai(t0, t1, tx, ty, alto, alto ? c.ar === 0.38 ? 0.38 : 0.75 : 0, alto && de !== "lat" ? -2.4 : 0, true);
   }
-  // quem marca chega junto com a bola; o marcador dele chega atrasado
+  // quem marca chega junto com a bola; na bola alta, o marcador disputa com ele, do lado do gol; na rasteira, chega atrasado
+  const colado = alto && c.ar !== 0.38 ? 1.6 : 3.6;
   const [lx, ly] = alvo === "2" ? [ax + 4, ay + 12] : alvo === "1" ? [ax + 7, ay + 10.5] : [ax + 3.5, ay + 13.5], so = v === "sozinho";
   C.novo("a", lx, ly);
   if (v === "livra") C.vai("a", t1 - 1.05, t1 - 0.66, lx + 5, ly - 2.5);
   C.vai("a", t1 - 0.44, t1, ax, ay, "s");
   C.novo("d1", lx - (so ? 9 : 2), ly - 5.5);
   if (v === "livra") C.vai("d1", t1 - 1.03, t1 - 0.6, lx + 4.5, ly - 7);
-  C.vai("d1", t1 - 0.36, t1 + 0.06, ax + (so ? -9 : alvo === "2" ? -5.6 : 5.6), ay + (so ? 2 : -0.6));
+  C.vai("d1", t1 - (so ? 0.36 : 0.46), t1 + (so || !alto ? 0.06 : 0), ax + (so ? -9 : alvo === "2" ? -colado : colado), ay + (so ? 2 : -0.9));
   C.novo("d2", alvo === "1" ? 51.5 : 43, alvo === "1" ? 8.4 : 7.8);
   if (parada) C.novo("d3", de === "fal" ? ox + 6 : ox + 13.5, de === "fal" ? oy - 13 : oy + (de === "lat" ? -3 : 6.5));
   else { C.novo("d3", ox + 9, oy - (de === "fundo" ? -5 : 4)); C.vai("d3", 0.1, t0, ox + 5.4, oy + (de === "fundo" ? 4 : 0.5)); }
@@ -360,7 +382,7 @@ function sobra(c: Ctx, de: string, modo: string, onde: string) {
   }
   const longe = onde === "ea" || onde === "ml";
   C.novo("a", fx + (longe ? 5 : 6.5), fy + (longe ? 8.5 : 10)); C.vai("a", t2 - 0.44, t2, fx, fy);
-  C.vai("d2", t2 - 0.25, t2 + 0.15, fx - (longe ? 1.5 : 4.8), fy - (longe ? 8 : 1.4), "l");
+  C.vai("d2", t2 - 0.25, t2 + 0.15, fx - (longe ? 3.4 : modo === "alto" ? 1.3 : 4.8), fy - (longe ? 7 : modo === "alto" ? 0.9 : 1.4), "l");
   C.vai("g", t1, t2, 49.8, 2.8);
   c.t = t2; c.x = fx; c.y = fy; c.livres = [];
 }
@@ -391,17 +413,18 @@ function passe(c: Ctx, tipo: string, onde: string) {
   C.novo("g", 50.4, 2.6);
   // o passe final: sai de onde a bola está e chega aos pés (ou, pelo alto, ao peito) de quem marca
   const serve = (t0: number, alto = false, h1 = 0) => {
-    const u = C.bolaFim(), ty = ry - (h1 > 0.5 ? 0.6 : PE), d = dist(u[1], u[2], rx, ty), t1 = t0 + Math.max(0.24, alto ? peloAlto(d) : rasteira(d));
+    const u = C.bolaFim(), ty = ry - (c.costas ? -PE : h1 > 0.3 ? 0.6 : PE), d = dist(u[1], u[2], rx, ty), t1 = t0 + Math.max(0.24, alto ? peloAlto(d) : rasteira(d));
     C.toque(t0); C.bolaVai(t0, t1, rx, ty, alto, h1, 0, true); return t1;
   };
   let t1: number;
   if (tipo === "curto" || tipo === "rola" || tipo === "lado") {
-    const [dx, dy] = tipo === "curto" ? [-15, 6] : tipo === "rola" ? [-14, -2.5] : [-10.5, 0.6];
+    const [dx, dy] = c.costas ? [-8, 13] : tipo === "curto" ? [-15, 6] : tipo === "rola" ? [-14, -2.5] : [-10.5, 0.6];
     C.novo(q, rx + dx - 1, ry + dy + 5); C.bolaEm(0, rx + dx - 1, ry + dy + 5 - PE);
     C.vai(q, 0, 0.32, rx + dx, ry + dy, "l"); C.conduz(q, 0, 0.32);
-    C.novo("a", rx + 2.5, ry + 4.5);
+    // de costas para o gol, ele vem buscar a bola, com o marcador atrás dele
+    C.novo("a", rx + (c.costas ? 1 : 2.5), ry + (c.costas ? -4 : 4.5));
     t1 = serve(0.34); C.vai("a", 0.12, t1, rx, ry);
-    zaga(c, [rx + 2, ry - 8], [rx - 9, ry - 9.5], [rx + dx + 5.5, ry + dy - 6.5]);
+    zaga(c, c.costas ? [rx + 1.5, ry - 7] : [rx + 2, ry - 8], [rx - 9, ry - 9.5], [rx + dx + 5.5, ry + dy - 6.5]);
     C.vai("d3", 0.05, 0.32, rx + dx + 4, ry + dy - 4.5); c.livres = ["d1", "d2"];
   } else if (tipo === "enfia") {  // por entre os zagueiros, para quem vem na corrida
     C.novo(q, 39, 46); C.bolaEm(0, 39, 46 - PE); C.vai(q, 0, 0.3, 40, 42.5, "l"); C.conduz(q, 0, 0.3);
@@ -413,7 +436,7 @@ function passe(c: Ctx, tipo: string, onde: string) {
     const [px, py] = tipo === "lanca" ? [30, 58] : tipo === "lanca40" ? [23, 71] : [13, 50];
     C.novo(q, px, py + 4); C.bolaEm(0, px, py + 4 - PE); C.vai(q, 0, 0.28, px + 0.5, py, "l"); C.conduz(q, 0, 0.28);
     C.novo("a", rx + (tipo === "vira" ? 5 : 2), ry + 22);
-    t1 = serve(0.3, true, c.ar ? 0.7 : 0); C.vai("a", 0.15, t1, rx, ry, "in");
+    t1 = serve(0.3, true, c.ar); C.vai("a", 0.15, t1, rx, ry, "in");
     zaga(c, [rx - 4, ry + 8.5], [rx + 9.5, ry + 10], [rx - 1, ry - 9]);
     C.vai("d1", 0.35, t1 + 0.2, rx - 4.5, ry + 3); c.livres = ["d3", "d2"];
   } else if (tipo === "calc") {  // um companheiro toca em b, de costas para o gol, e ele devolve de calcanhar
@@ -429,7 +452,7 @@ function passe(c: Ctx, tipo: string, onde: string) {
     t1 = serve(0.46);
     zaga(c, [hx + 0.6, hy - 4.8], [rx + 9, ry - 8], [rx - 16, ry - 4]); c.livres = ["d2"];
   } else if (tipo === "tab") {  // tabela: toca em b, passa pelo marcador e recebe na frente
-    C.novo("a", rx - 7, ry + 19); C.bolaEm(0, rx - 7, ry + 19 - PE); C.novo("b", rx + 5.5, ry + 9);
+    C.novo("a", rx - 6, ry + 15.5); C.bolaEm(0, rx - 6, ry + 15.5 - PE); C.novo("b", rx + 5.5, ry + 9);
     zaga(c, [rx - 5.6, ry + 10.5], [rx + 10, ry + 3]);
     C.toque(0.12); C.bolaVai(0.12, 0.36, rx + 5.5, ry + 9 - PE); C.vai("a", 0.14, 0.68, rx, ry, "in");
     t1 = serve(0.4); C.vai("d1", 0.3, 0.85, rx - 4.5, ry + 5.5); c.livres = [];
@@ -437,7 +460,7 @@ function passe(c: Ctx, tipo: string, onde: string) {
     const hx = rx + 6.5, hy = ry - 6.5, tA = 0.2 + peloAlto(dist(12.5, 26.6, hx, hy), 0.45);
     C.novo("c1", 12.5, 30); C.bolaEm(0, 12.5, 26.6); C.novo("b", hx + 2.5, hy + 7); C.novo("a", rx + 1, ry + 10);
     C.toque(0.2); C.bolaVai(0.2, tA, hx, hy, true, 0.75, -2.2, true); C.vai("b", tA - 0.42, tA, hx, hy);
-    C.toque(tA); t1 = tA + 0.3; C.bolaVai(tA, t1, rx, ry - 1.2, true, 0.45); C.vai("a", tA - 0.25, t1, rx, ry, "in");
+    C.toque(tA); t1 = tA + 0.3; C.bolaVai(tA, t1, rx, ry - 1.2, true, c.ar ? 0.33 : 0.45); C.vai("a", tA - 0.25, t1, rx, ry, "in");
     zaga(c, [hx + 4.6, hy - 0.5], [rx - 7, ry - 4.5], [21, 27]); c.livres = [];
   } else if (tipo === "abre") {  // abre na ponta
     C.novo(q, 45, 47); C.bolaEm(0, 45, 47 - PE); C.vai(q, 0, 0.28, 46, 43.5, "l"); C.conduz(q, 0, 0.28);
@@ -487,7 +510,7 @@ function passe(c: Ctx, tipo: string, onde: string) {
   }
   c.t = t1; c.x = rx; c.y = ry;
 }
-const INI: Record<string, [number, number]> = {meio: [48, 69], int: [46, 46], ea: [48, 31], bico: [25, 25], ponta: [10, 36], area: [35, 18.5], longe: [47, 42]};
+const INI: Record<string, [number, number]> = {meio: [48, 60.5], int: [46, 46], ea: [48, 31], bico: [25, 25], ponta: [10, 36], area: [35, 25], longe: [47, 42]};
 // jogada individual: de onde quem marca parte com a bola (ou como ele fica com ela)
 function solo(c: Ctx, ini: string, v = "") {
   const {C} = c;
@@ -502,9 +525,9 @@ function solo(c: Ctx, ini: string, v = "") {
   if (v === "rouba") {  // toma a bola de um adversário que saía jogando
     zaga(c, [x, y - 6], [55, y - 30], [44, y - 40]);
     C.bolaEm(0, x, y - 6 + PE); C.vai("d1", 0, 0.3, x + 0.5, y - 3.5, "l"); C.bolaVai(0, 0.3, x + 0.5, y - 3.5 + PE);
-    C.novo("a", x + 5, y + 6.5); C.vai("a", 0, 0.3, x + 1, y + 2.4, "in"); C.toque(0.3);
-    C.vai("a", 0.3, 0.5, x - 1.5, y - 3, "l"); C.bolaVai(0.3, 0.5, x - 1.5, y - 3 - PE); C.vai("d1", 0.3, 0.7, x + 4, y + 2, "out");
-    c.t = 0.5; c.x = x - 1.5; c.y = y - 3; c.livres = ["d2", "d3"]; return;
+    C.novo("a", x + 4, y + 6.4); C.vai("a", 0, 0.3, x + 1, y + 3.4, "in"); C.toque(0.3);
+    C.vai("a", 0.3, 0.64, x - 1.6, y - 1.8, "l"); C.bolaVai(0.3, 0.64, x - 1.6, y - 1.8 - PE); C.vai("d1", 0.3, 0.7, x + 4, y + 1, "out");
+    c.t = 0.64; c.x = x - 1.6; c.y = y - 1.8; c.livres = ["d2", "d3"]; return;
   }
   C.novo("a", x, y + 4.5); C.bolaEm(0, x, y + 4.5 - PE); C.vai("a", 0, 0.24, x, y, "l"); C.conduz("a", 0, 0.24);
   if (v === "contra") { zaga(c, [53, y - 30], [43, y - 40]); C.vai("d1", 0, 1.3, 55, 24, "l"); C.vai("d2", 0, 1.2, 46.5, 17, "l"); c.livres = []; }
@@ -522,7 +545,7 @@ function solo(c: Ctx, ini: string, v = "") {
 const INI_B: Record<string, [number, number]> = {fundo: [12, 16], ponta: [9, 34], ea: [35, 33], area: [24, 21], int: [38, 48], meio: [46, 70]};
 const ALVO_A: Record<string, [number, number]> = {pa: [51.5, 9.8], pen: [50, 16.8], m: [50.5, 13.4], ea: [50, 25.5], lado: [59, 19], area: [53, 17]};
 // jogada de quem dá o passe: de onde parte, o drible (1 ou 2 marcadores, caneta ou arrancada), como serve e onde
-function driblaEServe(c: Ctx, ini: string, dri: string, serv: string, alvo: string) {
+function driblaEServe(c: Ctx, ini: string, dri: string, serv: string, alvo: string, qual = "") {
   const {C} = c, [x, y] = INI_B[ini], [ax, ay] = ALVO_A[alvo];
   C.novo("g", 48.8, 2.6);
   C.novo("b", x, y + 4.5); C.bolaEm(0, x, y + 4.5 - PE); C.vai("b", 0, 0.22, x, y, "l"); C.conduz("b", 0, 0.22);
@@ -531,7 +554,7 @@ function driblaEServe(c: Ctx, ini: string, dri: string, serv: string, alvo: stri
   if (dri === "arr") {  // arrancada desde o meio: atrai a marcação
     const t1 = c.t + 1; C.vai("b", c.t, t1, 44, 30, "l"); C.conduz("b", c.t, t1);
     C.vai("d1", c.t, t1, 46, 24.5, "l"); C.vai("d2", c.t + 0.1, t1, 41.5, 23.5, "l"); c.t = t1; c.x = 44; c.y = 30;
-  } else dribles(c, "b", dri === "2" ? 2 : 1, dri === "can", serv === "tras" || ini === "fundo" ? 6.2 : 8);
+  } else dribles(c, "b", dri === "2" ? 2 : 1, dri === "can" ? dri : qual, serv === "tras" || ini === "fundo" ? 6.2 : 8);
   const alto = serv === "alto", u = C.bolaFim(), ty = alto ? ay : ay - PE, t0 = c.t + 0.05;
   const d = dist(u[1], u[2], ax, ty), t1 = t0 + Math.max(0.26, alto ? peloAlto(d, 0.45) : rasteira(d, serv === "rast" ? 1.25 : 1));
   C.toque(t0); C.bolaVai(t0, t1, ax, ty, alto, alto ? 0.75 : 0, 0, true);
@@ -565,23 +588,46 @@ function erro(c: Ctx, v: string) {
 }
 
 // ---------- o que quem marca faz com a bola ----------
-// dribles em sequência: cada marcador vai para um lado, quem dribla sai pelo outro. caneta: a bola passa reto, por
-// entre as pernas do marcador
-function dribles(c: Ctx, k: string, n: number, caneta = false, passo = 10) {
-  const {C} = c; let sg = c.x < 50 ? 1 : -1;
+// em metros e segundos de verdade: uma jogada individual é toda feita de distâncias curtas
+const seg = (s: number) => s / RITMO, met = (m: number) => m / METRO;
+/** cada drible: quanto tempo antes da arrancada ele começa a fintar (s) e a que velocidade anda enquanto finta (m/s) */
+const FINTA: Record<TipoDrible, [number, number]> = {finta: [0.42, 3.4], pedalada: [0.5, 3.2], elastico: [0.38, 3], corte: [0.36, 2.2], caneta: [0.3, 3.4], chapeu: [0.2, 3], giro: [0.4, 1], goleiro: [0.42, 3.6]};
+// passa por um marcador: chega controlando a bola, finta a pouco mais de 1 m dele para um lado e arranca pelo outro (s: 1, para
+// +x). av: o quanto avança (unidades); abre: o quanto sai para o lado (m). O marcador recua de frente para ele, vai na finta e
+// fica para trás
+function dribla(c: Ctx, k: string, tipo: TipoDrible, s: 1 | -1, av: number, {abre = 2.3, vezes = 1, cai = false} = {}) {
+  const {C} = c, x0 = c.x, y0 = c.y, reto = tipo === "caneta", [tf0, vf] = FINTA[tipo], tf = tf0 + 0.34 * (vezes - 1), total = av * METRO;
+  const sai = reto ? entre(total * 0.6, 2.5, 3) : entre(total * 0.42, 1, 2.3), F = Math.min(tf * vf, Math.max(0.6, total * 0.4)), A = Math.max(0.3, total - sai - F);
+  const tF = c.t + seg(A / 5.4), tb = tF + seg(tf), xb = x0 - (reto ? 0 : s * met(0.3)), yb = y0 - met(A + F), x1 = x0 + s * met(reto ? 0.62 : abre), y1 = yb - met(sai), tE = tb + seg(Math.hypot(sai, reto ? 1.6 : abre) / 5.8);
+  // o marcador: recua, vai na finta (ou abre as pernas) e só então vira
+  const yd = yb - PE - met(tipo === "corte" ? 1.5 : 1.15), d = zagueiro(c, x0 + s * met(0.1), yd + met(0.8), c.t + seg(0.1)), tR = tb - seg(0.14);
+  C.vai(d, c.t + seg(0.1), tR, x0 - (reto ? 0 : s * met(0.1)), yd, "l");
+  if (reto) C.vai(d, tb + seg(0.3), tb + seg(0.7), x0 - s * met(0.5), yd - met(0.3), "out");
+  else C.vai(d, tR, tb + seg(0.36), x0 - s * met(tipo === "corte" ? 1.7 : 1.3), yd + met(tipo === "corte" ? 1.3 : 0.2), "out");
+  C.vai(k, c.t, tF, x0, y0 - met(A), "l"); C.vai(k, tF, tb, xb, yb, "l"); C.toque(tb);
+  if (tipo === "elastico") C.toque(tb - seg(0.2)); else if (tipo === "corte") C.toque(tF);  // no corte, ele prende a bola antes
+  if (reto) {  // a bola passa por entre as pernas do marcador; ele, por fora
+    const tm = lerp(tb, tE, 0.5); C.conduz(k, c.t, tb); C.vai(k, tb, tm, x0 + s * met(1.5), yd + PE * 0.5, "l"); C.vai(k, tm, tE, x1, y1, "l"); C.bolaVai(tb, tE, x1, y1 - PE, false, 0, 0, true);
+  } else {  // sai mais para o lado e só então para a frente, longe do marcador
+    C.vai(k, tb, lerp(tb, tE, 0.5), x0 + s * met(abre * 0.62), yb - met(sai * 0.3), "l"); C.vai(k, lerp(tb, tE, 0.5), tE, x1, y1, "l"); C.conduz(k, c.t, tE);
+  }
+  C.dribles.push({k, de: d, tipo, ini: tF, t: tb, lado: s, ...(vezes > 1 ? {vezes} : {}), ...(cai ? {cai: true as const} : {})});
+  c.t = tE; c.x = x1; c.y = y1;
+}
+// em sequência, um para cada lado. qual: o que a frase diz (ped, ela, can; ped2: duas pedaladas; chao: o marcador cai); sem ela,
+// é sorteado, sem repetir
+function dribles(c: Ctx, k: string, n: number, qual = "", passo = 10) {
+  let s: 1 | -1 = c.x < 50 ? 1 : -1, era: TipoDrible | "" = "";
   for (let j = 0; j < n; j++) {
-    const av = entre((c.y - 9) / (n - j), 3.5, passo), dy = Math.min(7, av + 2.5), d = zagueiro(c, c.x + sg * 0.8, c.y - dy, c.t + 0.04);
-    const t0 = c.t + 0.06, tm = t0 + 0.2, t1 = t0 + 0.42, fx = c.x + sg * 3, fy = c.y - av;
-    C.vai(k, t0, tm, c.x + sg * 5.5, c.y - av * 0.45, "l"); C.vai(k, tm, t1, fx, fy, "l");
-    C.vai(d, t0, tm + 0.06, c.x - sg * 3.4, c.y - dy + 1.6, "out");
-    C.toque(t0);
-    if (caneta) { C.bolaVai(t0, t1, fx, fy - PE); } else C.conduz(k, c.t, t1);
-    c.t = t1; c.x = fx; c.y = fy; sg = -sg;
+    const sorte: TipoDrible[] = (["finta", "pedalada", "elastico", "corte"] as const).filter(x => x !== era), tipo: TipoDrible = qual.startsWith("ped") ? "pedalada" : qual === "ela" ? "elastico" : qual === "can" ? "caneta" : sorte[Math.floor(c.r("drible" + j) * sorte.length)];
+    dribla(c, k, tipo, s, entre((c.y - (c.prox === "driG" ? 21 : 13)) / (n - j), 3, passo), {vezes: qual === "ped2" || (tipo === "pedalada" && !qual && c.r("vezes") < 0.4) ? 2 : 1, cai: qual === "chao" && j === n - 1}); era = tipo; s = -s as 1 | -1;
   }
 }
-function acao(c: Ctx, nome: string) {
+function acao(c: Ctx, nome: string, qual = "") {
   const {C} = c, k = "a", dir = c.x < 50 ? 1 : -1, lado = -dir;  // dir: para o meio; lado: para a lateral
   const leva = (t1: number, x: number, y: number, cv: Curva = "l") => { C.vai(k, c.t, t1, x, y, cv); C.conduz(k, c.t, t1); c.t = t1; c.x = x; c.y = y; };
+  // leva a bola dx e dy metros, a v m/s
+  const anda = (dx: number, dy: number, v: number) => leva(c.t + seg(Math.hypot(dx, dy) / v), c.x + met(dx), c.y + met(dy));
   if (nome === "dom") leva(c.t + 0.24, c.x + dir * 1.2, c.y - 1.2);  // domina
   else if (nome === "aj") leva(c.t + 0.34, c.x + dir * 4, c.y - 0.8);  // ajeita para a perna boa
   else if (nome === "cond") leva(c.t + 0.3, c.x + dir, c.y - 7.5);
@@ -592,44 +638,38 @@ function acao(c: Ctx, nome: string) {
     const nx = c.x < 50 ? 41 : 59, ny = 20.5;
     leva(c.t + Math.max(0.3, dist(c.x, c.y, nx, ny) / 42), nx, ny);
   } else if (nome === "diag") leva(c.t + 0.48, c.x + dir * 13, c.y - 10);  // entra na diagonal
-  else if (nome === "gira") {  // gira em cima do marcador, que está nas costas dele
-    const d = zagueiro(c, c.x + 0.4, c.y - 4.8, c.t), t1 = c.t + 0.26, t2 = c.t + 0.52, x0 = c.x, y0 = c.y;
-    C.vai(k, c.t + 0.04, t1, x0 + dir * 4.6, y0 - 1.5, "l"); C.vai(k, t1, t2, x0 + dir * 5.4, y0 - 5, "l");
-    C.vai(d, c.t + 0.1, t2, x0 - dir * 1.5, y0 - 2.6, "out");
-    C.toque(c.t); C.bolaVai(c.t, t1, x0 + dir * 4.6, y0 - 1.5 - PE, false, 0, dir * 3.2); C.conduz(k, t1, t2);
-    c.t = t2; c.x = x0 + dir * 5.4; c.y = y0 - 5;
+  else if (nome === "gira") {  // de costas para o gol, com o marcador nas costas: puxa a bola para o lado, gira o corpo e sai
+    const x0 = c.x, y0 = c.y, t0 = c.t, by = C.bolaFim()[2], ta = t0 + seg(0.36), t1 = ta + seg(0.42), t2 = t1 + seg(0.56), d = zagueiro(c, x0 - dir * met(0.1), by - met(1.5), t0), x1 = x0 + dir * met(2.1), y1 = by - met(2.7);
+    C.toque(t0); C.vai(k, ta, t1, x0 + dir * met(0.8), y0 + met(0.1), "l"); C.vai(k, t1, t2, x1, y1 + PE, "l");
+    // a bola: amortece, vai para o lado, longe do marcador, e contorna os dois
+    C.bolaVai(t0, ta, x0 + dir * met(0.15), by + met(0.12), false, 0, 0, true); C.toque(ta); C.bolaVai(ta, t1, x0 + dir * met(1.25), by - met(0.6), false, 0, 0, true); C.toque(t1); C.bolaVai(t1, t2, x1, y1, false, 0, 0, true);
+    C.vai(d, ta, t1 + seg(0.15), x0 - dir * met(0.8), by - met(1.3), "out");
+    C.dribles.push({k, de: d, tipo: "giro", ini: t0, t: t1, lado: dir}); c.t = t2; c.x = x1; c.y = y1 + PE;
   } else if (nome === "corta") {  // corte seco: o zagueiro passa reto
-    const d = zagueiro(c, c.x + dir, c.y - 6.5, c.t + 0.02), t0 = c.t, x0 = c.x, y0 = c.y;
-    C.toque(t0 + 0.04); leva(t0 + 0.42, x0 + dir * 8, y0 - 2.2, "out");
-    C.vai(d, t0 + 0.06, t0 + 0.42, x0 - dir * 2.5, y0 - 2.8, "l");
-  } else if (nome === "dri1" || nome === "dri2" || nome === "dri3") dribles(c, k, +nome[3]);
-  else if (nome === "chap") {  // chapéu: a bola por cima do zagueiro, ele por fora
-    const d = zagueiro(c, c.x + dir * 0.5, c.y - 7, c.t + 0.02), t0 = c.t + 0.05, t1 = t0 + 0.64, fx = c.x + dir * 1.5, fy = c.y - 12.5;
-    C.toque(t0); C.bolaVai(t0, t1, fx, fy - 2, true, 0.35);
-    C.vai(k, t0, t0 + 0.32, c.x + dir * 6, c.y - 6, "l"); C.vai(k, t0 + 0.32, t1, fx, fy, "l");
-    C.vai(d, t0 + 0.05, t1, c.x - dir * 1.2, c.y - 5.5, "out");
-    c.t = t1; c.x = fx; c.y = fy;
-  } else if (nome === "peito") {  // mata no peito
-    const t1 = c.t + 0.22; C.toque(c.t); C.bolaVai(c.t, t1, c.x + dir * 0.8, c.y - 2.4, true, 0.4); c.t = t1;
+    dribla(c, k, "corte", dir, 6, {abre: 2.8});
+  } else if (nome === "dri1" || nome === "dri2" || nome === "dri3") dribles(c, k, +nome[3], qual);
+  else if (nome === "chap") {  // chapéu: a bola por cima do zagueiro, ele por fora, e a pega do outro lado sem deixar cair
+    const t0 = c.t + seg(0.05), t1 = t0 + seg(1.25), tm = lerp(t0, t1, 0.5), x0 = c.x, y0 = c.y, by = y0 - PE, d = zagueiro(c, x0, by - met(1.9), t0), fx = x0 + dir * met(0.6), fy = y0 - met(5);
+    C.toque(t0); C.bolaVai(t0, t1, fx, fy - 2, true, 0.31, 0, true);
+    C.vai(k, t0, tm, x0 + dir * met(1.7), y0 - met(2.6), "l"); C.vai(k, tm, t1, fx, fy, "l");
+    C.vai(d, t0 + seg(0.15), t0 + seg(0.7), x0 - dir * met(0.4), by - met(2.7), "out");
+    C.dribles.push({k, de: d, tipo: "chapeu", ini: t0 - seg(0.2), t: t0, lado: dir}); c.t = t1; c.x = fx; c.y = fy;
+  } else if (nome === "peito") {  // mata no peito, e a bola cai na frente dele
+    const t1 = c.t + seg(0.42); C.toque(c.t); C.bolaVai(c.t, t1, c.x + dir * 0.8, c.y - 1.6, true, 0.2, 0, true); C.vai(k, c.t, t1, c.x + dir * 0.8, c.y - 1, "l"); c.t = t1; c.x += dir * 0.8; c.y -= 1;
   } else if (nome === "arr") {  // arrancada: o marcador fica para trás
-    const d = zagueiro(c, c.x + dir * 2.5, c.y - 5, c.t + 0.02), t0 = c.t, x0 = c.x, y0 = c.y;
-    leva(t0 + 0.62, x0 - dir * 2, y0 - 19, "in"); C.vai(d, t0 + 0.12, t0 + 0.62, x0 + dir, y0 - 10.5, "l");
-  } else if (nome === "driG") {  // dribla o goleiro: ele sai, quem marca vai por fora e fica com o gol vazio
-    if (c.y > 19.5) leva(c.t + Math.max(0.25, (c.y - 18) / 32), c.x + (50 - c.x) * 0.3, 18);
-    const sg = c.x < 50 ? -1 : 1, t0 = c.t, x0 = c.x, y0 = c.y;
-    C.vai("g", t0 - 0.42, t0 - 0.06, x0 - sg * 0.6, 10.6, "out");
-    C.vai(k, t0, t0 + 0.26, x0 + sg * 6.8, y0 - 4.5, "l"); C.vai(k, t0 + 0.26, t0 + 0.52, x0 + sg * 5.4, 10.4, "l"); C.conduz(k, t0, t0 + 0.52);
-    C.toque(t0 + 0.05); C.pula(t0 - 0.02, t0 + 0.3, x0 - sg * 4.4, 11.4);
-    c.t = t0 + 0.52; c.x = x0 + sg * 5.4; c.y = 10.4; c.gk = "vaz";
+    const d = zagueiro(c, c.x + dir * 2.5, c.y - 6, c.t + 0.02), t0 = c.t, x0 = c.x, y0 = c.y;
+    leva(t0 + seg(1.8), x0 - dir * 2, y0 - 19); C.vai(d, t0 + seg(0.25), t0 + seg(1.8), x0 + dir * 1.5, y0 - 13, "in");
+  } else if (nome === "driG") {  // dribla o goleiro: ele sai, quem marca finge que vai chutar, vai por fora e fica com o gol vazio
+    if (c.y > 21) leva(c.t + Math.max(0.25, (c.y - 19.5) / 17), c.x + (50 - c.x) * 0.3, 19.5);
+    const s: 1 | -1 = c.x < 50 ? -1 : 1, t0 = c.t, x0 = c.x, y0 = c.y, tb = t0 + seg(0.46), t1 = tb + seg(0.5), t2 = t1 + seg(0.36);
+    C.vai("g", tb - seg(1.1), tb - seg(0.2), x0 - s * 0.4, Math.max(8, y0 - PE - met(3.6)), "out");
+    C.vai(k, t0, tb, x0 - s * met(0.2), y0 - met(1.4), "l"); C.vai(k, tb, t1, x0 + s * met(2.3), y0 - met(2.7), "l"); C.vai(k, t1, t2, x0 + s * met(2.5), y0 - met(4.6), "l"); C.conduz(k, t0, t2);
+    C.toque(tb); C.pula(tb - seg(0.06), tb + seg(0.46), x0 - s * met(1.9), Math.max(8, y0 - PE - met(3.2)));
+    C.dribles.push({k, de: "g", tipo: "goleiro", ini: t0, t: tb, lado: s}); c.t = t2; c.x = x0 + s * met(2.5); c.y = y0 - met(4.6); c.gk = "vaz";
   } else if (nome === "fora") {  // por fora do lateral, até entrar na área
-    const d = zagueiro(c, c.x - lado * 3, c.y - 8, c.t + 0.02), t0 = c.t, t1 = t0 + 0.32, t2 = t0 + 0.7, x0 = c.x, y0 = c.y;
-    C.vai(k, t0 + 0.03, t1, x0 + lado * 4.5, y0 - 10, "l"); C.vai(k, t1, t2, x0 - lado * 9, y0 - 17.5, "l"); C.conduz(k, t0, t2);
-    C.toque(t0 + 0.03); C.vai(d, t0 + 0.08, t1, x0 - lado * 4, y0 - 4, "out"); C.vai(d, t1, t2 + 0.1, x0 - lado * 2, y0 - 11, "l");
-    c.t = t2; c.x = x0 - lado * 9; c.y = y0 - 17.5;
+    dribla(c, k, "finta", lado as 1 | -1, 9); anda(-lado * 5.4, -(c.y - 13.5) * METRO, 6.6);
   } else if (nome === "dentro") {  // corta para dentro
-    const d = zagueiro(c, c.x - lado * 4.5, c.y - 6, c.t + 0.02), t0 = c.t, x0 = c.x, y0 = c.y;
-    C.toque(t0 + 0.03); leva(t0 + 0.52, x0 - lado * 15, y0 - 6.5, "s");
-    C.vai(d, t0 + 0.06, t0 + 0.34, x0 + lado * 0.5, y0 - 9, "out");
+    dribla(c, k, c.r("drible0") < 0.5 ? "corte" : "elastico", dir, 6.5, {abre: 2.6}); anda(dir * 5.2, -1.6, 6);
   }
 }
 
@@ -663,6 +703,8 @@ const SOBE: Record<string, [number, number]> = {bomba: [0.18, 0.6], vol: [0.12, 
 const aAltura = (c: Ctx, tipo: string) => { const f = SOBE[tipo]; if (!f) return 0; const h = lerp(f[0], f[1], c.r("altura")); return h < 0.05 ? 0 : h; };
 /** a curva do chute (o quanto ele sai da reta, no meio do caminho): de chapa, bastante; de peito de pé, quase nada */
 const CURVA: Record<string, number> = {col: 2.4, curva: 5.5, bomba: 0.5, bate: 0.7, prim: 0.6, vol: 0.5};
+/** quanto ele anda depois do chute (m) */
+const PASSOS: Record<string, number> = {bomba: 1.7, vol: 0.7, prim: 1.1, bate: 1.3, rast: 1.3, curva: 1, col: 0.9, saida: 1, emp: 0.9, toque: 0.5, cob: 0.5, cab: 0.8, desvio: 0.6, carr: 1.3, peixe: 1.5};
 function chute(c: Ctx, tipo: string, dest: string, gk = "") {
   const {C} = c, cab = tipo === "cab" || tipo === "peixe";
   let t0 = c.t + (cab ? 0 : 0.03);
@@ -675,7 +717,13 @@ function chute(c: Ctx, tipo: string, dest: string, gk = "") {
   const dur = tipo === "cob" ? COBRE / RITMO : forte(d, VEL[tipo]), g = C.em("g", t0), modo = gk || c.gk, tL = t0 + dur, hL = alto ? 0.8 : cab ? 0.15 : aAltura(c, tipo), efeito = (gx > bx ? -1 : 1) * (CURVA[tipo] ?? 0), ar = tipo === "cob" || tipo === "curva" || hL > 0;
   C.toque(t0);
   if (tipo !== "desvio") abre(c, t0, bx, by, gx, 0);
-  if (tipo === "peixe") C.vai("a", t0, t0 + 0.22, c.x + (gx - c.x) * 0.3, c.y - 4.5, "out");
+  // depois de bater, ele segue um ou dois passos, de acordo com a força; no carrinho, no peixinho e quando cai, fica no chão um pouco
+  const vai = PASSOS[tipo] ?? 1, no = dist(bx, by, gx, 0) || 1, [ax, ay] = C.em("a", t0), [px, py] = C.em("a", t0 - seg(0.25)), vx = (ax - px) * METRO / 0.25, vy = (ay - py) * METRO / 0.25, v = Math.min(8, Math.hypot(vx, vy));
+  // quem vem correndo não para de uma vez: segue no embalo enquanto freia
+  if (v > 3.4) { const d = v * v / 13, k = d / Math.hypot(vx, vy) * 0.75, s = d * 0.25 / no; C.vai("a", t0, t0 + seg(2 * d / v), ax + met(vx * k + (gx - bx) * s), Math.max(3, ay + met(vy * k - by * s)), "out"); }
+  else C.vai("a", t0, t0 + seg(0.32 + 0.2 * vai), c.x + (gx - bx) / no * met(vai), c.y - by / no * met(vai), "out");
+  C.cai = tipo === "vol" ? c.r("cai") < 0.6 : (tipo === "prim" || tipo === "bate") && c.r("cai") < 0.25;
+  if (C.cai || tipo === "carr" || tipo === "peixe") C.fica("a", t0 + seg(1.35));
   if (c.fim && c.fim !== "gol") {
     perde(c, c.fim, {t0, tL, bx, by, gx, alto, hL, ar, cob: tipo === "cob", efeito, modo, g, vel: VEL[tipo]});
     return;
@@ -690,7 +738,7 @@ function chute(c: Ctx, tipo: string, dest: string, gk = "") {
   if (tipo === "desvio") {  // bate no zagueiro e muda de direção: o goleiro já tinha ido para o outro canto
     const ox = 100 - gx, mx = lerp(bx, ox, 0.45), my = lerp(by, 0, 0.45), tM = t0 + dur * 0.45, z = zagueiro(c, mx + 0.6, my - 1.2, tM - 0.05);
     C.vai(z, tM, tM + 0.2, mx + 0.6, my - 0.4, "l");
-    C.bolaVai(t0, tM, mx, my, true, 0.15, 0, true); C.toque(tM); C.pula(t0 + 0.05, tM + 0.16, lerp(g[0], ox, 0.75), 2.4);
+    C.bolaVai(t0, tM, mx, my, true, 0.05, 0, true); C.toque(tM); C.pula(t0 + 0.05, tM + 0.16, lerp(g[0], ox, 0.75), 2.4);
     C.bolaVai(tM, tL + 0.1, gx, 0, true, 0.3, 0, true); C.tGol = tL + 0.1;
   } else if (dest === "bx") {  // para baixo: quica antes da linha e entra
     const tQ = lerp(t0, tL, 0.7); C.bolaVai(t0, tQ, lerp(bx, gx, 0.7), by * 0.3, true, 0, 0, true); C.quica = tQ; C.bolaVai(tQ, tL, gx, 0, true, 0.16, 0, true); C.tGol = tL;
@@ -706,7 +754,7 @@ function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto,
   // o goleiro que sai nos pés: fecha o ângulo e fica para trás
   const fecha = () => { if (cob) return encobre(C, t0, tL, bx, by, gx); const fx = lerp(g[0], bx, 0.45), fy = Math.min(11, lerp(g[1], by, 0.45)); sai(C, t0, fx, fy); C.vai("g", t0, t0 + 0.22, fx + (gx < fx ? 1.6 : -1.6), fy + 0.6, "out"); };
   if (fim === "def" && modo === "sai" && cob) {  // ele volta de costas, olhando a cobertura, pega a bola quando ela cai e a traz para o peito
-    const s = 0.76, tD = lerp(t0, tL, s), x = lerp(bx, gx, s), y = by * (1 - s), z = Math.max(1.6, y - 0.8);
+    const s = 0.8, tD = lerp(t0, tL, s), x = lerp(bx, gx, s), y = by * (1 - s), z = Math.max(1.6, y - 0.8);
     sai(C, t0, lerp(bx, gx, 0.6), by * 0.4); C.vai("g", t0 + 0.12, tD, x, z);
     C.bolaVai(t0, tD, x, y, true, GRAVIDADE * (COBRE * COBRE) * s * (1 - s) / 2 / ALTURA, 0, true); C.toque(tD); C.tGol = tD; C.gx = x; C.segura = true;
     const {bola} = C, h = bola[bola.length - 1][3]; bola.push([tD + 0.06, x, y - 0.12, h - 0.04], [tD + 0.28, x, z + 0.65, 0.47]);
@@ -716,7 +764,7 @@ function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto,
     C.bolaVai(t0, tD, fx, fy + 0.8, false, 0, 0, true); C.toque(tD); C.tGol = tD; C.gx = fx;
     C.bolaVai(tD, tD + 0.45, fx + lado * 9, fy + 9, true);
   } else if (fim === "def") {  // voa no canto e espalma para fora da área do gol
-    const sx = lerp(50, gx, 0.9), sy = alto ? 1.7 : 2.2, tD = lerp(t0, tL, 0.9);
+    const vai = alto ? 3.7 : 4.1, sx = entre(lerp(50, gx, 0.9), g[0] - vai, g[0] + vai), sy = alto ? 1.7 : 2.2, tD = lerp(t0, tL, 0.9);
     C.pula(t0 + 0.03, tD, sx, sy);
     C.bolaVai(t0, tD, sx, sy, ar, hL, efeito, true); C.toque(tD); C.tGol = tD; C.gx = sx;
     C.bolaVai(tD, tD + 0.45, sx + lado * 10, 7.5, true);
@@ -742,14 +790,72 @@ function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto,
     if (!z || folga(z) > 45) { z = "d" + ([...C.atores.keys()].filter(k => k[0] === "d").length + 1); C.novo(z, lx - lado * 6, 7.5); }
     const [zx, zy] = C.em(z, livre(z));
     C.vai(z, Math.max(livre(z), tS - Math.max(0.3, dist(zx, zy, lx, 1.6) / 35)), tS, lx + lado * 0.4, 1.6, "out");
-    C.bolaVai(t0, tS, lx, 1, ar, Math.min(hL, 0.15), 0, true); C.toque(tS); C.tGol = tS; C.gx = lx;
+    C.bolaVai(t0, tS, lx, 1, ar, Math.min(hL, 0.09), 0, true); C.toque(tS); C.tGol = tS; C.gx = lx;
     C.bolaVai(tS, tS + 0.45, lx + lado * 15, 13, true); C.vai(z, tS, tS + 0.45, lx + lado * 2, 3, "out");
   }
 }
+// ---------- quem está sem a bola ----------
+/** m/s na tela, em unidades por segundo do roteiro */
+const vel = (ms: number) => ms * RITMO / METRO;
+/** ninguém chega a menos disso de onde a bola ainda vai passar, nem de outro jogador */
+const DA_BOLA = 3.1 / METRO, DE_OUTRO = 1.7 / METRO, ACELERA = 4.2 * RITMO * RITMO / METRO;
+/** a jogada já está escrita: quem não toca na bola acompanha. A defesa recua entre ela e o gol, e quem ficou para trás persegue; o
+ *  ataque entra na área, atrás da linha da bola. Quem espera a hora de correr já vai trotando para lá. O começo da cena não muda */
+function acompanha(c: Ctx) {
+  const {C} = c; C.estica(); const B = C.bola, fim = C.tGol, parados = new Set([...(C.barreira ?? []), ...C.dribles.filter(d => d.cai).map(d => d.de)]);
+  const bola = (t: number): [number, number, number] => { let j = 0; while (j < B.length - 2 && B[j + 1][0] < t) j++; const p = B[j], n = B[j + 1] ?? p, s = entre((t - p[0]) / (n[0] - p[0] || 1), 0, 1); return [lerp(p[1], n[1], s), lerp(p[2], n[2], s), lerp(p[3], n[3], s)]; };
+  // a distância até o caminho da bola, de t até o fim do lance (a que passa por cima da cabeça não conta) e até os outros
+  const caminho: [number, number, number][] = []; for (let t = 0; t < fim + 0.05; t += 0.05) { const [x, y, h] = bola(t); if (h * ALTURA * METRO < 2.4) caminho.push([t, x, y]); }
+  const daBola = (x: number, y: number, t: number) => { let m = 99; for (const [s, bx, by] of caminho) if (s >= t - 0.05) m = Math.min(m, dist(x, y, bx, by)); return m; };
+  const dosOutros = (k: string, x: number, y: number, t: number) => { let m = 99; for (const o of C.atores.keys()) if (o !== k) { const [ox, oy] = C.em(o, t); m = Math.min(m, dist(x, y, ox, oy)); } return m; };
+  // a linha do impedimento: a bola ou o penúltimo defensor (o goleiro é o último)
+  const linha = (t: number) => { let m = bola(t)[1]; for (const [k, a] of C.atores) if (a.papel === "d") m = Math.min(m, C.em(k, t)[1]); return m; };
+
+  // quem espera e depois corre
+  for (const [k, {papel, q}] of C.atores) if (papel !== "g" && !parados.has(k)) for (let j = 1; j < q.length - 1; j++) {
+    const [t0, x0, y0] = q[j - 1], [t1, x1, y1] = q[j]; if (t1 - t0 < 0.3 || t1 > fim || dist(x0, y0, x1, y1) > 0.2) continue;
+    // até onde ele vai em linha reta
+    let e = j + 1; const ux = q[e][1] - x1, uy = q[e][2] - y1, n = Math.hypot(ux, uy) || 1; while (e + 1 < q.length) { const vx = q[e + 1][1] - q[e][1], vy = q[e + 1][2] - q[e][2], m = Math.hypot(vx, vy); if (m < 0.05 || (vx * ux + vy * uy) / m / n < 0.985) break; e++; }
+    const L = dist(x1, y1, q[e][1], q[e][2]), f = Math.min(0.42, vel(2.3) * (t1 - t0) * 0.62 / (L || 1)), [, ex, ey] = q[e]; if (L < 2 || q[e][0] > fim) continue;
+    let serve = true; for (let i = 1; i <= 4 && serve; i++) { const t = lerp(t0, t1, i / 4), g = f * (i / 4) ** 1.6, x = lerp(x1, ex, g), y = lerp(y1, ey, g), [bx, by, h] = bola(t); serve = (dist(x, y, bx, by) > DA_BOLA || h > 0.7) && dosOutros(k, x, y, t) > Math.min(DE_OUTRO, dosOutros(k, x0, y0, t)) && (papel === "d" || y >= Math.min(y0, linha(t))); }
+    if (!serve) continue;
+    for (let i = j; i < e; i++) { q[i][1] = lerp(q[i][1], ex, f); q[i][2] = lerp(q[i][2], ey, f); }
+    const meio: Quadro[] = [1, 2, 3].map(i => [lerp(t0, t1, i / 4), lerp(x0, ex, f * (i / 4) ** 1.6), lerp(y0, ey, f * (i / 4) ** 1.6)]); q.splice(j, 0, ...meio); j = e + 3;
+  }
+
+  // quem já fez a parte dele
+  const gente = [...C.atores].filter(([k, a]) => "bcd".includes(a.papel) && !parados.has(k)), atras = new Map<string, number>();
+  for (const [k, {papel, q}] of gente) {
+    let [t, x, y] = q[q.length - 1]; if (fim - t < 0.25) continue;
+    const p = q[q.length - 2], t0 = t, x0 = x, [bx0, by0] = bola(t), y0 = y, espera = 0.1 + 0.16 * c.r("reage" + k); let vx = p && t - p[0] > 1e-3 ? (x - p[1]) / (t - p[0]) : 0, vy = p && t - p[0] > 1e-3 ? (y - p[2]) / (t - p[0]) : 0;
+    const v0 = Math.min(1, CORRE * 0.95 / (Math.hypot(vx, vy) || 1)); vx *= v0; vy *= v0;
+    while (t < fim + (papel === "d" || c.fim && c.fim !== "gol" ? 0.35 : 0)) {
+      const dt = 0.13, n = t + dt, [bx, by] = bola(Math.min(fim, n + 0.12)), dB = dist(bx, by, 50, 0) || 1; let tx = x, ty = y, v = 0;
+      if (t >= fim || t < t0 + espera) { /* ainda não reagiu, ou o lance acabou */ }
+      else if (papel !== "d") {
+        const lado = x < 50 ? -1 : 1; if (y < by + 1) { tx = x + lado * 5; ty = y; v = 2.2; } else { tx = 50 + lado * entre(Math.abs(x - 50), 8, 24); ty = Math.min(y, Math.max(by + 3, 11)); v = dist(x, y, tx, ty) > 7 ? 5.4 : 2.8; }
+      } else if (atras.has(k) || dist(x, y, 50, 0) > dB - 1) {  // ficou para trás: corre atrás de quem está com ela
+        if (!atras.has(k)) atras.set(k, atras.size); const i = atras.get(k)!; tx = bx + (bx - 50) / dB * 2 + (x < bx ? -1 : 1) * (1.5 + 3 * i); ty = by + PE + 3 + 2.4 * i; v = 6.8;
+      } else { tx = x0 + (bx - bx0) * 0.5; ty = entre(y0 + (by - by0) * 0.45, Math.min(7, y0), 70); v = 3.6; }
+      const L = dist(x, y, tx, ty), s = L < 0.3 ? 0 : Math.min(vel(v), L / 0.3), ang = Math.atan2(ty - y, tx - x); let achou = false;
+      const linhaN = papel === "d" ? 0 : linha(n), bA = daBola(x, y, t), oA = dosOutros(k, x, y, n);
+      for (const g of [0, 0.6, -0.6, 1.2, -1.2, 9]) {
+        // muda de velocidade aos poucos; se não há por onde ir, freia
+        const ox = g === 9 ? 0 : Math.cos(ang + g) * s, oy = g === 9 ? 0 : Math.sin(ang + g) * s, a = Math.hypot(ox - vx, oy - vy), m = Math.min(1, ACELERA * (g === 9 ? 2 : 1) * dt / (a || 1)), wx = vx + (ox - vx) * m, wy = vy + (oy - vy) * m, nx = x + wx * dt, ny = y + wy * dt;
+        if (g !== 9 && (nx < 2 || nx > 98 || ny < 5 || daBola(nx, ny, n) < Math.min(DA_BOLA, bA) - 1e-6 || dosOutros(k, nx, ny, n) < Math.min(DE_OUTRO, oA) - 1e-6 || (papel !== "d" && ny < Math.min(y, linhaN)))) continue;
+        vx = wx; vy = wy; x = entre(nx, 1, 99); y = entre(ny, 1.4, 76.6); achou = true; break;
+      }
+      if (!achou) vx = vy = 0; t = n; q.push([t, x, y]);
+    }
+  }
+}
+/** para onde alguém ia no instante t (unitário) e a que velocidade (m/s) */
+function embalo(C: Cena, k: string, t: number): [number, number, number] { const [x0, y0] = C.em(k, t - 0.18), [x1, y1] = C.em(k, t), d = dist(x0, y0, x1, y1); return d < 0.05 ? [0, 0, 0] : [(x1 - x0) / d, (y1 - y0) / d, d * METRO / 0.18 / RITMO]; }
 // quem perdeu a chance para e lamenta
 function lamenta(C: Cena) {
-  const t = C.tGol + 0.15, [ax, ay] = C.em("a", t);
-  C.vai("a", t, t + 0.55, ax + (ax < 50 ? -1.5 : 1.5), ay + 2.4, "out");
+  const q = C.q("a"), t = Math.max(C.tGol + 0.15, q[q.length - 1][0]), [ax, ay] = C.em("a", t);
+  const [mx, my, v] = embalo(C, "a", t);
+  if (v > 1.2) C.vai("a", t, t + 0.5, ax + mx * met(v * 0.4), Math.max(3, ay + my * met(v * 0.4)), "out"); else C.vai("a", t, t + 0.55, ax + (ax < 50 ? -1.5 : 1.5), ay + 2.4, "out");
 }
 // a bola que sai pela linha de fundo (ao lado do gol ou por cima dele) vai até depois do fundo da rede
 const PRA_FORA = -(CAMPO.rede + 0.6);
@@ -854,16 +960,27 @@ function falta(c: Ctx, v: string) {
   c.t = t0; c.x = bx + 0.7; c.y = by + 3.4;
 }
 // a comemoração: quem marcou corre para a bandeira do lado dele; quem deu o passe e os companheiros vão atrás
+export type Festa = "bracos" | "soco" | "joelhos" | "abraco";
+const FESTAS: readonly Festa[] = ["bracos", "soco", "abraco", "joelhos", "bracos", "soco", "abraco"];
 function comemora(c: Ctx) {
-  const {C} = c, t = C.tGol + 0.14, [ax, ay] = C.em("a", t), lado = ax < 50 ? -1 : 1, bx = 50 + lado * 36, k = Math.min(0.7, 18 / (dist(ax, ay, bx, 13) || 1)), fx = lerp(ax, bx, k), fy = lerp(ay, 13, k);
-  C.vai("a", t, t + 1.2, fx, fy);
-  let n = 0;
-  for (const [k, at] of C.atores) if (at.papel === "b" || at.papel === "c") {
+  const {C} = c, t = C.tGol + 0.14, livre = Math.max(t, C.q("a")[C.q("a").length - 1][0]), [ax, ay] = C.em("a", livre), lado = ax < 50 ? -1 : 1, tem0 = Math.max(0.3, t + 1.3 - livre);
+  // os companheiros, do mais perto ao mais longe; sem ninguém por perto, não há abraço; quem
+  // já caiu ao bater não vai ao chão de novo
+  const perto = [...C.atores].filter(([, at]) => at.papel === "b" || at.papel === "c").map(([k]): [string, number] => [k, dist(...C.em(k, livre), ax, ay)]).sort((p, q) => p[1] - q[1]), quis = FESTAS[Math.floor(c.r("festa") * FESTAS.length)], festa = quis === "abraco" && !(perto[0]?.[1] < 34) || quis === "joelhos" && livre > t + 0.2 ? "bracos" : quis, abraca = festa === "abraco";
+  // corre para a lateral (no abraço, ao encontro do mais perto), por onde não há ninguém no caminho
+  const [ox, oy] = abraca ? C.em(perto[0][0], livre) : [50 + lado * 36, 13], L = dist(ax, ay, ox, oy) || 1, anda = abraca ? Math.max(0, Math.min(13, L * 0.5 - 0.8)) : Math.min(L * 0.7, Math.min(18, tem0 * CORRE * 0.72)), [mx, my, v] = embalo(C, "a", livre), rumo = Math.atan2(oy - ay, ox - ax);
+  const alvo = (g: number): [number, number] => [entre(ax + Math.cos(rumo + g) * anda, 3, 97), entre(ay + Math.sin(rumo + g) * anda, 3, 70)], outros = [...C.atores].filter(([, at]) => at.papel === "d" || at.papel === "g").map(([k]) => C.em(k, livre + tem0));
+  // vira o menos possível em relação a para onde já ia, e nunca corre para dentro do gol
+  const vira = (g: number) => v < 1.5 ? 0 : 1 - Math.cos(rumo + g) * mx - Math.sin(rumo + g) * my, noGol = ([x, y]: [number, number]) => y < 9 && Math.abs(x - 50) < 13;
+  const folga = ([x, y]: [number, number]) => { let m = 99; for (const [px, py] of outros) for (let s = 0.15; s <= 1; s += 0.1) m = Math.min(m, dist(px, py, lerp(ax, x, s), lerp(ay, y, s))); return m; }, giros = abraca ? [0, 0.25, -0.25] : [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3, 1.8, -1.8], custo = (g: number) => Math.abs(g) * 0.55 + vira(g) + (folga(alvo(g)) > 2.6 ? 0 : 2) + (noGol(alvo(g)) ? 3 : 0), g = giros.reduce((m, g) => custo(g) < custo(m) - 1e-9 ? g : m, 0), [fx, fy] = alvo(g);
+  C.festa = festa; C.vai("a", livre, livre + (abraca ? Math.min(tem0, Math.max(0.6, anda / 13)) : tem0), fx, fy, v > 2.5 ? "out" : "s");
+  perto.forEach(([k], n) => {
     // quem ainda corria na jogada vai logo depois; ninguém corre mais do que pode no tempo que sobra
-    const q = C.q(k), ini = Math.max(t + 0.08 * ++n, q[q.length - 1][0]), tem = Math.min(0.95, t + 1.3 - ini), [x, y] = C.em(k, ini); if (tem < 0.3) continue;
-    const px = fx - lado * 4 * n, py = fy + 5, s = Math.min(at.papel === "b" ? 0.6 : 0.3, tem * CORRE / maximo("s") / (dist(x, y, px, py) || 1));
-    C.vai(k, ini, ini + tem, lerp(x, px, s), lerp(y, py, s));
-  }
+    const q = C.q(k), ini = Math.max(t + 0.08 * (n + 1), q[q.length - 1][0]), tem = Math.min(abraca ? 1.3 : 0.95, t + 1.3 - ini), [x, y] = C.em(k, ini); if (tem < 0.3) return;
+    // no abraço, chegam em volta dele; nas outras, vão na direção dele
+    const volta = Math.atan2(y - fy, x - fx) + (n ? (n % 2 ? 0.9 : -0.9) : 0), px = abraca ? fx + Math.cos(volta) * met(0.85) : fx - lado * 4 * (n + 1), py = abraca ? fy + Math.sin(volta) * met(0.85) : fy + 5;
+    const cv: Curva = embalo(C, k, ini)[2] > 2 ? "out" : "s", s = Math.min(abraca ? 1 : k === "b" ? 0.6 : 0.3, tem * CORRE / maximo(cv) / (dist(x, y, px, py) || 1)); C.vai(k, ini, ini + tem, lerp(x, px, s), lerp(y, py, s), cv);
+  });
 }
 
 // ---------- o roteiro de um gol ----------
@@ -871,29 +988,29 @@ const sorteioDe = (sd: number) => (marca: string) => semente(sd, marca) % 1000 /
 /** monta a cena de uma jogada da tabela (sem o elenco); espelha: a jogada vem da direita */
 export function montarCena(jogada: string, sd: number, temB: boolean): Omit<Roteiro, "i" | "l" | "cores"> {
   const c = jogar(jogada, sd, temB);
-  comemora(c);
+  if (!/^(pen|fal)/.test(jogada)) acompanha(c); comemora(c);
   return fecha(c.C, jogada, ladoDa(jogada) ?? c.r("lado") < 0.5, CAUDA);
 }
 // o lado que a frase prende (@E, @D); null: sorteado
 const ladoDa = (jogada: string) => jogada.includes("@E") ? false : jogada.includes("@D") ? true : null;
 // as etapas da jogada, até a bola decidir o lance (fim: a finalização não entra)
 function jogar(jogada: string, sd: number, temB: boolean, fim?: FimLance): Ctx {
-  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: temB ? "b" : "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false, fim};
+  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: temB ? "b" : "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: 0, costas: false, fim};
   const etapas = jogada.split(" ").filter(x => x[0] !== "@");
   etapas.forEach((etapa, j) => {
     const [nome, ...p] = etapa.split(":"), prox = etapas[j + 1] || "";
-    c.ar = prox === "peito" || prox === "chap" || prox.startsWith("x:vol") || prox.startsWith("x:cab");
+    c.ar = prox === "peito" ? 0.5 : prox === "chap" ? 0.16 : prox.startsWith("x:vol") ? 0.31 : prox.startsWith("x:cab") ? 0.7 : prox.startsWith("x:peixe") ? 0.38 : 0; c.costas = prox === "gira"; c.prox = prox;
     if (nome === "cruz") cruz(c, p[0], p[1], p[2], p[3]);
     else if (nome === "sobra") sobra(c, p[0], p[1], p[2]);
     else if (nome === "reb") rebote(c, p[0], p[1]);
     else if (nome === "pas") passe(c, p[0], p[1]);
     else if (nome === "solo") solo(c, p[0], p[1]);
-    else if (nome === "da") driblaEServe(c, p[0], p[1], p[2], p[3]);
+    else if (nome === "da") driblaEServe(c, p[0], p[1], p[2], p[3], p[4]);
     else if (nome === "erro") erro(c, p[0]);
     else if (nome === "pen") penalti(c, p[0]);
     else if (nome === "fal") falta(c, p[0]);
     else if (nome === "x") chute(c, p[0], p[1], p[2]);
-    else acao(c, nome);
+    else acao(c, nome, p[0]);
   });
   return c;
 }
@@ -904,7 +1021,7 @@ function fecha(C: Cena, jogada: string, esp: boolean, cauda: number): Omit<Rotei
   return {jogada, dur: Math.round(T * 1000 * RITMO),
     atores: [...C.atores.values()].sort((p, q) => ordem[p.papel] - ordem[q.papel]).map(at => ({...at, q: at.q.map(([t, x, y]): Quadro => [Tn(t), X(x), N(y)])})),
     bola: C.bola.map(([t, x, y, h]): QuadroBola => [Tn(t), X(x), N(y), Math.round(h * 1000) / 1000]), arcos: C.voos.filter(v => v.ar || v.curva).map(v => [v.a, v.b]), rolos: C.voos.filter(v => !v.ar && !v.curva && v.b > v.a + 1).map(v => [v.a, v.b]),
-    tGol: Tn(C.tGol), gx: X(C.gx), alto: C.alto, toques: C.toques.map(Tn).sort((a, b) => a - b), ...(C.segura ? {segura: true as const} : {}), ...(C.canto == null ? {} : {canto: X(C.canto)}), ...(C.quica == null ? {} : {quica: Tn(C.quica)}), ...(C.barreira ? {barreira: C.barreira} : {}),
+    tGol: Tn(C.tGol), gx: X(C.gx), alto: C.alto, toques: C.toques.map(Tn).sort((a, b) => a - b), ...(C.cai ? {cai: true as const} : {}), ...(C.festa ? {festa: C.festa} : {}), ...(C.dribles.length ? {dribles: C.dribles.map(d => ({...d, ini: Tn(d.ini), t: Tn(d.t), lado: (esp ? -d.lado : d.lado) as 1 | -1}))} : {}), ...(C.segura ? {segura: true as const} : {}), ...(C.canto == null ? {} : {canto: X(C.canto)}), ...(C.quica == null ? {} : {quica: Tn(C.quica)}), ...(C.barreira ? {barreira: C.barreira} : {}),
     ...(C.salto ? {salto: {...C.salto, t: Tn(C.salto.t), x: X(C.salto.x), y: N(C.salto.y), ...(C.salto.bola == null ? {} : {bola: Tn(C.salto.bola)})}} : {})};
 }
 
@@ -953,8 +1070,8 @@ function lugares(G: Jogo, casa: Record<Lado, Map<Id, [number, number]>>, l: Lado
   };
 }
 // a cena vista do outro lado do campo
-type Espelhada = Pick<Roteiro, "atores" | "bola" | "gx" | "canto" | "salto">;
-function espelhar(c: Espelhada) { const X = (x: number) => Math.round((100 - x) * 10) / 10; for (const a of c.atores) for (const q of a.q) q[1] = X(q[1]); for (const q of c.bola) q[1] = X(q[1]); c.gx = X(c.gx); if (c.canto != null) c.canto = X(c.canto); if (c.salto) c.salto = {...c.salto, x: X(c.salto.x)}; }
+type Espelhada = Pick<Roteiro, "atores" | "bola" | "gx" | "canto" | "salto" | "dribles">;
+function espelhar(c: Espelhada) { const X = (x: number) => Math.round((100 - x) * 10) / 10; for (const a of c.atores) for (const q of a.q) q[1] = X(q[1]); for (const q of c.bola) q[1] = X(q[1]); c.gx = X(c.gx); if (c.canto != null) c.canto = X(c.canto); if (c.salto) c.salto = {...c.salto, x: X(c.salto.x)}; if (c.dribles) c.dribles = c.dribles.map(d => ({...d, lado: -d.lado as 1 | -1})); }
 // os jogadores da cena: quem finaliza (a), quem deu o passe (b), o goleiro (g) e, no resto do elenco, quem está (ou costuma
 // estar) mais perto de onde a cena começa (na defesa, de preferência os defensores); i: o lance (quem estava em campo logo
 // depois dele). Quando a frase não diz o lado da jogada, ela vem do lado em que esses jogadores estão
@@ -999,7 +1116,7 @@ const CAUDA_COB = 1.1;
 /** a cena de uma cobrança da disputa (sem o elenco): fim, como termina; v, o jeito da batida (as do pênalti de jogo;
  *  nos erros, "alto" é a bola isolada por cima e "desloca", a trave com o goleiro do outro lado) */
 export function montarCobranca(fim: FimCobranca, v: string, sd: number): Omit<Roteiro, "i" | "l" | "cores"> {
-  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false};
+  const C = new Cena(), r = sorteioDe(sd), c: Ctx = {C, r, q: "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: 0, costas: false};
   penalti(c, v, true, fim);
   const t = C.tGol + 0.12, [ax, ay] = C.em("a", t);
   // quem converteu sai para comemorar; quem perdeu fica por ali
@@ -1046,7 +1163,7 @@ const CAUDA_CHANCE = 1.2;
 /** monta a cena de uma grande chance (sem o elenco): a jogada da tabela e como ela termina */
 export function montarChance(jogada: string, fim: TipoChance, sd: number): Omit<Roteiro, "i" | "l" | "cores"> {
   const c = jogar(jogada, sd, false, fim);
-  lamenta(c.C);
+  if (!/^(pen|fal)/.test(jogada)) acompanha(c); lamenta(c.C);
   return {...fecha(c.C, jogada, ladoDa(jogada) ?? c.r("lado") < 0.5, CAUDA_CHANCE), fim};
 }
 /** o roteiro da grande chance j (posição em P.ch): a jogada da frase do narrador, com quem finalizou, o goleiro e quem
@@ -1064,20 +1181,23 @@ export function roteiroPenaltiPerdido(G: Jogo, P: Partida, i: number): Roteiro |
   const e = P.ev[i]; if (!e || e[1] !== "pp") return null;
   const [m, , autor, l, gk, tipo] = e, fim = (tipo === "def" || tipo === "trave" ? tipo : "fora") as Exclude<FimCobranca, "gol">;
   const sd = semente(P.h, P.a, "pp", i, m), r = sorteioDe(sd), frase = narraEvento(G, P, i, true)?.txt || "";
-  const C = new Cena(), c: Ctx = {C, r, q: "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: false}, v = jeitoCobranca(fim, frase, r);
+  const C = new Cena(), c: Ctx = {C, r, q: "c1", t: 0, x: 50, y: 30, livres: [], gk: "", ar: 0, costas: false}, v = jeitoCobranca(fim, frase, r);
   penalti(c, v, false, fim); lamenta(C);
   const cena = {...fecha(C, `pen:${v}`, r("lado") < 0.5, CAUDA_CHANCE), fim};
   escalar(G, P, cena, l, i, r, autor, null, (gk as Id | null) ?? null);
   return {...cena, i, l, cores: coresDaCena(P, l)};
 }
 
+/** o lugar no instante t, entre os pontos do caminho q ([t, x, y, …], em ordem) */
+export function lugarEm(q: readonly (readonly number[])[], t: number): number[] {
+  let a = 0, b = q.length - 1; if (!(t >= q[0][0])) return q[0].slice(1);
+  while (a < b) { const m = (a + b + 1) >> 1; if (t >= q[m][0]) a = m; else b = m - 1; }
+  const u = q[a], p = q[a + 1]; if (!p) return u.slice(1);
+  const s = (t - u[0]) / (p[0] - u[0] || 1), v: number[] = []; for (let k = 1; k < u.length; k++) v.push(lerp(u[k], p[k], s)); return v;
+}
 /** onde cada um está num instante da cena (t de 0 a 1): os atores, na ordem do roteiro, e a bola */
 export function quadroEm(rot: Pick<Roteiro, "atores" | "bola">, t: number): {atores: [number, number][]; bola: [number, number, number]} {
-  const em = <T extends number[]>(q: T[], n: number): number[] => {
-    for (let j = q.length - 1; j >= 0; j--) if (t >= q[j][0]) { const p = q[j + 1]; if (!p) return q[j].slice(1); const s = (t - q[j][0]) / (p[0] - q[j][0] || 1); return Array.from({length: n}, (_, k) => lerp(q[j][k + 1], p[k + 1], s)); }
-    return q[0].slice(1);
-  };
-  return {atores: rot.atores.map(a => em(a.q, 2) as [number, number]), bola: em(rot.bola, 3) as [number, number, number]};
+  return {atores: rot.atores.map(a => lugarEm(a.q, t) as [number, number]), bola: lugarEm(rot.bola, t) as [number, number, number]};
 }
 
 // ---------- a cena no desenho: as mesmas contas na versão web e no app ----------

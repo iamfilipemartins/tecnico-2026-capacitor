@@ -15,7 +15,7 @@ import {MEDIDAS, vooDa} from "../src/cena.ts";
 import {aparenciaDe} from "../src/aparencia.ts";
 import {criarJogador} from "../src/corpo.ts";
 import {instante, prepararElenco} from "../src/elenco.ts";
-import {posar} from "../src/movimento.ts";
+import {assentar, posar} from "../src/movimento.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
 
 const JUNTAS = ["coxaE", "joelhoE", "peE", "coxaD", "joelhoD", "peD", "ombroE", "ombroD", "cotoveloE", "cotoveloD", "coluna"], v = new Vector3(), LISO = {textura: null, calcao: "#111", meia: "#111", gola: "#111"};
@@ -45,7 +45,7 @@ describe("o campinho", () => {
       for (let s = 0; s < 15; s++) {
         campo.passo(1 / 60); campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, agora = {p: [x, y, z], fase: jogo.fase, v: null};
         // longe de todos (e do gol), a bola não muda de velocidade de repente
-        if (bola) { agora.v = [(x - bola.p[0]) * 60 / M.corpo, (z - bola.p[2]) * 60 / M.corpo]; const d = bola.v && bola.fase === agora.fase && !["fora", "maos"].includes(agora.fase) ? Math.hypot(agora.v[0] - bola.v[0], agora.v[1] - bola.v[1]) : 0; if (d > 3 && x > 2 && x < 98 && [...jogo.gente.values()].every(g => Math.hypot(g.x - x, g.z - z) / M.corpo > 1.1)) saltos.push(`${agora.fase} ${d.toFixed(1)}`); }
+        if (bola) { agora.v = [(x - bola.p[0]) * 60 / M.corpo, (z - bola.p[2]) * 60 / M.corpo]; const d = bola.v && bola.fase === agora.fase && !["fora", "maos"].includes(agora.fase) ? Math.hypot(agora.v[0] - bola.v[0], agora.v[1] - bola.v[1]) : 0; if (d > 3 && x > 2 && x < 98 && [...jogo.gente.values()].every(g => Math.hypot(g.x - x, g.z - z) / M.corpo > 1.1 && !(g.toque && jogo.tempo - g.toque.t < 0.04))) saltos.push(`${agora.fase} ${d.toFixed(1)}`); }
         bola = agora;
         for (const g of jogo.gente.values()) {
           const c = campo.corpo(g.id); if (!c?.raiz.visible) { antes.delete(g.id); continue; }
@@ -69,7 +69,7 @@ describe.each([1, 1.63 / 1.82, 2 / 1.82])("os replays (altura × %f)", alt => {
   beforeAll(() => {
     const cenas = [...frasesComJogada().map((f, i) => montarCena(f.jogada, i + 3, true)), ...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.txt, ...l.zag].map((q, i) => montarChance(q, fim, i + 5))), ...["gol", "def", "trave", "fora"].flatMap(fim => ["ang", "alto", "meio"].map((q, i) => montarCobranca(fim, q, i + 1)))].filter((_, i) => i % (alt === 1 ? 5 : 9) === 0);
     const j = criarJogador(aparenciaDe(1), LISO); j.raiz.scale.setScalar(E);
-    const poe = m => { j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); j.raiz.updateMatrixWorld(true); };
+    const poe = m => { j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt, m.solo?.[0]); if (m.solo) assentar(j, ...m.solo); j.raiz.updateMatrixWorld(true); };
     for (const r of cenas) {
       const el = prepararElenco(r, MEDIDAS.corpo, vooDa(r), r.atores.map(() => alt)), n = Math.round(el.dura * 60);
       el.atores.forEach((ator, i) => {

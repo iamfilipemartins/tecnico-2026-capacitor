@@ -25,7 +25,7 @@ export type Plano = Ponte | EmPe | Fecha | Encobre | Segura | Olha;
 export const lanceDele = (rot: Pick<Roteiro, "tGol" | "salto">) => rot.salto?.bola ?? rot.tGol;
 /** o que o goleiro faz. pos: onde ele está em cada instante no roteiro (x, z), até o salto; dur: a duração da cena (s);
  *  antes: quanto antes do chute ele já pode sair (s) */
-export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura" | "salto">, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number, antes = 0.3): Plano {
+export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura" | "salto"> & Partial<Pick<Roteiro, "dribles">>, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number, antes = 0.3): Plano {
   const pulo = rot.salto, tg = lanceDele(rot), [bx, bz, bh] = voo.bola(tg), [x0, z0] = pos(pulo ? Math.min(pulo.t, voo.chute) : voo.chute), [x1, z1] = pulo ? [pulo.x, pulo.y] : pos(Math.min(1, tg + 0.08 / dur)), pega = rot.fim === "def" || pulo?.bola != null, tempo = pulo?.bola != null ? (tg - pulo.t) * dur + 0.1 : (tg - voo.chute) * dur;
   if (rot.segura) return {tipo: "segura", ini: -0.5};
   if (z0 > 4.6 && !pulo) {
@@ -38,8 +38,9 @@ export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura" | "s
   // em cima dele: defende em pé (ou agachado); no gol, chega atrasado e a bola passa por cima (ou por baixo) das mãos
   if (pega && Math.abs(falta) < 0.55) return {tipo: "empe", pega, x0, z0, x: bx, z: Math.max(FRENTE, bz - 0.42 * E), alto, ini: -L, alvo: [bx, bh, bz]};
   // no gol, para que lado o roteiro o manda: no da bola, ele chega atrasado; no outro (ou passando dela), foi enganado
-  const cima = alto > 1.7, vao = alto < 0.6 ? 1.02 : 0.66, meio = !pega && !cima && Math.abs(falta) < vao - 0.4;  // no meio do gol, rente a ele: adivinhou um canto
-  const erra = meio || (!!pulo && !pega && Math.abs(vai) >= 0.35 && (Math.sign(vai) !== Math.sign(falta) || Math.abs(vai) > Math.abs(falta) + 0.9));
+  // driblado, ele se joga nos pés de quem ainda vai chutar, para o lado errado
+  const drible = rot.dribles?.some(d => d.de === "g"), cima = alto > 1.7, vao = alto < 0.6 ? 1.02 : 0.66, meio = !drible && !pega && !cima && Math.abs(falta) < vao - 0.4;  // no meio do gol, rente a ele: adivinhou um canto
+  const erra = meio || drible || (!!pulo && !pega && Math.abs(vai) >= 0.35 && (Math.sign(vai) !== Math.sign(falta) || Math.abs(vai) > Math.abs(falta) + 0.9));
   if (!pega && !erra && Math.abs(falta) < 0.8) {
     // a bola alta passa por cima das mãos; a outra, ao lado do corpo: ele tinha dado o passo para o lado errado
     const l = falta >= 0 ? 1 : -1, x = cima ? x0 + (bx - x0) * 0.6 : Math.abs(falta) > vao ? x0 : bx - l * vao * E;

@@ -149,6 +149,20 @@ Os lances vão na velocidade de um jogo de verdade: uma unidade do campo são 0,
 Cada chute tem a velocidade dele (`VEL`, em `replay.ts`); a bola pelo alto sobe e cai na gravidade, e por isso um lançamento ou
 uma cobertura demoram mais, com uma cena maior; ninguém corre mais do que uma pessoa. O teste `tempos.test.js` confere.
 
+Tudo está na proporção de um campo de verdade, no replay (`MEDIDAS`, em `cena.ts`) e no campinho (`MEDIDAS_CAMPO`, em `campo.ts`):
+os corpos, o gol de 7,32 × 2,44 m e a gravidade. Só a bola do campinho é um terço maior, para ser vista no celular.
+
+A jogada pode ter dribles (`Roteiro.dribles`: finta de corpo, pedalada, elástico, corte seco, caneta, chapéu, giro e drible no
+goleiro), com o movimento de quem dribla e a reação do marcador em `drible.ts`. A frase manda: "pedala", "elástico", "caneta",
+"chapéu", "corte seco" e "gira" mostram isso mesmo; nas outras, é sorteado. Carrinho, voleio, peixinho, cavadinha e chute caindo também
+têm o movimento deles (`movimento.ts` e, para quem vai ao chão, `chao.ts`), e na cabeçada o marcador sobe junto. Quem está sem a bola
+acompanha a jogada (`acompanha`, em `replay.ts`), sem cruzar o caminho dela nem ficar impedido. Depois do gol, a câmera mostra a
+bola na rede e corta para quem marcou, que comemora de um de quatro jeitos (`Roteiro.festa`). O teste `lances.test.js` confere.
+
+A rede (`rede.ts`) é um pano quadrado, em caixa: a bola a empurra, a onda corre pelo fundo, pelo teto e pelos lados, e ela
+sossega. A mesma força freia a bola (`voo.ts`), que escorre pelo pano e para dentro do gol. No app, o pano tem menos nós. O teste
+`rede.test.js` confere que a bola nunca a atravessa.
+
 O tempo da cena só conta com o primeiro quadro na tela; se o aparelho engasga, a cena espera em vez de pular um pedaço, e a
 comemoração acaba mais tarde (`atrasarFesta`, no motor). Um lance que chega durante o preparo espera até 2,5 s por ele.
 
@@ -172,12 +186,12 @@ ele contou (nem todos cabem no tempo da cena). A duração da partida não muda.
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
 Antes da cena de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ela começa: é a deixa. O
-relógio espera até `DEIXA_MS` (2 s, menos em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
+relógio espera até `DEIXA_MS` (3 s, menos em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
 quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
 parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". O escanteio nasce de um ataque, e por isso pode levar até
 `DEIXA_ESC_MS` (4 s): o time que vai cobrar recupera a bola, chega perto do gol pelo lado da cobrança, e ela sai num desvio de quem
 defende (cruzamento ou chute travado, cabeçada da zaga, defesa do goleiro, ou o corte de um zagueiro apertado perto do gol). Ninguém
-manda a bola de longe contra o próprio gol. No lateral é igual, em até 2 s. No campo visto de cima são duas etapas: o ataque e a
+manda a bola de longe contra o próprio gol. Quando ela está longe, o campinho apressa um pouco o ritmo para dar tempo. No lateral é igual, em até 3 s. No campo visto de cima são duas etapas: o ataque e a
 saída (`quadrosDaDeixa`). Até a jogada se resolver, a tela conta a partida como ela estava
 antes do lance (`partidaNaTela` e `emSuspense`), para o placar, o narrador e os lances não entregarem o resultado. Na volta de uma chance,
 a bola fica com quem a cena mostrou (`quadroDepois`). Não há deixa em 4x, sem o campinho ou o replay, com a preferência por menos

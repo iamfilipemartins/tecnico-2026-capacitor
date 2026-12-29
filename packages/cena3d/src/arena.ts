@@ -1,15 +1,16 @@
 // O que fica em volta do jogo no campinho ao vivo: o gramado, as placas, os bancos de reservas, as bandeirinhas, a
 // arquibancada com a torcida e o radar (o campo visto de cima, pequeno, no canto da tela). Cada coisa é uma malha só, com a
-// cor em cada ponto, para a placa de vídeo desenhar tudo em poucas chamadas.
+// cor em cada ponto, para a placa de vídeo desenhar tudo em poucas chamadas. As medidas são as de verdade: uma unidade do campo é
+// pouco mais de 1 m.
 import {BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial} from "three";
 import {CAMPINHO} from "@jogo/motor/campo";
 import {TORCIDA, pintarGrama, pintarTorcida} from "./camisa.ts";
 import {Chao} from "./estadio.ts";
 
-const {larg: W, alt: H} = CAMPINHO, MEIO = H / 2;
+const {larg: W, alt: H} = CAMPINHO, MEIO = H / 2, /* onde começa a arquibancada do fundo; a largura de um lugar no banco */ MURO = -8, V = 0.84;
 type V3 = readonly [number, number, number];
 /** os bancos: o meio de cada um (x), do mandante e do visitante, e a que distância da lateral do fundo eles ficam (z) */
-export const BANCOS = {h: 39, a: 61, z: -5.6} as const;
+export const BANCOS = {h: 41, a: 61, z: -4.4} as const;
 
 /** uma malha de quadriláteros, cada um com a sua cor */
 class Pecas {
@@ -32,7 +33,7 @@ class Pecas {
 
 /** o gramado: as faixas do corte nos dois sentidos, a beirada, e as linhas */
 function gramado() {
-  const c = new Chao(0.13, "#eef5ea"), A = new Color("#479f4b"), B = new Color("#3b8f43"), F = new Color("#33793c"), fora = new Color("#5b6460"), {area: [ax, ay], pequena: [px, py], marca, raio} = CAMPINHO, k = new Color();
+  const c = new Chao(0.085, "#eef5ea"), A = new Color("#479f4b"), B = new Color("#3b8f43"), F = new Color("#33793c"), fora = new Color("#5b6460"), {area: [ax, ay], pequena: [px, py], marca, raio} = CAMPINHO, k = new Color();
   c.ret(-60, -50, 160, -9, 0, fora); c.ret(-60, H + 3.5, 160, H + 40, 0, F); c.ret(-60, -9, -3.5, H + 3.5, 0, F); c.ret(W + 3.5, -9, 160, H + 3.5, 0, F); c.ret(-3.5, -9, W + 3.5, -3.5, 0, F);
   // 18 faixas ao comprido, com o corte cruzado bem mais fraco
   const N = 18, T = 8;
@@ -40,15 +41,15 @@ function gramado() {
     const a = i ? i * W / N : -3.5, b = i < N - 1 ? (i + 1) * W / N : W + 3.5, d = j ? j * H / T : -3.5, e = j < T - 1 ? (j + 1) * H / T : H + 3.5;
     c.ret(a, d, b, e, 0, k.copy(i % 2 ? A : B).multiplyScalar(j % 2 ? 1.035 : 0.975).clone());
   }
-  c.lin(0, 0, W, 0); c.lin(0, H, W, H); c.lin(0, 0, 0, H); c.lin(W, 0, W, H); c.lin(W / 2, 0, W / 2, H); c.arco(W / 2, MEIO, raio, 0, 2 * Math.PI); c.arco(W / 2, MEIO, 0.3, 0, 2 * Math.PI);
+  c.lin(0, 0, W, 0); c.lin(0, H, W, H); c.lin(0, 0, 0, H); c.lin(W, 0, W, H); c.lin(W / 2, 0, W / 2, H); c.arco(W / 2, MEIO, raio, 0, 2 * Math.PI); c.arco(W / 2, MEIO, 0.12, 0, 2 * Math.PI);
   const ab = Math.acos((ax - marca) / raio);
   for (const [X, s] of [[(v: number) => v, 1], [(v: number) => W - v, -1]] as const) {
     for (const [d, l] of [[ax, ay], [px, py]] as const) { c.lin(X(0), MEIO - l / 2, X(d), MEIO - l / 2); c.lin(X(0), MEIO + l / 2, X(d), MEIO + l / 2); c.lin(X(d), MEIO - l / 2, X(d), MEIO + l / 2); }
-    c.arco(X(marca), MEIO, 0.26, 0, 2 * Math.PI); if (s > 0) c.arco(X(marca), MEIO, raio, -ab, ab); else c.arco(X(marca), MEIO, raio, Math.PI - ab, Math.PI + ab);
+    c.arco(X(marca), MEIO, 0.08, 0, 2 * Math.PI); if (s > 0) c.arco(X(marca), MEIO, raio, -ab, ab); else c.arco(X(marca), MEIO, raio, Math.PI - ab, Math.PI + ab);
   }
-  c.arco(0, 0, 1.3, 0, Math.PI / 2); c.arco(W, 0, 1.3, Math.PI / 2, Math.PI); c.arco(0, H, 1.3, -Math.PI / 2, 0); c.arco(W, H, 1.3, Math.PI, 1.5 * Math.PI);
+  c.arco(0, 0, 0.95, 0, Math.PI / 2); c.arco(W, 0, 0.95, Math.PI / 2, Math.PI); c.arco(0, H, 0.95, -Math.PI / 2, 0); c.arco(W, H, 0.95, Math.PI, 1.5 * Math.PI);
   // a área técnica, em frente a cada banco
-  for (const x of [BANCOS.h, BANCOS.a]) { const a = x - 8, b = x + 8; for (let q = a; q < b - 0.5; q += 2) c.lin(q, -1.6, q + 1.1, -1.6); for (const l of [a, b]) c.lin(l, -3.4, l, -1.6); }
+  for (const x of [BANCOS.h, BANCOS.a]) { const a = x - 5.6, b = x + 5.6; for (let q = a; q < b - 0.3; q += 1.12) c.lin(q, -0.95, q + 0.6, -0.95); for (const l of [a, b]) c.lin(l, -3, l, -0.95); }
   return c.geometria();
 }
 /** as placas em volta do campo (com um vão no fundo, na frente dos bancos), os bancos com os reservas, as bandeirinhas e o
@@ -57,45 +58,45 @@ function pecas(casa: readonly string[], fora: readonly string[]) {
   const g = new Pecas(), cor = (c: string) => new Color(c), [c1, c2] = [cor(casa[0]), cor(casa[1] ?? casa[0])], escuro = cor("#1b2422"), claro = cor("#e8ece9"), aro = cor("#cfd6d3");
   // uma placa, de a até b, de frente para o campo: o fundo numa cor e três faixas inclinadas na outra
   const placa = (a: readonly [number, number], b: readonly [number, number], i: number) => {
-    const [f, l] = i % 3 === 2 ? [escuro, i % 2 ? c1 : c2] : i % 2 ? [c2, c1] : [c1, c2], h = 1.55, e = (k: number, y: number, s = 0): V3 => { const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz); return [a[0] + dx * k - dz / c * s, y, a[1] + dz * k + dx / c * s]; };
-    g.quad(e(0, 0), e(1, 0), e(1, h), e(0, h), f); g.quad(e(0, h), e(1, h), e(1, h, -0.3), e(0, h, -0.3), aro);
-    for (const k of [0.36, 0.47, 0.58]) g.quad(e(k - 0.035, 0.3, 0.03), e(k + 0.025, 0.3, 0.03), e(k + 0.065, h - 0.3, 0.03), e(k + 0.005, h - 0.3, 0.03), l);
+    const [f, l] = i % 3 === 2 ? [escuro, i % 2 ? c1 : c2] : i % 2 ? [c2, c1] : [c1, c2], h = 0.95, e = (k: number, y: number, s = 0): V3 => { const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz); return [a[0] + dx * k - dz / c * s, y, a[1] + dz * k + dx / c * s]; };
+    g.quad(e(0, 0), e(1, 0), e(1, h), e(0, h), f); g.quad(e(0, h), e(1, h), e(1, h, -0.15), e(0, h, -0.15), aro);
+    for (const k of [0.36, 0.47, 0.58]) g.quad(e(k - 0.03, 0.18, 0.03), e(k + 0.03, 0.18, 0.03), e(k + 0.06, h - 0.18, 0.03), e(k, h - 0.18, 0.03), l);
   };
-  let n = 0; const fundo = -4.6;
-  for (const [x0, x1] of [[-6, 28], [72, 106]]) for (let x = x0; x < x1 - 1; x += 8.5) placa([x + 0.1, fundo], [x + 8.4, fundo], n++);
-  for (let z = 60; z > -4; z -= 8.6) { placa([-7.5, z], [-7.5, z - 8.4], n); placa([W + 7.5, z - 8.4], [W + 7.5, z], n++); }
+  let n = 0; const fundo = -4.2, L = 5.7;
+  for (const [x0, x1] of [[-6, 33], [69, 106]]) for (let x = x0; x < x1 - 1; x += L) placa([x + 0.05, fundo], [x + L - 0.05, fundo], n++);
+  for (let z = H + 1; z > -3; z -= L) { placa([-6, z - 0.05], [-6, z - L + 0.05], n); placa([W + 6, z - L + 0.05], [W + 6, z - 0.05], n++); }
   // os bancos: a cobertura, o vidro de trás, os assentos na cor do time e os reservas sentados
   for (const [x, cs] of [[BANCOS.h, casa], [BANCOS.a, fora]] as const) {
-    const a = x - 7.5, b = x + 7.5, z = BANCOS.z, time = cor(cs[0]), colete = cor(cs[1] ?? "#dddddd").lerp(cor("#e6e04a"), 0.35), peles = ["#f0c5a2", "#c98e62", "#7f4f31", "#a86f47", "#5c3825"].map(cor);
-    g.caixa(a, 0, z - 2.4, b, 0.25, z + 0.6, cor("#59625f")); g.quad([a, 0.25, z - 2.2], [b, 0.25, z - 2.2], [b, 4.4, z - 2.2], [a, 4.4, z - 2.2], cor("#4a5a5e")); g.caixa(a - 0.2, 4.4, z - 2.5, b + 0.2, 4.75, z + 0.5, time);
-    for (const l of [a, b]) g.quad([l, 0.25, z - 2.2], [l, 0.25, z - 0.3], [l, 4.4, z - 0.3], [l, 4.4, z - 2.2], cor("#5c6d72"));
-    for (let i = 0; i < 7; i++) {
-      const c = a + 1.1 + i * 2.13; g.caixa(c - 0.7, 0.25, z - 1.9, c + 0.7, 1.2, z - 0.7, time.clone().multiplyScalar(0.8)); g.caixa(c - 0.7, 1.2, z - 2.1, c + 0.7, 2.5, z - 1.8, time.clone().multiplyScalar(0.7));
-      if (i === 5) continue; const pele = peles[(i * 3 + (cs === casa ? 0 : 2)) % 5];
-      g.caixa(c - 0.42, 1.2, z - 1.8, c + 0.42, 2.55, z - 1.25, colete); g.caixa(c - 0.4, 1.21, z - 1.25, c + 0.4, 1.56, z - 0.3, escuro); for (const l of [-0.22, 0.22]) { g.caixa(c + l - 0.14, 0.45, z - 0.5, c + l + 0.14, 1.21, z - 0.3, pele); g.caixa(c + l - 0.15, 0.25, z - 0.55, c + l + 0.15, 0.45, z - 0.12, claro); } g.caixa(c - 0.24, 2.6, z - 1.78, c + 0.24, 3.15, z - 1.3, pele); g.caixa(c - 0.26, 3.0, z - 1.84, c + 0.26, 3.25, z - 1.32, escuro);
+    const N = 10, a = x - N * V / 2 - 0.15, b = x + N * V / 2 + 0.15, z = BANCOS.z, time = cor(cs[0]), colete = cor(cs[1] ?? "#dddddd").lerp(cor("#e6e04a"), 0.35), peles = ["#f0c5a2", "#c98e62", "#7f4f31", "#a86f47", "#5c3825"].map(cor);
+    g.caixa(a, 0, z - 1.05, b, 0.1, z + 0.25, cor("#59625f")); g.quad([a, 0.1, z - 0.95], [b, 0.1, z - 0.95], [b, 1.95, z - 0.95], [a, 1.95, z - 0.95], cor("#4a5a5e")); g.caixa(a - 0.1, 1.95, z - 1.1, b + 0.1, 2.1, z + 0.2, time);
+    for (const l of [a, b]) g.quad([l, 0.1, z - 0.95], [l, 0.1, z - 0.13], [l, 1.95, z - 0.13], [l, 1.95, z - 0.95], cor("#5c6d72"));
+    for (let i = 0; i < N; i++) {
+      const c = a + 0.15 + V * (i + 0.5); g.caixa(c - 0.29, 0.1, z - 0.8, c + 0.29, 0.5, z - 0.3, time.clone().multiplyScalar(0.8)); g.caixa(c - 0.29, 0.5, z - 0.9, c + 0.29, 1.05, z - 0.77, time.clone().multiplyScalar(0.7));
+      if (i === 6) continue; const pele = peles[(i * 3 + (cs === casa ? 0 : 2)) % 5];
+      g.caixa(c - 0.18, 0.5, z - 0.76, c + 0.18, 1.07, z - 0.53, colete); g.caixa(c - 0.17, 0.51, z - 0.53, c + 0.17, 0.66, z - 0.13, escuro); for (const l of [-0.095, 0.095]) { g.caixa(c + l - 0.06, 0.19, z - 0.21, c + l + 0.06, 0.51, z - 0.13, pele); g.caixa(c + l - 0.065, 0.1, z - 0.23, c + l + 0.065, 0.19, z - 0.05, claro); } g.caixa(c - 0.1, 1.09, z - 0.75, c + 0.1, 1.32, z - 0.55, pele); g.caixa(c - 0.11, 1.26, z - 0.78, c + 0.11, 1.37, z - 0.56, escuro);
     }
   }
   // as bandeirinhas de escanteio
-  for (const x of [0, W]) for (const z of [0, H]) { g.caixa(x - 0.06, 0, z - 0.06, x + 0.06, 3.1, z + 0.06, claro); const s = x ? -1 : 1; for (const [a, b] of [[0, s], [s, 0]]) g.quad([x + a, 2.35, z], [x + b, 2.35, z], [x + b, 3.05, z], [x + a, 3.05, z], cor("#e8442e")); }
+  for (const x of [0, W]) for (const z of [0, H]) { g.caixa(x - 0.03, 0, z - 0.03, x + 0.03, 1.5, z + 0.03, claro); const s = x ? -1 : 1; for (const [a, b] of [[0, 0.46 * s], [0.46 * s, 0]]) g.quad([x + a, 1.15, z], [x + b, 1.15, z], [x + b, 1.48, z], [x + a, 1.48, z], cor("#e8442e")); }
   // o muro e a grade na frente da torcida
-  g.quad([-12, 0, -9], [W + 12, 0, -9], [W + 12, 2.2, -9], [-12, 2.2, -9], cor("#39443f")); g.quad([-12, 2.2, -8.98], [W + 12, 2.2, -8.98], [W + 12, 2.45, -8.98], [-12, 2.45, -8.98], aro);
+  g.quad([-12, 0, MURO], [W + 12, 0, MURO], [W + 12, 1.3, MURO], [-12, 1.3, MURO], cor("#39443f")); g.quad([-12, 1.3, MURO + 0.02], [W + 12, 1.3, MURO + 0.02], [W + 12, 1.42, MURO + 0.02], [-12, 1.42, MURO + 0.02], aro);
   return g.geometria();
 }
-// a arquibancada em degraus: 16 filas, cada uma um pouco atrás e acima da outra
-const FILAS = 16, SOBE = 1.42, RECUA = 1.8, ALTO = 1.95;
+// a arquibancada em degraus: cada fila um pouco atrás e acima da outra. ALTO: a tira de gente; LUGAR: a largura de cada um
+const FILAS = 26, SOBE = 0.68, RECUA = 0.86, ALTO = 0.95, LUGAR = 0.62;
 /** um lado dela, de a a b no chão e subindo para trás (nx, nz): cada fila é uma tira de gente em pé, com uma beirada em cima */
 function arquibancada(ax: number, az: number, bx: number, bz: number, nx: number, nz: number) {
-  const g = new Pecas(), u = Math.hypot(bx - ax, bz - az) / (TORCIDA.pessoas * 1.28), branco = new Color(1, 1, 1);
+  const g = new Pecas(), u = Math.hypot(bx - ax, bz - az) / (TORCIDA.pessoas * LUGAR), branco = new Color(1, 1, 1);
   for (let f = 0; f < FILAS; f++) {
-    const x = nx * RECUA * f, z = nz * RECUA * f, y = 1.7 + SOBE * f, v = f % TORCIDA.filas / TORCIDA.filas, e = 0.35 / 192, d = (f * 7 % 24) / 24, luz = branco.clone().multiplyScalar(1 - f * 0.012);
+    const x = nx * RECUA * f, z = nz * RECUA * f, y = 1.05 + SOBE * f, v = f % TORCIDA.filas / TORCIDA.filas, e = 0.35 / 192, d = (f * 7 % 24) / 24, luz = branco.clone().multiplyScalar(1 - f * 0.008);
     g.quad([ax + x, y, az + z], [bx + x, y, bz + z], [bx + x, y + ALTO, bz + z], [ax + x, y + ALTO, az + z], luz, [d, v + e, d + u, v + e, d + u, v + 1 / TORCIDA.filas - e, d, v + 1 / TORCIDA.filas - e]);
   }
   return g.geometria();
 }
 // as escadas entre os setores da arquibancada do fundo, e o que há atrás dela
 function escadas() {
-  const g = new Pecas(), c = new Color("#6f7a76"), t = new Color("#1a2422"), topo = 1.7 + SOBE * FILAS + 1, z = -9 - RECUA * FILAS;
-  for (let x = 5; x < W; x += 18) for (let f = 0; f < FILAS; f++) { const k = -9 - RECUA * f + 0.05, y = 1.7 + SOBE * f; g.quad([x, y, k], [x + 1.7, y, k], [x + 1.7, y + SOBE, k], [x, y + SOBE, k], c); g.quad([x, y + SOBE, k], [x + 1.7, y + SOBE, k], [x + 1.7, y + SOBE, k - RECUA], [x, y + SOBE, k - RECUA], c.clone().multiplyScalar(1.25)); }
+  const g = new Pecas(), c = new Color("#6f7a76"), t = new Color("#1a2422"), topo = 1.05 + SOBE * FILAS + 0.5, z = MURO - RECUA * FILAS;
+  for (let x = 5; x < W; x += 12.8) for (let f = 0; f < FILAS; f++) { const k = MURO - RECUA * f + 0.03, y = 1.05 + SOBE * f, L = 1.1; g.quad([x, y, k], [x + L, y, k], [x + L, y + SOBE, k], [x, y + SOBE, k], c); g.quad([x, y + SOBE, k], [x + L, y + SOBE, k], [x + L, y + SOBE, k - RECUA], [x, y + SOBE, k - RECUA], c.clone().multiplyScalar(1.25)); }
   g.quad([-60, 0, z], [160, 0, z], [160, topo + 14, z], [-60, topo + 14, z], t); return g.geometria();
 }
 /** tudo o que não se mexe: o grupo para pôr na cena e o que soltar depois */
@@ -105,7 +106,7 @@ export function criarArena(torcida: {h: readonly string[]; a: readonly string[]}
   chao.receiveShadow = true; volta.castShadow = volta.receiveShadow = true; grupo.add(chao, volta, new Mesh(guarda(escadas()), cor));
   // a torcida: a do mandante em quase tudo, a do visitante num canto
   const deCasa = guarda(new MeshLambertMaterial({vertexColors: true, map: guarda(pintarTorcida(torcida.h))})), deFora = guarda(new MeshLambertMaterial({vertexColors: true, map: guarda(pintarTorcida(torcida.a))}));
-  for (const [g, m] of [[arquibancada(-12, -9, 76, -9, 0, -1), deCasa], [arquibancada(76, -9, W + 12, -9, 0, -1), deFora], [arquibancada(-11, H + 6, -11, -9, -1, 0), deCasa], [arquibancada(W + 11, -9, W + 11, H + 6, 1, 0), deFora]] as const) grupo.add(new Mesh(guarda(g), m));
+  for (const [g, m] of [[arquibancada(-12, MURO, 76, MURO, 0, -1), deCasa], [arquibancada(76, MURO, W + 12, MURO, 0, -1), deFora], [arquibancada(-9.5, H + 6, -9.5, MURO, -1, 0), deCasa], [arquibancada(W + 9.5, MURO, W + 9.5, H + 6, 1, 0), deFora]] as const) grupo.add(new Mesh(guarda(g), m));
   return {grupo, livrar() { for (const l of livres) l.dispose(); }};
 }
 

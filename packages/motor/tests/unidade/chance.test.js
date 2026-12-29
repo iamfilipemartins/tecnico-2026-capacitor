@@ -52,7 +52,7 @@ function confere(cena, onde) {
     expect(Math.hypot(g[0] - bx, g[1] - by), onde).toBeLessThan(3); expect(by, onde).toBeGreaterThan(0.5);
     // na cobertura ele pega a bola no alto e fica com ela, como diz a frase ("recua e segura firme"); nas outras, ela volta para o campo
     expect(!!cena.segura, onde).toBe(cena.jogada.includes("x:cob"));
-    if (cena.segura) { const [gx, gy] = R.quadroEm(cena, 1).atores[atores.findIndex(a => a.papel === "g")]; expect(bh * R.ALTURA, onde).toBeGreaterThan(3); expect(Math.hypot(gx - f[1], gy - f[2]), onde).toBeLessThan(1); } else expect(f[2], onde).toBeGreaterThan(4);
+    if (cena.segura) { const [gx, gy] = R.quadroEm(cena, 1).atores[atores.findIndex(a => a.papel === "g")]; expect(bh * R.ALTURA * R.METRO, onde).toBeGreaterThan(1.5); expect(Math.hypot(gx - f[1], gy - f[2]), onde).toBeLessThan(1); } else expect(f[2], onde).toBeGreaterThan(4);
   } else if (cena.fim === "trave") {  // na trave ou no travessão, e volta
     expect(Math.min(Math.abs(bx - p0), Math.abs(bx - p1)) < 0.3 || (cena.alto && bh > 0.9), onde).toBe(true); expect(f[2], onde).toBeGreaterThan(5);
   } else if (cena.fim === "fora") {  // ao lado do gol ou por cima dele

@@ -138,6 +138,8 @@ export function tornozeloDe(p: Postura, alt: number, pe: Pe): P3 {
 const comPerna = (p: Postura, pe: Pe, [q, a, j]: [number, number, number], t: number): Postura => pe ? {...p, qD: q, qDa: a, jD: j, tD: t} : {...p, qE: q, qEa: a, jE: j, tE: t};
 /** a bola no instante do toque, para o pé chegar nela: onde (mundo) e para onde ela sai (ou de onde vem, no domínio) */
 export interface Contato {t: number; pe: Pe; x: number; y: number; z: number; ux: number; uz: number; /** o raio da bola */ r: number}
+/** um pé no ar que vai por um caminho dele: o tornozelo neste ponto (mundo; a altura em m), e o quanto isso vale */
+export interface Guia {pe: Pe; x: number; y: number; z: number; k: number}
 /** quanto o pé está indo à bola, u segundos depois do toque (0 a 1) */
 export const noContato = (u: number) => u < 0 ? suave((u + 0.19) / 0.18) : 1 - suave((u - 0.01) / 0.08);
 /** onde fica o tornozelo de quem toca na bola, no mundo: atrás dela, com a chuteira encostando (o bico, ou o lado do pé, para
@@ -145,13 +147,13 @@ export const noContato = (u: number) => u < 0 ? suave((u + 0.19) / 0.18) : 1 - s
 export function peNaBola(k: Contato, E: number, dir: number): P3 { const reto = Math.abs(k.ux * Math.sin(dir) + k.uz * Math.cos(dir)), d = k.r + (0.06 + 0.11 * reto) * E; return [k.x - k.ux * d, Math.max(0.1, k.y / E + 0.035), k.z - k.uz * d]; }
 
 /** põe as pernas da postura p nos pés da passada. solta: o quanto cada perna fica com os ângulos de p (o gesto dela), de 0 a 1;
- *  contato: quem toca na bola neste instante. Devolve a postura e a altura do quadril (m) */
-export function apoiar(p: Postura, s: Passada, c: Corpo, E: number, solta: [number, number], contato: Contato | null = null, agora = 0): Postura {
+ *  contato: quem toca na bola neste instante; guia: o pé que segue o caminho dele no ar */
+export function apoiar(p: Postura, s: Passada, c: Corpo, E: number, solta: [number, number], contato: Contato | null = null, agora = 0, guia: Guia | null = null): Postura {
   const S = Math.sin(c.dir), C = Math.cos(c.dir), alt = s.alt + p.y, local = (x: number, y: number, z: number): P3 => { const dx = (x - c.x) / E, dz = (z - c.z) / E; return [dx * C - dz * S, y, dx * S + dz * C]; }; let r = p;
   for (const pe of [0, 1] as const) {
     const w = solta[pe], u = s.pes[pe], q = pe ? p.qD : p.qE, a = pe ? p.qDa : p.qEa, j = pe ? p.jD : p.jE, t = pe ? p.tD : p.tE; let g: [number, number, number] = [q, a, j], tt = t;
     if (w < 1) {
-      const [y, x, z] = tornozelo(u, S, C, E), n = pernaAte(p, alt, pe, local(x, y + p.y, z)); g = [n[0] + (q - n[0]) * w, n[1] + (a - n[1]) * w, n[2] + (j - n[2]) * w];
+      const [y, x, z] = tornozelo(u, S, C, E), n = pernaAte(p, alt, pe, local(x, y + Math.max(0, p.y), z)); g = [n[0] + (q - n[0]) * w, n[1] + (a - n[1]) * w, n[2] + (j - n[2]) * w];
       tt = lim(n[2] - n[0] - u.c, -0.75, 0.5); tt += (t - tt) * w;
     }
     // o pé do gesto não entra na grama
@@ -159,6 +161,7 @@ export function apoiar(p: Postura, s: Passada, c: Corpo, E: number, solta: [numb
     if (contato && contato.pe === pe) {
       const k = noContato(agora - contato.t); if (k > 0) { const b = pernaAte(p, alt, pe, local(...peNaBola(contato, E, c.dir))); g = [g[0] + (b[0] - g[0]) * k, g[1] + (b[1] - g[1]) * k, g[2] + (b[2] - g[2]) * k]; tt += (lim(b[2] - b[0] - 0.12, -0.7, 0.45) - tt) * k; }
     }
+    if (guia && guia.pe === pe && guia.k > 0) { const b = pernaAte(p, alt, pe, local(guia.x, guia.y, guia.z)); g = [g[0] + (b[0] - g[0]) * guia.k, g[1] + (b[1] - g[1]) * guia.k, g[2] + (b[2] - g[2]) * guia.k]; tt += (lim(b[2] - b[0] - 0.1, -0.7, 0.45) - tt) * guia.k; }
     r = comPerna(r, pe, g, tt);
   }
   return r;

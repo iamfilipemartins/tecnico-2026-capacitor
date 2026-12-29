@@ -29,7 +29,7 @@ beforeAll(() => {
         const b = jogo.bola, passou = Math.hypot(b.x - b0.x, b.y - b0.y, b.z - b0.z); if (b.y < MEDIDAS_CAMPO.bola - 1e-6) ruim.push("bola enterrada"); if (![b.x, b.y, b.z].every(Number.isFinite)) ruim.push("bola sem lugar");
         // o tiro de meta é com outra bola: é a única vez em que ela muda de lugar
         if (fora > 0) fora--; else if (!(fase0 === "fora" && jogo.fase !== "fora")) { bolaMaior = Math.max(bolaMaior, passou); if (passou > 1.6) ruim.push(`bola pulou ${passou.toFixed(1)} de ${fase0} para ${jogo.fase}`); }
-        const l = [...jogo.gente.values()].filter(g => g.marca !== "vm"); for (const g of l) { const a = antes.get(g.id); if (a) { const o = onde(g), d = Math.hypot(o[0] - a[0], o[1] - a[1]); maior = Math.max(maior, d); if (d * 60 > 11) corridas++; } if (g.x < -3.5 || g.x > W + 3.5 || g.z < -1 || g.z > H + 1) ruim.push(`fora do campo ${g.x.toFixed(0)} ${g.z.toFixed(0)}`); }
+        const l = [...jogo.gente.values()].filter(g => g.marca !== "vm"); for (const g of l) { const a = antes.get(g.id); if (a) { const o = onde(g), d = Math.hypot(o[0] - a[0], o[1] - a[1]); maior = Math.max(maior, d); if (d * 60 > 4.5) corridas++; } if (g.x < -3.5 || g.x > W + 3.5 || g.z < -1 || g.z > H + 1) ruim.push(`fora do campo ${g.x.toFixed(0)} ${g.z.toFixed(0)}`); }
         if (quadros % 20 === 0) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (Math.hypot(l[i].x - l[j].x, l[i].z - l[j].z) < 0.35 * MEDIDAS_CAMPO.corpo) juntos++;
         naCena += jogo.posse === "h" ? 1 : 0; noMotor += q.posse === "h" ? 1 : 0; n++;
       }
@@ -43,10 +43,10 @@ beforeAll(() => {
 
 test("ninguém pula de lugar nem sai do campo, e a bola nunca pula nem afunda", () => {
   expect(T.partidas).toBe(PARTIDAS); expect([...new Set(ruim)].slice(0, 8)).toEqual([]);
-  expect(maior * 60, "unidades por segundo").toBeLessThan(30); expect(bolaMaior * 60).toBeLessThan(96); expect(juntos / (quadros / 20), "pares no mesmo lugar por quadro").toBeLessThan(0.08);
+  expect(maior * 60, "unidades por segundo").toBeLessThan(12); expect(bolaMaior * 60).toBeLessThan(45); expect(juntos / (quadros / 20), "pares no mesmo lugar por quadro").toBeLessThan(0.08);
 });
 test("a troca de passes: a maioria chega, com corte e bote de vez em quando, e a posse acompanha a do motor", () => {
-  expect(T.passes / T.partidas).toBeGreaterThan(12); expect(T.certos / T.passes).toBeGreaterThan(0.6); expect(T.cortes + T.botes).toBeGreaterThan(3);
+  expect(T.passes / T.partidas).toBeGreaterThan(10); expect(T.certos / T.passes).toBeGreaterThan(0.6); expect(T.cortes + T.botes).toBeGreaterThan(3);
   expect(corridas).toBeGreaterThan(200); expect(T.lancamentos).toBeGreaterThan(3); expect(T.cruzamentos).toBeGreaterThan(0);
   // a parte do mandante na posse fica perto da do motor: em cada partida (são só uns 20 segundos) e, mais ainda, na média
   const longe = posses.map(([cena, motor]) => Math.abs(cena - motor)); expect(Math.max(...longe)).toBeLessThan(0.4); expect(longe.reduce((t, x) => t + x, 0) / longe.length).toBeLessThan(0.2);

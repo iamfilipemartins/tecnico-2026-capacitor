@@ -5,11 +5,11 @@ import {Vector3} from "three";
 import {describe, expect, test} from "vitest";
 import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {passosDasCamisas, pintarBola, pintarCamisa} from "../src/camisa.ts";
-import {MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
+import {CORTE, MEDIDAS, cameraEm, criarCena, vooDa} from "../src/cena.ts";
 import {aparenciaDe} from "../src/aparencia.ts";
 import {criarJogador} from "../src/corpo.ts";
 import {instante, prepararElenco} from "../src/elenco.ts";
-import {alcancar, posar} from "../src/movimento.ts";
+import {alcancar, assentar, posar} from "../src/movimento.ts";
 import {opcoesDaCena} from "../src/opcoes.ts";
 import {CLUBES} from "@jogo/motor/data/base";
 
@@ -21,16 +21,29 @@ const outras = [...Object.entries(JOGADAS_CHANCE).flatMap(([fim, l]) => [...l.tx
 const abre = r => criarCena(r, opcoesDaCena({P: []}, r, {dur: r.dur, proporcao: 106 / 74.5, sombra: 64}));
 
 describe("a cena em 3D", () => {
-  test("a bola fica na tela, do passe ao fim do lance, e o gol aparece na finalização", () => {
+  test("a bola fica na tela, do passe até balançar a rede, e o gol aparece na finalização", () => {
     const c = abre(gols[0]), v = new Vector3(), fora = [];
     for (const [n, r] of [...gols, ...outras].entries()) for (let k = 0, voo = vooDa(r); k <= 30; k++) {
-      const t = k / 30 * (r.fim && r.fim !== "gol" ? r.tGol : 1), {de, para} = cameraEm(r, voo, t), [x, y, h] = voo.bola(t);
+      const t = k / 30 * (r.fim && r.fim !== "gol" ? r.tGol : r.festa ? Math.min(1, r.tGol + (CORTE - 0.01) * 1000 / r.dur) : 1), {de, para} = cameraEm(r, voo, t), [x, y, h] = voo.bola(t);
       c.camera.position.set(...de); c.camera.lookAt(...para); c.camera.updateMatrixWorld();
       v.set(x, h, y).project(c.camera);
       if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) fora.push([n, r.jogada, r.fim ?? "gol", t.toFixed(2), v.x.toFixed(2), v.y.toFixed(2)].join(" "));
       if (Math.abs(t - r.tGol) < 0.02) { v.set(50, 2, 0).project(c.camera); expect(Math.abs(v.x), r.jogada).toBeLessThan(1); expect(Math.abs(v.y), r.jogada).toBeLessThan(1); }
     }
     expect(fora).toEqual([]);
+  });
+  test("depois do gol, a câmera corta para quem marcou, de corpo inteiro, e ele comemora do jeito da cena", () => {
+    const c = abre(gols[0]), v = new Vector3(), fora = [], festas = new Set();
+    for (const r of gols) {
+      const el = prepararElenco(r, MEDIDAS.corpo, vooDa(r)), a = r.atores.findIndex(x => x.papel === "a"); festas.add(r.festa);
+      for (let t = r.tGol + (CORTE + 0.02) * 1000 / r.dur; t <= 1; t += 0.02) {
+        const {de, para} = cameraEm(r, vooDa(r), t), m = instante(el, a, t); c.camera.position.set(...de); c.camera.lookAt(...para); c.camera.updateMatrixWorld();
+        for (const h of [0.1, 1.9]) { v.set(m.x, h * MEDIDAS.corpo, m.y).project(c.camera); if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 1 || v.z > 1) fora.push(`${r.jogada} ${t.toFixed(2)} ${v.x.toFixed(2)} ${v.y.toFixed(2)}`); }
+      }
+      if (r.festa === "joelhos") { const m = instante(el, a, 1); expect(m.solo?.[0], r.jogada).toBeGreaterThan(0.9); }
+      if (r.festa === "abraco") { const m = instante(el, a, 1), perto = Math.min(...r.atores.flatMap((x, i) => x.papel === "b" || x.papel === "c" ? [instante(el, i, 1)] : []).map(q => Math.hypot(q.x - m.x, q.y - m.y) / MEDIDAS.corpo)); expect(perto, r.jogada).toBeLessThan(2.6); }
+    }
+    expect(fora).toEqual([]); expect(festas).toEqual(new Set(["bracos", "soco", "abraco", "joelhos"]));
   });
   test("a bola: na proporção dos corpos, e o chute no ângulo entra por baixo do travessão", () => {
     const real = MEDIDAS.bola / MEDIDAS.corpo;  // o raio em metros, na escala dos jogadores
@@ -59,8 +72,8 @@ describe("a cena em 3D", () => {
       expect(v.impacto, r.jogada).toBeTruthy();
       for (let t = r.tGol; t <= 1; t += 0.004) {
         const [x, z, h] = v.bola(t), onde = `${r.jogada} ${t.toFixed(3)}`;
-        expect(h, onde).toBeGreaterThanOrEqual(MEDIDAS.bola - 1e-3); expect(h, onde).toBeLessThan(MEDIDAS.trave); expect(z, onde).toBeGreaterThan(-CAMPO.rede - 1.7); expect(z, onde).toBeLessThan(0.01);
-        if (z < -0.5) { expect(x, onde).toBeGreaterThan(p0 - 2.6); expect(x, onde).toBeLessThan(p1 + 2.6); }
+        expect(h, onde).toBeGreaterThanOrEqual(MEDIDAS.bola - 1e-3); expect(h, onde).toBeLessThan(MEDIDAS.trave); expect(z, onde).toBeGreaterThan(-MEDIDAS.fundo - 1.1 * MEDIDAS.corpo); expect(z, onde).toBeLessThan(0.01);
+        if (z < -0.5) { expect(x, onde).toBeGreaterThan(p0 - 1.1 * MEDIDAS.corpo); expect(x, onde).toBeLessThan(p1 + 1.1 * MEDIDAS.corpo); }
       }
       const fim = v.bola(1); expect(fim[0], r.jogada).toBeGreaterThan(p0); expect(fim[0], r.jogada).toBeLessThan(p1);
     }
@@ -72,7 +85,7 @@ describe("a cena em 3D", () => {
     for (const r of [...gols, ...outras]) {
       const voo = vooDa(r), el = prepararElenco(r, MEDIDAS.corpo, voo, r.atores.map(() => alt)), g = r.atores.findIndex(a => a.papel === "g"), nome = `${r.jogada} ${r.fim ?? "gol"} ${el.plano.tipo}`;
       planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] = (planos[`${r.fim ?? "gol"} ${el.plano.tipo}`] || 0) + 1;
-      const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
+      const poe = t => { const m = instante(el, g, t); j.raiz.position.set(m.x, 0, m.y); j.raiz.rotation.y = m.dir; posar(j, m.postura, m.quadril, m.alt, m.solo?.[0]); if (m.solo) assentar(j, ...m.solo); if (m.maos) alcancar(j, m.maos); j.raiz.updateMatrixWorld(true); };
       const perto = (t, lista) => { poe(t); const [x, z, h] = voo.bola(t); v.set(x, h, z); return Math.min(...lista.map(n => onde(n).distanceTo(v) / E)); };
       if (r.fim === "def") { const d = perto(r.tGol, el.plano.tipo === "fecha" ? partes : ["punhoE", "punhoD"]); if (d > (el.plano.tipo === "fecha" ? 0.75 : 0.3)) ruim.push(`DEF ${nome} ${d.toFixed(2)}`); }
       // quem segura fica com a bola nas mãos até o fim da cena

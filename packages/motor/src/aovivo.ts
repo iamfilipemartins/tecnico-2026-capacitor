@@ -50,7 +50,7 @@ export interface Festa {
  *  fim dela, ou antes, se a bola já chegou (abrirCena) */
 export interface Deixa {t0: number; dur: number; inicio: Inicio}
 /** a deixa dura até isto (ms) */
-export const DEIXA_MS = 2000;
+export const DEIXA_MS = 3000;
 /** antes de um escanteio, até isto: o time ataca, e a bola sai num desvio de quem defende */
 export const DEIXA_ESC_MS = 4000;
 /** na deixa, o campinho anda um pouco mais depressa do que no resto do jogo (e, em 2x, o mesmo tanto que a cena) */

@@ -4,12 +4,13 @@
 import {Euler, Quaternion, Vector3} from "three";
 import {PERNA, type Jogador} from "./corpo.ts";
 import type {Maos} from "./goleiro.ts";
+import type {Osso} from "./malha.ts";
 import {base, com, espelho, giro, janela, lim, mistura, sequencia, suave, type Postura} from "./postura.ts";
-import {apoiar, criarMemoria, marcha, suavizar, type Contato, type Corpo, type Memoria, type Passada} from "./passada.ts";
+import {apoiar, criarMemoria, marcha, suavizar, type Contato, type Corpo, type Guia, type Memoria, type Passada} from "./passada.ts";
 
 // a batida com a perna direita (o espelho para a esquerda): arma, bate e acompanha. Primeiro o chute forte, de peito de pé
-const ARMA = com({tronco: 0.02, torce: -0.45, tomba: 0.1, cabeca: 0.25, omE: 0.65, omEa: 1.05, coE: 0.4, omD: -0.5, omDa: 0.55, coD: 0.7, qE: 0.32, qEa: 0.02, jE: 0.42, qD: -0.68, qDa: 0.2, jD: 1.65, tD: -0.6});
-const BATE = com({tronco: 0.16, torce: 0.1, tomba: 0.16, cabeca: 0.3, omE: 0.1, omEa: 1.1, coE: 0.35, omD: 0.05, omDa: 0.65, coD: 0.5, qE: 0.1, qEa: -0.02, jE: 0.3, qD: 0.5, qDa: 0.12, jD: 0.3, tD: -0.6});
+const ARMA = com({tronco: 0.02, torce: -0.45, tomba: 0.1, cabeca: 0.25, omE: 0.65, omEa: 1.05, coE: 0.4, omD: -0.5, omDa: 0.55, coD: 0.7, qE: 0.32, qEa: 0.02, jE: 0.42, qD: -0.68, qDa: 0.2, jD: 1.65, tD: -0.6, y: -0.06});
+const BATE = com({y: -0.045, tronco: 0.16, torce: 0.1, tomba: 0.16, cabeca: 0.3, omE: 0.1, omEa: 1.1, coE: 0.35, omD: 0.05, omDa: 0.65, coD: 0.5, qE: 0.1, qEa: -0.02, jE: 0.3, qD: 0.5, qDa: 0.12, jD: 0.3, tD: -0.6});
 const SEGUE = com({tronco: 0.05, torce: 0.45, tomba: 0.1, cabeca: 0.05, omE: -0.45, omEa: 0.75, coE: 0.45, omD: 0.7, omDa: 0.45, coD: 0.5, qE: -0.05, qEa: 0, jE: 0.16, tE: -0.35, qD: 1.35, qDa: -0.08, jD: 0.28, tD: -0.4, y: 0.04});
 // de chapa: o pé aberto, de lado para a bola, e o corpo por cima dela
 const ARMA_C = com({tronco: 0.1, torce: -0.34, tomba: 0.09, cabeca: 0.32, omE: 0.45, omEa: 0.95, coE: 0.42, omD: -0.35, omDa: 0.55, coD: 0.6, qE: 0.28, qEa: 0.02, jE: 0.4, qD: -0.46, qDa: 0.34, jD: 1.15, tD: 0.05});
@@ -23,15 +24,29 @@ const SEGUE_P = com({tronco: 0.12, torce: 0.16, tomba: 0.03, cabeca: 0.12, omE: 
 const ARMA_A = com({...ARMA, tronco: -0.02, tomba: 0.18, omEa: 1.2, qDa: 0.3, jD: 1.45});
 const BATE_A = com({...BATE, tronco: -0.08, tomba: 0.24, omEa: 1.25, qD: 0.56, qDa: 0.24, jD: 0.22, tD: -0.35});
 const SEGUE_A = com({...SEGUE, tronco: -0.12, tomba: 0.16, qD: 1.5, qDa: -0.02, jD: 0.18, tD: -0.3});
-/** como se bate na bola: forte (de peito de pé), de chapa, num passe, ou por baixo dela, para ir pelo alto */
-export type Batida = "forte" | "chapa" | "passe" | "alto";
+// o voleio: a bola vem na altura da cintura; o corpo tomba para o lado contrário e a perna passa quase na horizontal
+const ARMA_V = com({tronco: -0.02, torce: -0.55, tomba: 0.55, cabeca: 0.18, olha: -0.2, omE: 0.95, omEa: 1.25, coE: 0.3, omD: -0.35, omDa: 1.25, coD: 0.45, qE: 0.14, qEa: 0.02, jE: 0.32, qD: -0.15, qDa: 1.05, jD: 1.55, tD: -0.55, y: -0.05});
+const BATE_V = com({tronco: -0.08, torce: 0.12, tomba: 0.85, cabeca: 0.2, omE: 0.45, omEa: 1.45, coE: 0.25, omD: 0.15, omDa: 1.2, coD: 0.4, qE: 0.08, qEa: 0, jE: 0.24, qD: 0.95, qDa: 0.85, jD: 0.22, tD: -0.6, y: -0.03});
+const SEGUE_V = com({tronco: 0, torce: 0.7, tomba: 0.7, cabeca: 0.05, omE: -0.3, omEa: 1.2, coE: 0.35, omD: 0.8, omDa: 0.9, coD: 0.5, qE: 0, qEa: 0, jE: 0.3, tE: -0.3, qD: 1.45, qDa: 0.35, jD: 0.45, tD: -0.5, y: 0.02});
+// a cavadinha e a cobertura: uma cutucada curta por baixo da bola, e a perna para ali
+const ARMA_K = com({...ARMA_P, tronco: 0.16, qD: -0.34, jD: 1.05, tD: 0.05, y: -0.04});
+const BATE_K = com({...BATE_P, tronco: 0.06, qD: 0.4, qDa: 0.1, jD: 0.34, tD: 0.3, omEa: 0.8, omDa: 0.7, y: -0.03});
+const SEGUE_K = com({...SEGUE_P, tronco: -0.12, cabeca: -0.05, qD: 0.72, qDa: 0.08, jD: 0.62, tD: 0.4, omE: 0.3, omEa: 0.95, omD: 0.3, omDa: 0.95});
+/** como se bate na bola: forte (de peito de pé), de chapa, num passe, por baixo dela, para ir pelo alto, de voleio ou de cavadinha */
+export type Batida = "forte" | "chapa" | "passe" | "alto" | "voleio" | "cava";
 // as três posturas e quando o movimento começa, está todo na postura, começa a acabar e acaba (s, a partir do toque)
-const BATIDAS: Record<Batida, {q: [Postura, Postura, Postura]; j: [number, number, number, number]}> = {forte: {q: [ARMA, BATE, SEGUE], j: [-0.36, -0.17, 0.2, 0.5]}, chapa: {q: [ARMA_C, BATE_C, SEGUE_C], j: [-0.34, -0.16, 0.17, 0.46]}, passe: {q: [ARMA_P, BATE_P, SEGUE_P], j: [-0.3, -0.13, 0.12, 0.38]}, alto: {q: [ARMA_A, BATE_A, SEGUE_A], j: [-0.36, -0.17, 0.2, 0.52]}};
+const BATIDAS: Record<Batida, {q: [Postura, Postura, Postura]; j: [number, number, number, number]}> = {forte: {q: [ARMA, BATE, SEGUE], j: [-0.36, -0.17, 0.2, 0.5]}, chapa: {q: [ARMA_C, BATE_C, SEGUE_C], j: [-0.34, -0.16, 0.17, 0.46]}, passe: {q: [ARMA_P, BATE_P, SEGUE_P], j: [-0.3, -0.13, 0.12, 0.38]}, alto: {q: [ARMA_A, BATE_A, SEGUE_A], j: [-0.36, -0.17, 0.2, 0.52]}, voleio: {q: [ARMA_V, BATE_V, SEGUE_V], j: [-0.4, -0.2, 0.2, 0.55]}, cava: {q: [ARMA_K, BATE_K, SEGUE_K], j: [-0.3, -0.14, 0.12, 0.42]}};
 const SOBE = com({tronco: -0.3, cabeca: -0.3, omE: 0.5, omEa: 0.95, coE: 1, omD: 0.5, omDa: 0.95, coD: 1, qE: -0.2, jE: 0.95, tE: -0.5, qD: 0.1, jD: 0.75, tD: -0.5});
 const CABECEIA = com({tronco: 0.42, cabeca: 0.25, omE: -0.5, omEa: 0.8, coE: 1.1, omD: -0.5, omDa: 0.8, coD: 1.1, qE: 0.35, jE: 0.4, tE: -0.5, qD: 0.2, jD: 0.55, tD: -0.5});
 // o goleiro na espera, com os joelhos dobrados e as mãos na frente (o lance dele está em goleiro.ts)
 export const ESPERA = com({tronco: 0.42, cabeca: -0.32, omE: 0.35, omEa: 0.5, coE: 1.05, omD: 0.35, omDa: 0.5, coD: 1.05, qE: 0.62, qEa: 0.24, jE: 0.98, tE: 0.36, qD: 0.62, qDa: 0.24, jD: 0.98, tD: 0.36});
 export const VIBRA = com({tronco: -0.12, cabeca: -0.22, omE: 2.55, omEa: 0.5, coE: 0.4, omD: 2.55, omDa: 0.5, coD: 0.4});
+// correndo de braços abertos; o soco no ar, que sobe e desce; e o abraço
+export const ABERTOS = com({tronco: -0.08, cabeca: -0.2, omE: 0.35, omEa: 1.5, coE: 0.15, omD: 0.35, omDa: 1.5, coD: 0.15});
+const SOCO_A = com({tronco: 0.02, torce: 0.12, cabeca: -0.08, omE: 0.35, omEa: 0.35, coE: 1.5, omD: 1.35, omDa: 0.35, coD: 2.1}), SOCO_B = com({tronco: -0.1, torce: -0.12, cabeca: -0.22, omE: 0.1, omEa: 0.35, coE: 1.3, omD: 2.65, omDa: 0.2, coD: 0.55});
+export const soco = (s: number): Postura => mistura(SOCO_A, SOCO_B, 0.5 + 0.5 * Math.sin(s * 8.5));
+export const ABRACA = com({tronco: 0.16, cabeca: 0.05, omE: 1.35, omEa: 0.6, coE: 0.65, omD: 1.35, omDa: 0.6, coD: 0.65});
+export const CABISBAIXO = com({tronco: 0.2, cabeca: 0.62, omE: 0, omEa: 0.12, coE: 0.2, omD: 0, omDa: 0.12, coD: 0.2});
 export const LAMENTA = com({tronco: 0.12, cabeca: 0.42, omE: 2.15, omEa: 0.75, coE: 2.25, omD: 2.15, omDa: 0.75, coD: 2.25});
 export const CINTURA = com({tronco: 0.12, cabeca: 0.42, omE: -0.42, omEa: 0.72, coE: 1.5, omD: -0.42, omDa: 0.72, coD: 1.5});
 
@@ -76,9 +91,9 @@ function comGesto(p: Postura, {tipo, u, direita, forca = 1, jeito, pulo}: Gesto)
 }
 /** o corpo de quem está em pé: a corrida, o gesto e as pernas nos pés da passada. por: muda a postura antes de as pernas serem
  *  resolvidas; chave: o gesto em curso (quando muda, um passa ao outro aos poucos). Devolve a postura e a altura do quadril (m) */
-export function emPe(s: Passada, m: Memoria, c: Corpo, E: number, agora: number, gesto: Gesto | null = null, toque: Contato | null = null, chave: unknown = null, por?: (p: Postura) => Postura): {postura: Postura; alt: number} {
+export function emPe(s: Passada, m: Memoria, c: Corpo, E: number, agora: number, gesto: Gesto | null = null, toque: Contato | null = null, chave: unknown = null, por?: (p: Postura) => Postura, guia: Guia | null = null): {postura: Postura; alt: number} {
   let p = marcha(s, c.dir), solta: [number, number] = [0, 0]; if (por) p = por(p); if (gesto) [p, solta] = comGesto(p, gesto);
-  const r = suavizar(m, p, chave, solta, agora), postura = apoiar(r.postura, s, c, E, r.solta, toque, agora); m.ultima = postura; m.alt = s.alt; return {postura, alt: s.alt};
+  const r = suavizar(m, p, chave, solta, agora), postura = apoiar(r.postura, s, c, E, r.solta, toque, agora, guia); m.ultima = postura; m.alt = s.alt; return {postura, alt: s.alt};
 }
 /** o goleiro na espera, de frente para a bola (as pernas são as da passada dele) */
 export const naEspera = (p: Postura): Postura => ({...ESPERA, torce: p.torce * 0.4, tomba: p.tomba * 0.6, omE: ESPERA.omE + p.omE * 0.15, omD: ESPERA.omD + p.omD * 0.15});
@@ -92,11 +107,12 @@ const naPerna = (p: Postura) => Math.max(daPernaDe(p.qE, p.qEa, p.jE), daPernaDe
 export const alturaDe = (p: Postura) => { const d = Math.min(1, Math.abs(p.deita) / 1.5) * Math.PI / 2; return naPerna(p) * Math.cos(d) + 0.17 * Math.sin(d); };
 const pq = new Quaternion(), pk = new Quaternion(), pr = new Euler();
 /** põe o corpo na postura, com o pé de apoio no chão; ou o quadril na altura dada: pés, a da passada, já resolvida com as
- *  pernas */
-export function posar(j: Jogador, p: Postura, quadril?: [number, number], pes?: number) {
+ *  pernas. solo: o quanto o corpo está no chão (chao.ts): aí o pé não procura o gramado */
+export function posar(j: Jogador, p: Postura, quadril?: [number, number], pes?: number, solo = 0) {
   const o = j.ossos; o.quadril.position.y = (pes ?? alturaDe(p)) + p.y;
   // fora do chão, na altura dada; os pés nunca entram na grama
-  if (quadril) o.quadril.position.y = Math.max(o.quadril.position.y + (quadril[0] - o.quadril.position.y) * quadril[1], (naPerna(p) + 0.05) * Math.cos(Math.min(1.5, Math.abs(p.deita))));
+  if (quadril && solo) o.quadril.position.y += (quadril[0] - o.quadril.position.y) * quadril[1];
+  else if (quadril) o.quadril.position.y = Math.max(o.quadril.position.y + (quadril[0] - o.quadril.position.y) * quadril[1], (naPerna(p) + 0.05) * Math.cos(Math.min(1.5, Math.abs(p.deita))));
   o.quadril.rotation.set(p.tronco * 0.25 + p.rola, p.torce * -0.3, -p.deita);
   o.coluna.rotation.set(p.tronco * 0.45, p.torce * 0.6, -p.tomba * 0.5); o.peito.rotation.set(p.tronco * 0.3, p.torce * 0.7, -p.tomba * 0.5);
   o.pescoco.rotation.set(p.cabeca * 0.4, p.olha * 0.5, 0); o.cabeca.rotation.set(p.cabeca * 0.6, p.olha * 0.5, 0);
@@ -109,8 +125,18 @@ export function posar(j: Jogador, p: Postura, quadril?: [number, number], pes?: 
       // a sola fica de cara para o chão e aponta para a frente do corpo, por mais que a perna abra ou a bacia gire
       const abre = s * (q[4] - lim(q[4], -0.6, 0.6)); pq.setFromEuler(pr.set(p.tronco * 0.25 + p.rola, p.torce * -0.3, 0)).multiply(o[`coxa${E}`].quaternion).multiply(o[`joelho${E}`].quaternion).invert();
       o[`pe${E}`].quaternion.copy(pq).multiply(pk.setFromEuler(pr.set(p.rola + q[5] - q[3] - q[6], 0, abre)));
+      if (solo) o[`pe${E}`].quaternion.slerp(pk.setFromEuler(pr.set(-q[6], 0, 0)), solo);
     }
   }
+}
+// o que encosta no gramado e a que distância do osso fica a pele (m)
+const ENCOSTA: [Osso, number, number, number][] = [["peE", 0, 0, 0.045], ["peD", 0, 0, 0.045], ["peE", -0.08, 0.13, 0], ["peD", -0.08, 0.13, 0], ["peE", -0.07, -0.05, 0], ["peD", -0.07, -0.05, 0], ["joelhoE", 0, 0.02, 0.055], ["joelhoD", 0, 0.02, 0.055], ["quadril", -0.02, -0.03, 0.12], ["peito", 0.08, 0, 0.13], ["ombroE", 0, 0, 0.06], ["ombroD", 0, 0, 0.06], ["cotoveloE", 0, 0, 0.045], ["cotoveloD", 0, 0, 0.045], ["punhoE", -0.05, 0, 0.035], ["punhoD", -0.05, 0, 0.035], ["cabeca", 0.1, 0, 0.1]];
+const PC = new Vector3();
+/** o corpo que está no chão se assenta nele: a parte mais baixa encosta no gramado. k: quanto (0 a 1); livre: quanto ele ainda está no
+ *  ar (aí só sobe, se algo entraria no chão) */
+export function assentar(j: Jogador, k: number, livre: number) {
+  j.raiz.updateMatrixWorld(true); const e = j.raiz.scale.x; let m = 9; for (const [o, y, z, r] of ENCOSTA) m = Math.min(m, j.ossos[o].localToWorld(PC.set(0, y, z)).y / e - r);
+  j.ossos.quadril.position.y -= m < 0 ? m * k : m * k * (1 - livre);
 }
 const S = new Vector3(), A = new Vector3(), H0 = new Vector3(), QP = new Quaternion(), QM = new Quaternion(), ES = new Vector3();
 /** leva as mãos até o alvo (no mundo): dobra o cotovelo o quanto a distância pede e vira o ombro, a partir da postura em que

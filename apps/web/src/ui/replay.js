@@ -40,7 +40,7 @@ export function cenaSVG(rot, {inv = false, numeros = {}, rotulos = {}, rodape = 
   };
   const [bx, by] = ponto(inv, rot.bola[0][1], rot.bola[0][2]), bola = c => `<g class="${c}" style="transform:translate(${bx}px,${by}px)">${bolaSVG("repBola")}</g>`;
   return `<span class="repq"><svg class="repsvg" viewBox="${origemCena(inv).join(" ")} ${LARG} ${ALT}" aria-hidden="true">` +
-    `<defs>${recorte("repCam")}<pattern id="repRede" width="1.1" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 0L1.1 1.1M1.1 0L0 1.1" stroke="rgba(255,255,255,.6)" stroke-width=".14"/></pattern>${bolaDefs("repBola")}</defs>` +
+    `<defs>${recorte("repCam")}<pattern id="repRede" width=".8" height=".8" patternUnits="userSpaceOnUse"><path d="M0 0H.8M0 0V.8" stroke="rgba(255,255,255,.7)" stroke-width=".2"/></pattern>${bolaDefs("repBola")}</defs>` +
     // de baixo para cima: o campo, a sombra da bola, a bola dentro do gol, a rede, os jogadores e a bola em campo (por cima
     // de todos). Quando a bola cruza a linha, ela passa a ser a de dentro do gol, que a rede cobre (malha e borda)
     `<g class="cam" style="transform:${vista(inv, camera(rot, inv)[0])}">${noGol}${linhas}</g>` +

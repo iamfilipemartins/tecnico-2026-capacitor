@@ -56,7 +56,7 @@ export function Quadro3D({G, rep, tempo, larg, alt, numeros, nomes, aoFalhar}: P
     const desiste = () => { const agora = performance.now(); if (!c) atrasarFesta(vv, rep, agora - chegou.current, agora); falhou = true; cancelAnimationFrame(laco.current); if (vivo.current) aoFalhar(); };
     try {
       r = rendererDo(gl);
-      c = criarCena(rot, opcoesDaCena(G, rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024}));
+      c = criarCena(rot, opcoesDaCena(G, rot, {dur, proporcao: gl.drawingBufferWidth / gl.drawingBufferHeight, numeros, sombra: 1024, leve: true}));
     } catch { r?.dispose(); desiste(); return; }
     // o tempo só começa a contar com o primeiro quadro na tela; o que o preparo levou não é pulado
     const cena = c, ren = r; let ms = tempoDaCena(rep, chegou.current), antes = chegou.current, n = 0; const compassa = compasso();

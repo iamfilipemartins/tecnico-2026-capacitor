@@ -133,21 +133,15 @@ function grama(N: number) {
   for (let i = 0; i < N * N; i++) { const v = 208 + r() * 47; d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   return d;
 }
-/** a rede: um pedaço que se repete, com os fios em volta de vãos de seis lados. Duas fileiras de vãos, a segunda no meio dos
- *  da primeira; a altura é √3 vezes a largura. Transparente fora dos fios */
+/** a rede: um furo quadrado, que se repete. Transparente fora dos fios */
 export function pintarRede() {
-  const W = 128, H = 222, t = textura(umaVez("rede", () => rede(W, H)), W, H); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t;
+  const N = 64, t = textura(umaVez("rede", () => rede(N)), N, N); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t;
 }
-function rede(W: number, H: number) {
-  const d = new Uint8Array(W * H * 4), n = 2, a = W / n, FIO = 3.3;
-  // os centros dos vãos: a fileira k a cada a·√3/2; o fio é onde os dois centros mais perto estão à mesma distância
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let d1 = 1e9, d2 = 1e9; const px = x + .5, py = (y + .5) / H * a * Math.sqrt(3) * n;
-    let c1: Par = [0, 0], c2: Par = [0, 0];
-    const k0 = Math.round(py / (a * Math.sqrt(3) / 2));
-    for (let k = k0 - 2; k <= k0 + 2; k++) { const cy = k * a * Math.sqrt(3) / 2, des = (k & 1) * a / 2, q = Math.round((px - des) / a); for (let j = q - 1; j <= q + 1; j++) { const c: Par = [des + j * a, cy], e = (px - c[0]) ** 2 + (py - cy) ** 2; if (e < d1) { d2 = d1; c2 = c1; d1 = e; c1 = c; } else if (e < d2) { d2 = e; c2 = c; } } }
-    // a distância até a borda entre os dois
-    const borda = Math.abs(d2 - d1) / (2 * Math.hypot(c2[0] - c1[0], c2[1] - c1[1])), f = Math.max(0, Math.min(1, FIO - borda + .5)), i = (y * W + x) * 4, luz = 255 - 60 * Math.min(1, borda / FIO) ** 2;
+function rede(N: number) {
+  // metade de cada fio em cada beira, com o nó, mais grosso, nos cantos
+  const d = new Uint8Array(N * N * 4), FIO = 0.052 * N, NO = 0.085 * N;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const px = x + .5, py = y + .5, ax = Math.min(px, N - px), ay = Math.min(py, N - py), borda = Math.min(ax, ay), f = Math.max(0, Math.min(1, Math.max(FIO - borda, NO - Math.hypot(ax, ay)) + .5)), i = (y * N + x) * 4, luz = 255 - 50 * Math.min(1, borda / FIO) ** 2;
     d[i] = d[i + 1] = d[i + 2] = luz; d[i + 3] = 255 * f;
   }
   return d;

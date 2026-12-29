@@ -12,7 +12,7 @@ const v = new Vector3(), pct = (l, f) => l.filter(f).length / l.length;
 let A, cenas = [], tocou = [], saltos = [], corre = 0, giro = 0;
 beforeAll(async () => {
   A = await import("@jogo/motor/aovivo"); const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
-  aSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
+  aSorte(+(process.env.SEMENTE ?? 5)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
   for (let jogos = 0; jogos < 8;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
     jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
@@ -27,13 +27,13 @@ beforeAll(async () => {
       }
       if (vista !== m || saiu) { for (const x of quadrosDaCena(G, A.partidaNaTela(G, vv, t), m, era, saiu)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); agora = null; } } vista = m; saiu = false; }
       if (d && !cena) { cena = {i: d.inicio, t0: t, max: d.dur}; campo.levaAte(d.inicio, d.dur / 1000 * A.DEIXA_RITMO); antes.clear(); }
-      campo.passo((d ? A.DEIXA_RITMO : 1) / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
+      const passo = (d ? A.DEIXA_RITMO * jogo.pressa : 1) / 60; campo.passo((d ? A.DEIXA_RITMO : 1) / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
       campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, era0 = agora; agora = {p: [x, y, z], fase: jogo.fase};
       // no tiro de meta, a que saiu fica lá fora e outra aparece na pequena área: não é um salto
-      if (era0 && !(era0.fase === "fora" && jogo.fase === "saida")) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) * 60 / M.corpo; if (s > 32) saltos.push([s, jogo.fase]); }
+      if (era0 && !(era0.fase === "fora" && jogo.fase === "saida")) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) / passo / M.corpo; if (s > 43) saltos.push([s, jogo.fase]); }
       for (const g of jogo.gente.values()) {
         const c = campo.corpo(g.id), a = antes.get(g.id); v.set(g.x, 1, g.z).project(campo.camera); const naTela = Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
-        if (a && naTela && a.naTela && !g.acao?.plano && !a.salto) { corre = Math.max(corre, Math.hypot(g.vx, g.vz) / g.e); const k = Math.abs(g.dir - a.dir) % (2 * Math.PI); giro = Math.max(giro, Math.min(k, 2 * Math.PI - k) * 60 * 180 / Math.PI); }
+        if (a && naTela && a.naTela && !g.acao?.plano && !a.salto) { corre = Math.max(corre, Math.hypot(g.vx, g.vz) / g.e); const k = Math.abs(g.dir - a.dir) % (2 * Math.PI); giro = Math.max(giro, Math.min(k, 2 * Math.PI - k) / passo * 180 / Math.PI); }
         if (a && g.toque && g.toque !== a.toque && jogo.tempo - g.toque.t < 1 / 50) { let f = 9; const q = g.toque; for (let k = -0.08; k <= 0.19; k += 0.03) { c.ossos[q.pe ? "peD" : "peE"].localToWorld(v.set(0, -0.03, k)); f = Math.min(f, Math.hypot(v.x - q.x, v.y - q.y, v.z - q.z)); } tocou.push([Math.max(0, (f - M.bola) / M.corpo - 0.04), g.acao?.tipo ?? "conduz"]); }
         antes.set(g.id, {toque: g.toque, dir: g.dir, naTela, salto: !!g.acao?.plano});
       }

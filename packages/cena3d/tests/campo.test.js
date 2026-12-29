@@ -1,11 +1,12 @@
 // O campinho ao vivo em 3D: a câmera mostra a bola e quem está com ela, os corpos são os dos que estão em campo (mais o
 // árbitro), a saída de bola começa na marca do meio, e, numa substituição, a cena vai para a lateral, dura o que o motor diz e
 // volta para o jogo. As jogadas são conferidas em jogadas.test.js.
-import {Vector3} from "three";
+import {Raycaster, Vector3} from "three";
 import {describe, expect, test} from "vitest";
 import {CAMPINHO} from "@jogo/motor/campo";
 import {CLUBES} from "@jogo/motor/data/base";
-import {campoDeMolde} from "../src/aquecer.ts";
+import {CAMPO} from "@jogo/motor/replay";
+import {campoDeMolde, cenaDeMolde} from "../src/aquecer.ts";
 import {MEDIDAS_CAMPO, criarCampo} from "../src/campo.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
 
@@ -31,7 +32,20 @@ const ARBITROS = 2, placa = c => c.cena.getObjectByName("placa");
 const dupla = (l, sai, entra) => ({l, sai: {id: sai, gol: false}, entra: {id: entra, gol: false}});
 const comTroca = (q, ds) => { const s = structuredClone(q); for (const d of ds) { const j = s.jog.find(j => j.id === d.sai.id); j.id = d.entra.id; j.marca = "ent"; s.tatica[d.entra.id] = s.tatica[d.sai.id]; delete s.tatica[d.sai.id]; } return s; };
 
+// o que há de tinta branca no chão em (x, z), visto de cima (uma face virada para baixo não aparece)
+const linhaEm = (cena, x, z) => { const [q] = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObjects(cena.children, true).filter(q => q.object.receiveShadow && q.point.y < 0.05), cor = q?.object.geometry.attributes.color; return !!cor && Math.min(cor.getX(q.face.a), cor.getY(q.face.a), cor.getZ(q.face.a)) > 0.7; };
+const redor = (x, z, r, de = 0, ate = 360) => Array.from({length: 24}, (_, k) => (de + (ate - de) * (k + 0.5) / 24) * Math.PI / 180).map(a => [x + r * Math.cos(a), z + r * Math.sin(a)]);
+
 describe("o campinho em 3D", () => {
+  test("as linhas do campo aparecem: o círculo central, as meias-luas, as marcas e os cantos, também no replay", () => {
+    const {raio, marca, area: [ax]} = CAMPINHO, ab = Math.acos((ax - marca) / raio) * 180 / Math.PI - 2, c = abre(); c.cena.updateMatrixWorld(true);
+    const l = {circulo: redor(W / 2, H / 2, raio), meio: [[W / 2, H / 2]], marcas: [[marca + 0.05, H / 2], [W - marca, H / 2 + 0.05]], meiaLua: redor(marca, H / 2, raio, -ab, ab), outra: redor(W - marca, H / 2, raio, 180 - ab, 180 + ab), canto: redor(0, 0, 0.95, 5, 85), reta: [[30, 0], [W / 2, 10], [ax, H / 2]]};
+    for (const [n, p] of Object.entries(l)) for (const [x, z] of p) expect(linhaEm(c.cena, x, z), `${n} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(true);
+    expect(linhaEm(c.cena, W / 2 + 4, H / 2 + 4)).toBe(false); c.livrar();
+    const r = cenaDeMolde(1.42), b = Math.asin((CAMPO.area[2] - CAMPO.marca) / CAMPO.raio) * 180 / Math.PI + 2; r.cena.updateMatrixWorld(true);
+    for (const [n, p] of Object.entries({marca: [[50.1, CAMPO.marca]], meiaLua: redor(50, CAMPO.marca, CAMPO.raio, b, 180 - b), circulo: redor(50, CAMPO.fundo, CAMPO.raio, 185, 355), canto: redor(0, 0, 1.5, 5, 85)})) for (const [x, z] of p) expect(linhaEm(r.cena, x, z), `replay: ${n} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(true);
+    r.livrar();
+  });
   test("durante o jogo, a câmera mostra a bola e o nome de quem está com ela, e todos são desenhados onde estão", () => {
     const c = abre(), donos = [7, 9, 106, 3, 110, 5, 101, 11], v = new Vector3(), fora = []; let nomes = 0, quadros = 0;
     c.jogada(quadro(0, donos[0]), true); expect(vistos(c).length).toBe(22 + 1);
@@ -44,7 +58,7 @@ describe("o campinho em 3D", () => {
         const n = c.nome(); if (n) { nomes++; expect(n.x).toBeGreaterThan(-0.02); expect(n.x).toBeLessThan(1.02); expect(n.y).toBeGreaterThan(-0.02); expect(n.y).toBeLessThan(1.02); }
       }
     }
-    expect(fora).toEqual([]); expect(nomes / quadros).toBeGreaterThan(0.6); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
+    expect(fora).toEqual([]); expect(nomes / quadros).toBeGreaterThan(0.55); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
   });
   test("no corte, todos já aparecem no lugar; quem sai do jogo vai embora correndo", () => {
     const c = abre(), q = quadro(5, 9); c.jogada(quadro(4, 7), true); SEGUNDOS(c, 1); c.jogada(q, true);

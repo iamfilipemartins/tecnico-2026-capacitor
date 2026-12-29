@@ -1,17 +1,16 @@
 // O voo da bola em 3D. Até o último toque antes do lance, ela segue o roteiro do motor. Dali em diante, o chute é uma curva
-// só, que continua depois da linha do gol na mesma direção e velocidade: bate na rede (que estufa onde ela bateu), cai e
-// rola até parar; na trave e na mão do goleiro, sai dali e quica; para fora, segue até as placas. No roteiro, feito para a
-// vista de cima, a bola muda de rumo ao cruzar a linha.
-import {CAMPO, GRAVIDADE, quadroEm, rolando, type Roteiro} from "@jogo/motor/replay";
-import {fundoDaRede, type MedidasGol, type P3} from "./estadio.ts";
+// só, que continua depois da linha do gol na mesma direção e velocidade: a rede cede, a segura e a devolve devagar, e ela
+// escorre pelo pano, cai e rola até parar (quem mexe o pano é rede.ts); na trave e na mão do goleiro, sai dali e quica; para
+// fora, segue até as placas. No roteiro, feito para a vista de cima, a bola muda de rumo ao cruzar a linha.
+import {GRAVIDADE, quadroEm, rolando, type Roteiro} from "@jogo/motor/replay";
+import {suave} from "./postura.ts";
+import type {MedidasGol, P3} from "./rede.ts";
 
 export interface Voo {
   /** onde está a bola no instante t (0 a 1): x, z (o y do motor) e a altura do centro dela, em unidades do campo */
   bola(t: number): P3;
   /** onde e quando a bola bate na rede; null se não bate */
   impacto: {p: P3; t: number} | null;
-  /** o balanço da rede em t, depois da batida (para fora é positivo) */
-  onda(t: number): number;
   /** num lançamento ou cruzamento, onde a bola vai cair (x, z) e quanto do caminho ela já fez (0 a 1); null: não é um */
   destino(t: number): [x: number, z: number, feito: number] | null;
   /** o instante do último toque antes do lance */
@@ -21,6 +20,9 @@ export interface Voo {
 }
 // a gravidade é a do roteiro; quanto a bola perde ao quicar e ao rolar
 const G = GRAVIDADE, QUICA = 0.55, ATRITO = 0.9, PLACA = -10.7, PELO_ALTO = 0.36;
+// a rede é uma mola frouxa: um chute de 25 m/s a leva quase 1 m para trás, num décimo de segundo. MOLA: a pressa dela (1/s);
+// FREIO: o quanto segura a bola que a empurra; VOLTA: o quanto ela demora para voltar ao lugar, sem atirar a bola; ROCA: o atrito do pano (1/s)
+const MOLA = 13, FREIO = 0.6, VOLTA = 5, ROCA = 4, PRESO = 0.12;
 /** alto: quantas unidades vale h = 1 no roteiro; rb: o raio da bola */
 export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number): Voo {
   // no voleio, a bola já caiu até a altura que o pé alcança
@@ -37,34 +39,29 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
   const val = (c: number[], s: number) => c[0] + c[1] * s + c[2] * s * s, der = (c: number[], s: number) => (c[1] + 2 * c[2] * s) / (T * s1);
   // depois do lance, passo a passo
   const dt = 1 / 240, N = Math.ceil((1 - tg) * s1 / dt) + 1, X = new Float32Array(N), Z = new Float32Array(N), H = new Float32Array(N);
-  let x = val(cx, 1), z = val(cz, 1), h = Math.max(0, val(ch, 1)) + rb, vx = der(cx, 1), vz = der(cz, 1), vh = h <= rb + 0.02 && ch[1] <= 0.01 ? 0 : der(ch, 1), impacto: Voo["impacto"] = null, forca = 0;
+  let x = val(cx, 1), z = val(cz, 1), h = Math.max(0, val(ch, 1)) + rb, vx = der(cx, 1), vz = der(cz, 1), vh = h <= rb + 0.02 && ch[1] <= 0.01 ? 0 : der(ch, 1), impacto: Voo["impacto"] = null;
   if (fim === "def" || fim === "trave" || fim === "linha") {
     // bate e volta: a direção é a do roteiro; a altura, a de uma bola que sobe um pouco e quica
     const r = B[B.length - 1], tr = B.find(p => p[0] > b[0] + 0.02 / s1 && p[2] > b[2] + 1) ?? r, d = Math.max(0.2, (tr[0] - b[0]) * s1); vx = (tr[1] - x) / d; vz = Math.max(2, (tr[2] - z) / d); vh = fim === "trave" ? (rot.alto ? 1.8 : 3.2) : 4.4;
     if (r === b) { vx = 0; vz = 3; }
   }
-  const [P0, P1] = CAMPO.gol, folga = rb * 0.6;
+  // cada pano cede menos perto de onde está preso: nas hastes de trás, no travessão e nas traves (PRESO: quase nada); no chão, a barra corre um pouco
+  const solto = (v: number, a: number) => a + (1 - a) * suave(v), segura = (v: number, p: number, cede: number) => { const w = MOLA / cede, volta = -Math.min(1.2 * gol.m, w * p / (2 * VOLTA)); return v > 0 ? Math.max(volta, (v - w * w * p * dt) / (1 + 2 * FREIO * w * dt)) : Math.min(v, volta); };
+  // e, ao escorrer para perto de onde o pano é preso, ela é trazida para dentro
+  const traz = (p: number, cede: number) => Math.max(0, p - cede * gol.m) * 14 * dt;
   for (let i = 0; i < N; i++) {
     X[i] = x; Z[i] = z; H[i] = h;
     const u = i * dt;
     // o ar e a gravidade; no chão, rola e vai parando
     const noChao = h <= rb + 1e-3 && Math.abs(vh) < 0.6;
-    if (noChao) { h = rb; vh = 0; const f = Math.exp(-ATRITO * dt); vx *= f; vz *= f; } else vh -= G * dt;
+    if (noChao) { h = rb; vh = 0; const f = Math.exp(-(impacto ? 2.2 : ATRITO) * dt); vx *= f; vz *= f; } else vh -= G * dt;
     x += vx * dt; z += vz * dt; h += vh * dt;
     if (h < rb) { h = rb; if (vh < -0.6) { vh = -vh * QUICA; vx *= 0.86; vz *= 0.86; } else vh = 0; }
     if (fim === "gol") {
-      const limite = -fundoDaRede(gol, h) + folga, teto = gol.alt - rb;
-      // o teto da rede e os lados
-      if (h > teto && z < 0) { h = teto; vh = -Math.abs(vh) * 0.2; }
-      const lado = x < P0 + rb ? -1 : x > P1 - rb ? 1 : 0, bateu = z < limite || (lado !== 0 && z < -0.3);
-      if (bateu && !impacto) {
-        impacto = {p: [x, h, z], t: tg + u / s1}; forca = Math.min(0.55, 0.12 + Math.hypot(vx, vz, vh) * 0.012);
-      }
-      if (bateu) {
-        // a rede segura: a bola a empurra, para e volta devagar, caindo
-        const f = Math.exp(-26 * dt); vx *= f; vz *= f; vh *= Math.exp(-5 * dt);
-        if (z < limite) vz += (limite - z) * 90 * dt + 1.2 * dt; if (lado) vx -= lado * Math.abs(lado < 0 ? P0 + rb - x : x - P1 + rb) * 90 * dt;
-        z = Math.max(z, limite - 1.6);
+      const lado = Math.min(x - gol.p0, gol.p1 - x), chao = solto((h - rb) / (0.9 * gol.m), 0.6), trave = solto(-z / (0.8 * gol.fundo), PRESO), haste = solto((z + gol.fundo - rb) / (0.8 * gol.m), PRESO), canto = solto((lado - rb) / (0.8 * gol.m), PRESO), pf = rb - gol.fundo - z, pt = z < 0 ? h + rb - gol.alt : 0, s = x < (gol.p0 + gol.p1) / 2 ? -1 : 1, pl = z < 0 ? rb - (s < 0 ? x - gol.p0 : gol.p1 - x) : 0;
+      if (pf > 0 || pt > 0 || pl > 0) {
+        impacto ??= {p: [x, h, z], t: tg + u / s1}; const f = Math.exp(-ROCA * dt);
+        if (pf > 0) { const c = Math.min(chao, canto); vz = -segura(-vz, pf, c); z += traz(pf, c); vx *= f; vh *= f; } if (pt > 0) { const c = Math.min(trave, canto); vh = segura(vh, pt, c); h -= traz(pt, c); vx *= f; vz *= f; } if (pl > 0) { const c = Math.min(chao, trave, haste); vx = s * segura(s * vx, pl, c); x -= s * traz(pl, c); vz *= f; vh *= f; }
       }
     } else if (z < PLACA && h < 1.5 + rb) { z = PLACA; vz = Math.abs(vz) * 0.35; vx *= 0.7; }  // as placas atrás do gol
     if (fim === "fora" && z < -14) { vz = vx = 0; }
@@ -82,7 +79,6 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
       const o = arcos.find(o => t >= o.de && t <= o.de + o.T); if (o) { const s = (t - o.de) / o.T; return [val(o.c[0], s), val(o.c[1], s), Math.max(0, val(o.c[2], s)) * alto + rb]; }
       const r = rolos.find(r => t >= r.de && t <= r.de + r.T); if (r) { const s = rolando((t - r.de) / r.T); return [r.u[1] + (r.v[1] - r.u[1]) * s, r.u[2] + (r.v[2] - r.u[2]) * s, rb]; }
       return noRoteiro(t);
-    },
-    onda(t) { if (!impacto || t <= impacto.t) return 0; const u = (t - impacto.t) * s1; return forca * Math.exp(-u * 3.2) * Math.sin(u * 17) * Math.min(1, u * 9); }
+    }
   };
 }
