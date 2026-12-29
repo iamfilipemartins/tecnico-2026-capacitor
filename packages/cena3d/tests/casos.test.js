@@ -1,5 +1,5 @@
 // Os cartões e as lesões no campinho: a falta acontece (quem a faz chega em quem está com a bola, e ele cai), o jogo para, o árbitro
-// chega e mostra o cartão, e a bola volta a rolar com a cobrança: ela parada no lugar, os adversários longe e o batedor. E a saída de bola: o relógio só anda quando ela sai do meio-campo.
+// chega e mostra o cartão, o expulso deixa o campo, e a bola volta a rolar com a cobrança: ela parada no lugar, os adversários longe e o batedor. E a saída de bola: o relógio só anda quando ela sai do meio-campo.
 import {aSorte} from "./sorte.js";  // a sorte que se repete, antes do motor
 import {Vector3} from "three";
 import {beforeAll, expect, test, vi} from "vitest";
@@ -31,6 +31,9 @@ beforeAll(async () => {
       // no instante da batida: onde está a bola, onde estão os adversários e quem bateu
       const parado = k?.cobra != null && campo.caso && jogo.caso, passo = RITMO * jogo.pressa / 60; campo.passo(RITMO / 60);
       if (parado && parado.apito != null && c.apito == null) { const {bola: [x, z], bate, l} = parado; c.apito = t; c.naArea = Math.abs(z - 32) < 20.15 && (c.l === "h" ? x : 100 - x) < 16.5; c.desvio = Math.hypot(jogo.bola.x - x, jogo.bola.z - z); c.deles = Math.min(...[...jogo.gente.values()].filter(g => g.l !== l && g.marca !== "vm").map(g => Math.hypot(g.x - x, g.z - z))); c.atras = Math.hypot(bate.x - x, bate.z - z); c.batedor = bate.l; c.barreira = parado.barreira.length; c.aoGol = Math.hypot((l === "h" ? 100 : 0) - x, z - 32); campo.camera.updateMatrixWorld(); c.quadro = [[x, 0, z], [bate.x, 1, bate.z]].every(p => { v.set(...p).project(campo.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }); }
+      // o expulso: quanto levou para sair, se a câmera foi com ele, e se já estava fora na batida
+      if (jogo.caso?.o.embora && c.saiu == null) { const {o} = jogo.caso; campo.camera.updateMatrixWorld(); v.set(o.x, 1, o.z).project(campo.camera); (c.visto ??= []).push(Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95); if (campo.caso.saiu) { c.saiu = t; expect(A.expulsoSaiu(vv, t)).toBe(true); f = A.festa(vv, t); } }
+      if (parado?.apito != null && c.fora == null) { c.fora = parado.o.z < 0 || parado.o.z > 64; }
       if (parado && !campo.caso) { c.bateu = t; c.v = Math.hypot(jogo.bola.x - parado.bola[0], jogo.bola.z - parado.bola[1]); expect(A.cobrouCaso(vv, t)).toBe(true); f = null; }
       const q = jogo.caso, b = jogo.bola, era0 = agora; agora = [b.x, b.y, b.z, jogo.fase];
       // a bola que saiu do campo fica lá, e outra vem
@@ -75,6 +78,10 @@ test("a falta é cobrada: a bola parada, fora da área de quem a fez, os advers�
   expect(pct(b, c => c.desvio < 0.6), "a bola no lugar").toBeGreaterThan(0.93); expect(pct(b, c => c.deles > 7.9), "os adversários longe").toBeGreaterThan(0.93); expect(pct(b, c => c.atras < 3.6), "o batedor atrás dela").toBeGreaterThan(0.93); expect(b.every(c => c.batedor === (c.volta0 === "meta" ? c.l : c.l === "h" ? "a" : "h"))).toBe(true); expect(pct(b, c => c.quadro), "na tela").toBeGreaterThan(0.9);
   for (const c of b) { expect(c.barreira > 0).toBe(c.volta0 !== "meta" && c.aoGol <= 34); expect(c.bateu - c.cobra, "da preparação à batida (ms)").toBeLessThan(A.CASO_MS.cobranca / RITMO + 50); }
   expect(b.reduce((s, c) => s + c.bateu - c.cobra, 0) / b.length, "em média (ms)").toBeLessThan(2700);
+});
+test("o expulso deixa o campo antes da cobrança, com a câmera nele", () => {
+  const l = casos.filter(c => c.tipo === "vm" && c.bateu); expect(l.length).toBeGreaterThan(2); expect(l.every(c => c.saiu && c.fora && c.cobra >= c.saiu)).toBe(true); expect(casos.some(c => c.tipo !== "vm" && c.saiu)).toBe(false);
+  for (const c of l) expect(c.saiu - c.parou, "da falta à saída (ms)").toBeLessThan((A.CASO_MS.cartao + A.CASO_MS.ler + A.CASO_MS.sair) / RITMO); expect(pct(l.flatMap(c => c.visto), x => x), "na tela").toBeGreaterThan(0.95);
 });
 test("depois, a bola volta a rolar com o time que sofreu a falta", () => {
   const l = casos.filter(c => c.volta); expect(l.length / casos.length).toBeGreaterThan(0.7); expect(pct(l, c => c.volta.l === c.l0)).toBeGreaterThan(0.95); for (const c of l) expect(c.volta.t - (c.fim ?? c.volta.t), "da volta do relógio à bola rolando (ms)").toBeLessThan(2600);

@@ -256,6 +256,8 @@ export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; part
 }
 /** quanto dura, no campo visto de cima, a jogada até a falta de um caso (ms de bola rolando) */
 export const CASO_DE_CIMA = 1700;
+/** numa expulsão, até ele deixar o campo */
+export const SAI_DE_CIMA = 2400;
 /** e a preparação da cobrança, até ela ser batida */
 export const COBRA_DE_CIMA = 1900;
 /** o ponto mais perto de (x, y) fora da área do gol que o time l defende: dentro dela, a falta dele seria pênalti */
@@ -263,6 +265,8 @@ export function foraDaArea(l: Lado, x: number, y: number, folga = 1.2): [number,
   const [fundo, larg] = CAMPINHO.area, u = l === "h" ? x : 100 - x, v = y - 32, du = fundo + folga - u, dv = larg / 2 + folga - Math.abs(v); if (du <= 0 || dv <= 0) return [x, y];
   return du <= dv ? [l === "h" ? x + du : x - du, y] : [x, 32 + (v < 0 ? -1 : 1) * (larg / 2 + folga)];
 }
+/** a altura de quem está do lado de fora da lateral dos bancos, no campo visto de cima */
+const FORA_DE_CIMA = -1.8;
 /** um cartão ou uma lesão no campo visto de cima: quem faz a falta e a bola vão até quem a sofre, no meio do caminho dos dois, fora
  *  da área de quem a faz; sem falta, a bola vai até quem é o dono do caso */
 export function quadroDoCaso(q: QuadroCampo, c: {id: Id; jeito: JeitoDoCaso}): QuadroCampo {
@@ -274,6 +278,14 @@ export function quadroDoCaso(q: QuadroCampo, c: {id: Id; jeito: JeitoDoCaso}): Q
   const m = entre((o.x + v.x) / 2, 3, 97), perto = o.s !== "G" ? m : o.l === "h" ? Math.min(m, 18) : Math.max(m, 82), y0 = entre((o.y + v.y) / 2, 3, 61), [x, y] = c.jeito === "dividida" ? [perto, y0] : foraDaArea(o.l, perto, o.s === "G" ? entre(y0, 18, 46) : y0, 2);
   return {...q, jog: q.jog.map(j => j === o ? {...j, x: arred(x - f * 1.3), y: arred(y)} : j === v ? {...j, x: arred(x + f * 1.3), y: arred(y + 0.4)} : j), bola: {x: arred(x + f * 0.4), y: arred(entre(y + 1.6, 1, 63)), dono: c.jeito === "dividida" ? o.id : v.id}, lance: `${q.lance} caso`};
 }
+/** o quadro do caso c no minuto m: todos seguem onde estavam antes dele, mesmo com um a menos (T: a partida como a tela a conta, que diz
+ *  quem está em campo e as marcas; quem entrou desde então vai para o lugar dele, e quem já tinha sido expulso no mesmo minuto segue fora) */
+export function quadroNoCaso(G: Jogo, T: Partida, m: number, c: {id: Id; jeito: JeitoDoCaso; antes: Partida}): QuadroCampo {
+  const q = quadroDoCaso(quadroDoCampo(G, c.antes, m), c), era = new Map(q.jog.map(j => [j.id, j]));
+  return {...q, jog: quadroDoCampo(G, T, m).jog.map(j => { const e = era.get(j.id); return j.marca === "vm" && j.id !== c.id ? {...j, y: FORA_DE_CIMA} : e ? {...j, x: e.x, y: e.y} : j; })};
+}
+/** o expulso deixa o campo, no campo visto de cima (q: o quadro do caso): ele vai até o lado de fora da lateral dos bancos */
+export const quadroDoExpulso = (q: QuadroCampo, c: {id: Id}): QuadroCampo => ({...q, jog: q.jog.map(j => j.id === c.id ? {...j, x: arred(j.x + entre((50 - j.x) * 0.3, -8, 8)), y: FORA_DE_CIMA, marca: "vm"} : j), lance: `${q.lance} saida`});
 /** a cobrança de depois do cartão, no campo visto de cima (q: o quadro do caso): a bola parada, quem vai bater atrás dela e os
  *  adversários a 9,15 m, na barreira se o gol está perto */
 export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null}): QuadroCampo {
@@ -286,7 +298,8 @@ export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null
     const i = barreira.indexOf(j); if (j === bate) return [bx - f * 1.7, by]; if (i >= 0) { const k = (i - (barreira.length - 1) / 2) * 2.3; return [bx + ux * raio - uy * k, by + uy * raio + ux * k]; }
     const d = longe(j, bx, by) || 1, pede = j.l === l ? 4 : raio; return d >= pede || j.s === "G" ? [j.x, j.y] : [bx + (j.x - bx) / d * pede, by + (j.y - by) / d * pede];
   };
-  return {...q, jog: q.jog.map(j => { if (j.marca === "vm") return j; const [x, y] = lugar(j); return {...j, x: arred(entre(x, 1, 99)), y: arred(entre(y, 1, 63))}; }), bola: {x: arred(bx), y: arred(by), dono: bate?.id ?? null}, lance: `${q.lance} cobranca`};
+  const fora = quadroDoExpulso(q, c).jog.find(j => j.id === c.id)!;
+  return {...q, jog: q.jog.map(j => { if (j.marca === "vm") return j === o ? fora : j; const [x, y] = lugar(j); return {...j, x: arred(entre(x, 1, 99)), y: arred(entre(y, 1, 63))}; }), bola: {x: arred(bx), y: arred(by), dono: bate?.id ?? null}, lance: `${q.lance} cobranca`};
 }
 /** quando a tarja da bola parada aparece, no campo visto de cima (que parte da deixa já passou): na que sai do campo, já fora */
 export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;

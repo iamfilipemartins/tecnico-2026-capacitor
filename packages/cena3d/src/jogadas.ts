@@ -40,6 +40,8 @@ export interface Atleta {
   arranca: number; acao: Acao | null;
   /** está no chão (chao.ts); bola: no carrinho, o encontro do pé com ela */
   queda: (Queda & {bola?: Contato}) | null;
+  /** expulso, a caminho de fora do campo: por qual lateral (a de baixo, na tela?), em que altura dela, e em que velocidade */
+  embora?: {baixo: boolean; x: number; v: number};
 }
 type Tipo = "passe" | "lanca" | "cruza" | "chute" | "bote" | "rebote" | "tiro";
 interface Voo {tipo: Tipo; de: Atleta | null; para: Atleta | null; x: number; y: number; z: number; px: number; py: number; pz: number; t: number; dur: number; alto: number; /** o quanto a bola sai da reta no meio do caminho (o efeito) */ curva?: number; /** o jeito da batida, se não for o do tipo */ jeito?: Batida; fim?: "def" | "fora"; /** já se decidiu o que quem recebe faz com ela, e o passe de primeira, se for */ visto?: boolean; seg?: Voo}
@@ -60,8 +62,8 @@ export interface CasoNoCampo {tipo: "am" | "vm" | "les"; id: Id; seg: boolean; j
  *  mais tardar; parou: quando parou (null: ainda não); cartao e fim: quanto depois disso o cartão aparece, e quanto depois do cartão a
  *  bola volta a rolar (s); x e z: onde foi; lado e longe: de que lado de quem ele é o árbitro para, e a que distância; bate: quem recomeça.
  *  Na cobrança: bola, onde ela é batida; vem, a bola a caminho de lá, num toque de alguém; barreira, quem está nela; cobra: desde quando
- *  já se pode bater (null: ainda não); apito: quando o árbitro autorizou */
-export interface Caso extends CasoNoCampo {o: Atleta; faz: Atleta | null; cai: Atleta | null; l: Lado; t0: number; ate: number; parou: number | null; cartao: number; fim: number; x: number; z: number; lado: number; longe: number; bate: Atleta | null; bola: [number, number] | null; vem: {t: number; x: number; z: number; dur: number} | null; barreira: Atleta[] | null; cobra: number | null; apito: number | null}
+ *  já se pode bater (null: ainda não); apito: quando o árbitro autorizou. livre: numa expulsão, quando ele deixou o campo (null: ainda não) */
+export interface Caso extends CasoNoCampo {o: Atleta; faz: Atleta | null; cai: Atleta | null; l: Lado; t0: number; ate: number; parou: number | null; cartao: number; fim: number; x: number; z: number; lado: number; longe: number; bate: Atleta | null; bola: [number, number] | null; vem: {t: number; x: number; z: number; dur: number} | null; barreira: Atleta[] | null; cobra: number | null; apito: number | null; livre: number | null}
 /** quanto dura cada parte de um caso (s de bola rolando): até o jogo parar, no máximo; daí até o cartão; e daí até a bola voltar a rolar */
 export interface TemposDoCaso {falta: number; cartao: number; fim: number}
 /** o que aconteceu, para conferir (testes) */
@@ -410,7 +412,15 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
     } else if (fase.tipo === "arma" || fase.tipo === "bote") { const g = fase.dono; g.ax = g.x + g.vx * 0.4; g.az = g.z + g.vz * 0.4; g.rapido = CONDUZ; }
     else if (fase.tipo === "voo" && fase.v.para) { fase.v.para.ax = fase.v.px; fase.v.para.az = fase.v.pz; fase.v.para.rapido = PIQUE; }
     else if (fase.tipo === "saida") { const g = fase.dono, f = frente(g.l); if (g.s === "G" || !fase.atras) { g.ax = bola.x - f * 1.1 * E; g.az = bola.z; g.rapido = TROTE; } else { g.ax = g.x; g.az = g.z; } }
-    for (const g of gente.values()) if (g.marca === "vm") { g.az = g.z > MEIO ? H + 8 : -8; g.rapido = 3; } else if (g.acao?.tipo === "defesa" || g.acao?.tipo === "segura") { g.ax = g.x; g.az = g.z; }
+    for (const g of gente.values()) if (g.marca === "vm") deixaOCampo(g); else if (g.acao?.tipo === "defesa" || g.acao?.tipo === "segura") { g.ax = g.x; g.az = g.z; }
+  };
+  /** quem foi expulso vai embora pela lateral mais perto (de preferência, a dos bancos), num trote que não demora; lá fora, segue por
+   *  ela. Com o cartão ainda no alto, ele espera */
+  const deixaOCampo = (g: Atleta) => {
+    const c = caso?.o === g && caso.parou != null ? caso : null; if (c && (g.queda || t - c.parou! < c.cartao + 0.7)) { g.ax = g.x + g.vx * 0.2; g.az = g.z + g.vz * 0.2; g.rapido = 1.6; return; }
+    const e = g.embora ??= {baixo: g.z > MEIO + 3, x: g.x + lim((W / 2 - g.x) * 0.25, -5, 5), v: lim((g.z > MEIO + 3 ? H - g.z : g.z) / 4.4, 3.2, 5.6)}, fora = e.baixo ? g.z - H : -g.z;
+    if (fora < 1) { g.ax = e.x; g.az = e.baixo ? H + 5 : -5; g.rapido = e.v; } else { g.ax = W / 2 + 3; g.az = e.baixo ? H + 2.2 : -2.2; g.rapido = 3; }
+    if (c && c.livre == null && fora > 0.5) c.livre = t;
   };
   const corre = (dt: number) => {
     const l = [...gente.values()];
@@ -431,7 +441,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
       if (g.marca !== "vm") { g.x = lim(g.x, 0.4, W - 0.4); g.z = lim(g.z, 0.5, H - 0.5); }
       const v = Math.hypot(g.vx, g.vz), olha = caso?.parou != null && (g === caso.o || g === caso.faz) ? Math.atan2(juiz.x - g.x, juiz.z - g.z) : Math.atan2(bola.x - g.x, bola.z - g.z), tem = fase?.tipo === "pe" && fase.dono === g; let alvo = tem ? Math.atan2(g.ax - g.x, g.az - g.z) : olha;
       // de frente para onde corre; devagar, para a bola. O goleiro nunca dá as costas para ela
-      if (g.s !== "G" || tem) alvo += giro(Math.atan2(g.vx, g.vz) - alvo) * suave((v / E - 1.1) / 1.6);
+      if (g.s !== "G" || tem || g.embora) alvo += giro(Math.atan2(g.vx, g.vz) - alvo) * suave((v / E - 1.1) / 1.6);
       if (g.prox && t >= g.prox.t) { if (alcanca(g, g.prox.x, g.prox.z)) g.toque = g.prox; g.prox = null; }
       const a = g.acao; let rumo: number | null = null, s = 0;
       if (a) { s = t - a.t; if (a.tipo === "segura" ? t > a.ate : s > (a.tipo === "defesa" ? 2.1 : 0.55)) { firma(g); g.acao = null; } else if ("dir" in a) rumo = a.dir; }
@@ -700,7 +710,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
   /** acontece um caso (null: acaba já o que está em curso). Com falta, o jogo vai até o encontro dos dois, em até tempos.falta segundos */
   const ocorre = (q: CasoNoCampo | null, tempos: TemposDoCaso = {falta: 3.6, cartao: 2.6, fim: 1.5}) => {
     acaba(); const o = q ? gente.get(q.id) : null; if (!q || !o || !fase) return; const {jeito} = q, les = q.tipo === "les", dono = "dono" in fase ? fase.dono : fase.tipo === "voo" ? fase.v.para : null;
-    const c: Caso = {...q, o, faz: null, cai: null, l: les && jeito === "sozinho" ? posse : les ? o.l : outro(o.l), t0: t, ate: t + tempos.falta, parou: null, cartao: tempos.cartao, fim: tempos.fim, x: o.x, z: o.z, lado: 1, longe: 1.9, bate: null, bola: null, vem: null, barreira: null, cobra: null, apito: null}; caso = c; leva = null; if (c.volta === "meta") c.l = o.l;
+    const c: Caso = {...q, o, faz: null, cai: null, l: les && jeito === "sozinho" ? posse : les ? o.l : outro(o.l), t0: t, ate: t + tempos.falta, parou: null, cartao: tempos.cartao, fim: tempos.fim, x: o.x, z: o.z, lado: 1, longe: 1.9, bate: null, bola: null, vem: null, barreira: null, cobra: null, apito: null, livre: null}; caso = c; leva = null; if (c.volta === "meta") c.l = o.l;
     if (jeito === "sozinho" || jeito === "reclama") return;
     if (jeito === "simula" || jeito === "cera") levaAte({l: o.l, id: o.id, bola: o.s === "G" ? [o.l === "h" ? 8 : W - 8, o.z] : [lim(o.x + frente(o.l) * 4, 8, W - 8), lim(o.z, 6, H - 6)], parada: null, gente: []}, tempos.falta - 0.2, {quem: o, marca: null});
     else {
@@ -786,8 +796,8 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
   // o árbitro autoriza e, logo depois, ele bate
   const cobranca = (c: Caso) => {
     const g = c.bate; if (fase?.tipo === "voo") { caso = null; return; } if (fase?.tipo !== "morta" || !c.bola || c.cobra == null) return;
-    const s = t - c.cobra, [x, z] = c.bola, parada = dist(bola.x, bola.z, x, z) < 0.55, pronto = parada && !!g && dist(g.x, g.z, g.ax, g.az) < 0.7 && Math.hypot(g.vx, g.vz) < 1.4 && ![...gente.values()].some(o => (o.l !== c.l && dist(o.x, o.z, x, z) < RAIO - 1.1) || (o !== g && dist(o.x, o.z, x, z) < 2) || (c.barreira?.includes(o) && dist(o.x, o.z, o.ax, o.az) > 0.9));
-    if (c.apito == null) { if ((pronto && s > 1.1) || s > c.fim - 1.9) c.apito = t; return; }  // (o tempo de a câmera chegar) if (t - c.apito < 0.4) return;
+    if (c.tipo === "vm" && !gente.has(c.o.id)) c.livre ??= t; const s = t - c.cobra, saiu = c.tipo !== "vm" || c.livre != null, [x, z] = c.bola, parada = dist(bola.x, bola.z, x, z) < 0.55, pronto = saiu && parada && !!g && dist(g.x, g.z, g.ax, g.az) < 0.7 && Math.hypot(g.vx, g.vz) < 1.4 && ![...gente.values()].some(o => (o.l !== c.l && o.marca !== "vm" && dist(o.x, o.z, x, z) < RAIO - 1.1) || (o !== g && dist(o.x, o.z, x, z) < 2) || (c.barreira?.includes(o) && dist(o.x, o.z, o.ax, o.az) > 0.9));
+    if (c.apito == null) { if ((pronto && t - (c.livre ?? c.cobra) > 1.1) || s > c.fim - 1.9) c.apito = t; return; }  // (o tempo de a câmera chegar) if (t - c.apito < 0.4) return;
     if (!g || dist(g.x, g.z, x, z) > 4) return recomeca(c); posse = c.l; desde = t; ultimo = null; ataque = 0; batendo(c, g);
   };
   /** a cobrança: direto para o gol, se o motor contou um chute; na área, de longe dele; ou curta (e lá na frente, no tiro de meta) */
@@ -842,7 +852,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
       if (g && (g.s === "G") !== (n.s === "G")) { foram.push(g); gente.delete(n.id); const {x, z} = g; g = undefined; novos.push(entra(n, x, z)); g = gente.get(n.id)!; }
       if (!g) { g = corte ? entra(n, n.x, n.y) : entra(n, W / 2 + (novos.length + 1) * 1.2, 0.8); novos.push(g); }
       g.s = n.s; g.marca = n.marca ?? ""; g.com = tt.com; g.sem = tt.sem;
-      if (corte) { g.x = g.ax = n.x; g.z = g.az = n.y; g.vx = g.vz = 0; g.gira = 0; g.acao = null; g.toque = null; g.queda = null; solta(g); g.passos.nova = true; g.arranca = 0; g.dir = Math.atan2(frente(n.l), 0); }
+      if (corte) { g.x = g.ax = n.x; g.z = g.az = n.y; g.vx = g.vz = 0; g.gira = 0; g.acao = null; g.toque = null; g.queda = null; g.embora = undefined; solta(g); g.passos.nova = true; g.arranca = 0; g.dir = Math.atan2(frente(n.l), 0); }
     }
     for (const g of [...gente.values()]) if (!vem.has(g.id)) { gente.delete(g.id); foram.push(g); }
     quer = q.posse; sugerido = q.bola.dono;

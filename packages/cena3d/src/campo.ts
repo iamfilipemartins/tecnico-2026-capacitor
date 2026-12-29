@@ -66,8 +66,8 @@ export interface Campo3D {
   ocorre(c: CasoNoCampo | null, tempos?: TemposDoCaso): void;
   /** depois de um cartão: a falta já pode ser cobrada, em até dur segundos de bola rolando (assim que ela é batida, caso volta a null) */
   cobra(dur: number): void;
-  /** o caso em curso: o jogo já parou? (null: nenhum) */
-  readonly caso: {parou: boolean} | null;
+  /** o caso em curso: o jogo já parou? Numa expulsão, ele já deixou o campo? (null: nenhum) */
+  readonly caso: {parou: boolean; saiu: boolean} | null;
   /** a bola ainda está no círculo central, à espera da saída */
   readonly noMeio: boolean;
   /** as jogadas e o corpo de cada um, para quem confere os movimentos */
@@ -152,8 +152,9 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     }
     ponhaCorpo(c.j, g.x, g.z, g.dir, postura, undefined, k > 0 ? {E: [[b.x, b.y, b.z], k], D: [[b.x, b.y, b.z], k], bola: 1} : undefined, alt); sinal(c, g, g.x, g.z);
   };
-  /** a falta vai ser cobrada: 0, o cartão ainda está na tela; 1, já é a cobrança */
-  const naBola = () => { const c = jogo.caso; return c?.bola && c.parou != null ? suave((jogo.tempo - c.parou - c.cartao - 0.75) / 0.3) : 0; };
+  /** a falta vai ser cobrada: 0, o cartão ainda está na tela; 1, já é a cobrança. Numa expulsão, o árbitro vai para a bola antes, e a
+   *  câmera (ve), só quando ele deixa o campo */
+  const naBola = (ve = false) => { const c = jogo.caso; if (!c?.bola || c.parou == null) return 0; const vm = c.tipo === "vm"; return ve && vm ? c.livre == null ? 0 : suave((jogo.tempo - c.livre) / 0.3) : suave((jogo.tempo - c.parou - c.cartao - (vm ? 1.6 : 0.75)) / 0.3); };
   /** o quanto g abre os braços para o árbitro: quem reclama e, depois do cartão, quem o levou */
   const protesta = (g: Atleta) => { const c = jogo.caso; if (!c || c.o !== g || c.parou == null || c.tipo === "les" || c.jeito === "simula") return 0; const u = jogo.tempo - c.parou, d = u - c.cartao; return c.jeito === "reclama" ? suave(u / 0.4) * (1 - 0.5 * suave(d / 0.4)) : Math.max(suave((u - 1.5) / 0.4) * (1 - suave((u - 2.1) / 0.4)), suave((d - 0.25) / 0.35) * (1 - suave((d - 1.1) / 0.4))); };
   // o cartão, a cruz ou a seta em cima da cabeça
@@ -183,7 +184,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   // quem saiu do jogo vai embora pela lateral dos bancos
   const embora = (dt: number) => {
     for (let i = indo.length - 1; i >= 0; i--) {
-      const g = indo[i], dz = -6 - g.z, dx = W / 2 + 3 - g.x, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 4); if (g.z < -3) { g.c.solta(); indo.splice(i, 1); continue; }
+      // (o expulso que saiu pela outra lateral segue por ela, até sumir da tela)
+      const g = indo[i], la = g.z > H, dz = (la ? H + 9 : -6) - g.z, dx = W / 2 + 3 - g.x, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 4); if (g.z < -3 || (la && (g.z > H + 8 || fora(g.x, g.z) > 0.5))) { g.c.solta(); indo.splice(i, 1); continue; }
       g.vx += (dx / d * 4.6 - g.vx) * k; g.vz += (dz / d * 4.6 - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt; g.dir += lim(giro(Math.atan2(g.vx, g.vz) - g.dir) * (1 - Math.exp(-dt * 8)), -6 * dt, 6 * dt); anda(g, dt);
     }
   };
@@ -191,14 +193,14 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const mola = (x: number, vx: number, alvo: number, dt: number, w: number) => { const a = w * w * (alvo - x) - 2 * w * vx, n = vx + a * dt; return [x + n * dt, n] as const; };
   const segue = (dt: number, corte: boolean) => {
     // na cobrança, ela abre para mostrar quem bate e para onde: perto do gol, a barreira também
-    const c = jogo.caso, cobra = naBola() > 0, parou = c?.parou != null && !cobra, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, b = cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * (jogo.posse === "h" ? 1 : -1), z: c!.bola![1]} : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : jogo.bola, f = jogo.posse === "h" ? 1 : -1, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), dentro = (x: number) => lim(x, l - 3, W - l + 3), ax = dentro(b.x + (parou || cobra ? 0 : f * (jogo.perigo ? 3.5 : 2)));
+    const c = jogo.caso, cobra = naBola(true) > 0, parou = c?.parou != null && !cobra, vai = parou && !!c!.o.embora, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, b = cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * (jogo.posse === "h" ? 1 : -1), z: c!.bola![1]} : vai ? c!.o : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : jogo.bola, f = jogo.posse === "h" ? 1 : -1, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), dentro = (x: number) => lim(x, l - 3, W - l + 3), ax = dentro(b.x + (parou || cobra ? 0 : f * (jogo.perigo ? 3.5 : 2)));
     if (corte) { foco = ax; focoZ = b.z; vf = vz = 0; perto = ap; abre = zoom = 0; return; }
-    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, ax, h, 3.2); [focoZ, vz] = mola(focoZ, vz, b.z, h, 2.6); perto += (ap - perto) * (1 - Math.exp(-h * 1.6)); abre += (aa - abre) * (1 - Math.exp(-h * (aa > abre ? 4 : 1.2))); zoom += ((parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : 0) - zoom) * (1 - Math.exp(-h * (parou ? 2.6 : 2))); }
+    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, ax, h, 3.2); [focoZ, vz] = mola(focoZ, vz, b.z, h, 2.6); perto += (ap - perto) * (1 - Math.exp(-h * 1.6)); abre += (aa - abre) * (1 - Math.exp(-h * (aa > abre ? 4 : 1.2))); zoom += ((vai ? 0.45 : parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : 0) - zoom) * (1 - Math.exp(-h * (parou && !vai ? 2.6 : 2))); }
     // num lançamento, a bola não sai da tela
     const beira = meia() * 0.7, x = dentro(lim(foco, b.x - beira, b.x + beira)); if (!c && zoom < 0.05 && x !== foco) { foco = x; vf *= 0.6; }
   };
   /** de quem é o nome embaixo dos pés: quem levou o cartão e, depois, quem vai bater a falta; senão, quem está com a bola */
-  const emFoco = () => { const c = jogo.caso; return c?.parou == null ? jogo.dono : naBola() > 0.5 ? c.bate : c.o; };
+  const emFoco = () => { const c = jogo.caso; return c?.parou == null ? jogo.dono : naBola(true) > 0.5 ? c.bate : c.o; };
   const pontos: NoRadar[] = [];
   const desenha = () => {
     if (troca) return desenhaTroca(troca.c);
@@ -247,7 +249,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     get deixa() { return jogo.deixa; },
     ocorre(c, tempos) { fimDaTroca(); jogo.ocorre(c, tempos); },
     cobra(dur) { jogo.cobra(dur); },
-    get caso() { return jogo.caso && {parou: jogo.caso.parou != null}; },
+    get caso() { return jogo.caso && {parou: jogo.caso.parou != null, saiu: jogo.caso.livre != null}; },
     get noMeio() { return jogo.noMeio; },
     passo(dt) {
       if (!(dt > 0)) return desenha();

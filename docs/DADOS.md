@@ -212,8 +212,11 @@ frase do narrador (`jeitoDoCaso`, em `narrador.ts`): carrinho, chegada atrasada 
 ninguém; na lesão, uma dividida ou a queda sozinho. O motor diz quanto dura cada parte (`CASO_MS`), a tela avisa quando a falta
 aconteceu (`houveCaso`), e só com o cartão na mão do árbitro o narrador, os lances e a escalação o contam (`partidaNaTela`). Um toque
 pula. Na lesão do seu time, o painel da troca obrigatória abre depois da cena. No campo visto de cima, os dois e a bola se encontram
-(`quadroDoCaso`). Não há parada em 4x, com o campinho desligado, com a preferência por menos movimento, numa tela que não a pede
+(`quadroDoCaso` e `quadroNoCaso`). Não há parada em 4x, com o campinho desligado, com a preferência por menos movimento, numa tela que não a pede
 (`vv.casos`) nem no minuto de um gol que fecha um tempo. A partida é a mesma com ou sem ela.
+
+Quem foi expulso deixa o campo pela lateral mais perto, com a câmera nele, e a cobrança espera por isso: a tela diz quando ele saiu
+(`expulsoSaiu`), em até `CASO_MS.sair`. No campo visto de cima, ele vai até a lateral dos bancos (`quadroDoExpulso`, em `SAI_DE_CIMA`).
 
 Depois do cartão, o minuto só volta a andar quando a falta é batida (`vv.cobrar`). `Volta`, em `aovivo.ts`, diz como: `fal`, a falta;
 `livre`, o tiro livre depois de reclamação, cera ou simulação; `meta`, o tiro de meta depois da cera do goleiro. Antes dela vêm os outros

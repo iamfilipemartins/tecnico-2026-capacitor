@@ -35,7 +35,7 @@ describe("os cartões e as lesões", () => {
       expect(casos.map(c => c.i)).toEqual(l); total += l.length;
       for (const c of casos) {
         const [min, tipo, id, lado, x] = P.ev[c.i]; expect(c).toMatchObject({tipo, id, l: lado, seg: tipo === "vm" && x === 1, t0: c.t, min}); tipos.add(tipo);
-        const u = ms => Math.round(ms / A.RITMO_CAMPO[1]); expect(c.falta - c.t0).toBe(u(G.P[id].s === "G" ? A.CASO_MS.doGoleiro : A.CASO_MS.falta)); expect(c.cartao - c.falta).toBe(u(A.CASO_MS.cartao)); expect(c.ate - c.cartao).toBe(u(tipo === "les" ? A.CASO_MS.fim : A.CASO_MS.ler));
+        const u = ms => Math.round(ms / A.RITMO_CAMPO[1]); expect(c.falta - c.t0).toBe(u(G.P[id].s === "G" ? A.CASO_MS.doGoleiro : A.CASO_MS.falta)); expect(c.cartao - c.falta).toBe(u(A.CASO_MS.cartao)); expect(c.sai).toBe(tipo === "vm" ? c.cartao + u(A.CASO_MS.ler) : null); expect(c.ate - (c.sai ?? c.cartao)).toBe(u(tipo === "les" ? A.CASO_MS.fim : tipo === "vm" ? A.CASO_MS.sair : A.CASO_MS.ler));
         expect(c.volta).toBe(tipo === "les" ? null : A.foiFalta(c) ? "fal" : c.jeito === "cera" && G.P[id].s === "G" ? "meta" : "livre");
       }
     }
@@ -47,7 +47,7 @@ describe("os cartões e as lesões", () => {
       const T = A.partidaNaTela(G, vv, rel.t), c = A.casoNaTela(vv, rel.t), n = A.cartaoNarrador(G, vv, rel.t); if (!c) { if (!vv.porVer && !A.festa(vv, rel.t)) expect(T).toBe(P); return; }
       const etapa = A.etapaDaFesta(vv, rel.t), i = c.cobra == null ? globalThis.__i = vv.gol.antes.ev.length : globalThis.__i;
       if (rel.t < c.cartao) { antes++; expect(etapa.e).toBe(rel.t < c.falta ? "falta" : "cena"); expect(T.ev).toEqual(P.ev.slice(0, i)); if (c.tipo === "vm") expect(T.L[c.l].on).toContain(c.id); globalThis.__n = n?.k; }
-      else { depois++; if (A.festa(vv, rel.t)) expect(etapa).toEqual({e: c.cobra == null ? "festa" : "cobranca", ate: vv.gol.ate}); else { expect(etapa).toBe(null); expect(vv.cobrar.caso).toBe(c); } expect(T.ev.length).toBeGreaterThan(i); expect(T.ev[i][2]).toBe(c.id); if (c.tipo === "vm") expect(T.L[c.l].on).not.toContain(c.id); if (n?.k !== globalThis.__n) narra++; }
+      else { depois++; if (A.festa(vv, rel.t)) expect(etapa).toEqual(c.cobra != null ? {e: "cobranca", ate: vv.gol.ate} : c.sai != null && rel.t < c.sai ? {e: "festa", ate: c.sai} : {e: c.sai != null ? "saida" : "festa", ate: vv.gol.ate}); else { expect(etapa).toBe(null); expect(vv.cobrar.caso).toBe(c); } expect(T.ev.length).toBeGreaterThan(i); expect(T.ev[i][2]).toBe(c.id); if (c.tipo === "vm") expect(T.L[c.l].on).not.toContain(c.id); if (n?.k !== globalThis.__n) narra++; }
     }});
     expect(antes).toBeGreaterThan(300); expect(depois).toBeGreaterThan(100); expect(narra).toBeGreaterThan(20);
   });
@@ -56,8 +56,8 @@ describe("os cartões e as lesões", () => {
     for (const s of SEMENTES) partida(s, {viu(G, vv, rel, P, r) {
       const c = A.casoNaTela(vv, rel.t), g = vv.gol; if (!c || c.cobra != null || !A.festa(vv, rel.t)) return; if (r.lance) g.k = (cedo + tarde + pulou) % 3;
       if (g.k === 2) { if (rel.t - c.t0 >= 400) { pulou++; A.pularFesta(vv, rel.t); expect(A.casoNaTela(vv, rel.t)).toBe(null); expect(A.partidaNaTela(G, vv, rel.t).ev.length).toBeGreaterThan(g.antes.ev.length); } return; }
-      const quando = g.k ? c.falta + 300 : c.t0 + 800; if (c.houve || rel.t < quando) return; const {cartao, falta} = c, {ate} = g, d = rel.t - falta;
-      expect(A.houveCaso(vv, rel.t)).toBe(true); expect(c).toMatchObject({falta: rel.t, cartao: cartao + d}); expect(g.ate).toBe(ate + d); expect(A.houveCaso(vv, rel.t)).toBe(false); expect(c.cartao).toBe(cartao + d); if (d < 0) cedo++; else tarde++;
+      const quando = g.k ? c.falta + 300 : c.t0 + 800; if (c.houve || rel.t < quando) return; const {cartao, falta, sai} = c, {ate} = g, d = rel.t - falta;
+      expect(A.houveCaso(vv, rel.t)).toBe(true); expect(c).toMatchObject({falta: rel.t, cartao: cartao + d, sai: sai == null ? null : sai + d}); expect(g.ate).toBe(ate + d); expect(A.houveCaso(vv, rel.t)).toBe(false); expect(c.cartao).toBe(cartao + d); if (d < 0) cedo++; else tarde++;
     }});
     expect(cedo).toBeGreaterThan(5); expect(tarde).toBeGreaterThan(5); expect(pulou).toBeGreaterThan(5);
   });
@@ -78,12 +78,33 @@ describe("os cartões e as lesões", () => {
     }
     expect(cobradas).toBeGreaterThan(10); expect(limite).toBeGreaterThan(50); expect(trocas).toBeGreaterThan(4); expect(Object.keys(A.COBRANCAS)).toEqual(["fal", "livre", "meta"]);
   });
+  test("numa expulsão, a cobrança (e a troca do goleiro) espera ele deixar o campo; a tela diz quando foi, ou vale o prazo", () => {
+    let vistas = 0, prazo = 0;
+    for (const s of [...SEMENTES, 52, 60, 71, 77]) { let quando = null; partida(s, {mexe: (G, vv) => { vv.trocas = true; }, viu(G, vv, rel, P, r) {
+      const c = A.casoNaTela(vv, rel.t); if (c?.tipo === "am") expect(A.expulsoSaiu(vv, rel.t)).toBe(false); if (c?.tipo !== "vm") return; if (rel.t < c.cartao) { quando = null; expect(A.expulsoSaiu(vv, rel.t)).toBe(false); return; }
+      if (quando == null) quando = (vistas + prazo) % 3 ? c.sai + 1500 : Infinity;
+      if (c.cobra == null && !c.saiu && A.festa(vv, rel.t)) { expect(r.troca).toBeFalsy(); expect(vv.pausa).not.toBe("lesao"); if (rel.t >= quando) { vistas++; expect(A.expulsoSaiu(vv, rel.t)).toBe(true); expect(A.expulsoSaiu(vv, rel.t)).toBe(false); expect(A.festa(vv, rel.t)).toBe(null); expect(A.casoNaTela(vv, rel.t)).toBe(c); } }
+      if (c.cobra != null && r.lance) { if (!c.saiu) { prazo++; expect(c.cobra - c.sai).toBeGreaterThanOrEqual(Math.round(A.CASO_MS.sair / A.RITMO_CAMPO[1])); } expect(A.expulsoSaiu(vv, rel.t)).toBe(false); }
+      if (!r.lance) return;
+      // no campo visto de cima: ele vai para fora da lateral, e fica lá na cobrança
+      const q = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), fora = F.quadroDoExpulso(q, c), o = fora.jog.find(j => j.id === c.id); expect(o.y).toBeLessThan(0); expect(o.marca).toBe("vm"); expect(fora.lance).not.toBe(q.lance); expect(fora.jog.filter(j => j !== o)).toEqual(q.jog.filter(j => j.id !== c.id));
+      expect(F.quadroDaCobranca(q, c).jog.find(j => j.id === c.id)).toEqual(o);
+      // o vermelho não muda a falta de lugar, e ninguém salta por haver um a menos
+      const era = F.quadroDoCaso(F.quadroDoCampo(G, c.antes, G.partida.min), c); expect(q.bola).toEqual(era.bola); expect(q.lance).toBe(era.lance); for (const j of q.jog) { const e = era.jog.find(e => e.id === j.id); if (e) expect([j.x, j.y]).toEqual([e.x, e.y]); }
+    }}); }
+    expect(vistas).toBeGreaterThan(2); expect(prazo).toBeGreaterThan(0);
+  });
+  test("no campo visto de cima, quem já foi expulso no mesmo minuto segue fora na falta seguinte", () => {
+    let c = null; partida(5, {viu(G, vv, rel) { const k = A.casoNaTela(vv, rel.t); if (!c && k) c = {G, k, m: G.partida.min, T: A.partidaNaTela(G, vv, rel.t)}; }}); expect(c).toBeTruthy();
+    const {k, m, T} = c, o = F.quadroNoCaso(c.G, T, m, k).jog.find(j => j.id !== k.id && j.s === "M" && j.y > 5), L = {...T.L, [o.l]: {...T.L[o.l], on: T.L[o.l].on.filter(i => i !== o.id)}}, ev = [...T.ev, [m, "vm", o.id, o.l]];
+    for (const q of [F.quadroNoCaso(c.G, {...T, L, ev}, m, k), F.quadroNoCaso(c.G, {...T, L, ev}, m, {...k, antes: {...k.antes, L, ev}})]) expect(q.jog.find(j => j.id === o.id)).toMatchObject({marca: "vm", y: F.quadroDoExpulso(q, o).jog.find(j => j.id === o.id).y});
+  });
   test("na cobrança, no campo visto de cima: a bola fora da área de quem fez a falta, o batedor atrás dela, os adversários a 9,15 m", () => {
     let n = 0, metas = 0;
     for (const s of [...SEMENTES, 52, 60, 71, 77]) partida(s, {viu(G, vv, rel, P, r) {
-      const c = A.casoNaTela(vv, rel.t); if (!c || c.cobra == null || !r.lance) return; n++; const caso = F.quadroDoCaso(F.quadroDoCampo(G, A.partidaNaTela(G, vv, rel.t), G.partida.min), c), q = F.quadroDaCobranca(caso, c), {x, y} = q.bola, o = q.jog.find(j => j.id === c.id); expect(q.lance).not.toBe(caso.lance); expect(q.jog.length).toBe(caso.jog.length);
+      const c = A.casoNaTela(vv, rel.t); if (!c || c.cobra == null || !r.lance) return; n++; const caso = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), q = F.quadroDaCobranca(caso, c), {x, y} = q.bola, o = q.jog.find(j => j.id === c.id); expect(q.lance).not.toBe(caso.lance); expect(q.jog.length).toBe(caso.jog.length);
       const l = c.volta === "meta" ? c.l : c.l === "h" ? "a" : "h", b = q.jog.find(j => j.id === q.bola.dono), f = l === "h" ? 1 : -1; expect(b.l).toBe(l); expect(b.id === c.id).toBe(c.volta === "meta"); expect((x - b.x) * f).toBeGreaterThan(0.9); expect(Math.hypot(b.x - x, b.y - y)).toBeLessThan(2.5);
-      for (const j of q.jog) { expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.marca !== "vm" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(9.1); }
+      for (const j of q.jog) { if (j.marca === "vm") { expect(j.y).toBeLessThan(0); continue; } expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(9.1); }
       if (c.volta === "meta") { metas++; expect(l === "h" ? x : 100 - x).toBeLessThan(6); } else expect(Math.abs(y - 32) < 20.1 && (o.l === "h" ? x : 100 - x) < 16.4, `${x} ${y}`).toBe(false);
     }}); expect(n).toBeGreaterThan(20);
   });

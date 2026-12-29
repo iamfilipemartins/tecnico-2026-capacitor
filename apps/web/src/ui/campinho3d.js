@@ -21,10 +21,10 @@ export const noMeio = () => naTela() && laco ? campo.noMeio : null;
 /** mostra a partida P do jogo G em raiz. quadros: os do minuto, na ordem (nenhum: o minuto já está na tela); rola: a cena anda; parada:
  *  a das substituições (a do motor: t0, dur e duplas), ou null; deixa: a que leva a bola até a cena de um lance (a do motor), ou
  *  null, com o que chamar quando a bola chega (chegou) e na bola parada, para dizer qual é (avisa); caso: o cartão ou a lesão em curso
- *  (a festa do motor), ou null, com o que chamar quando a falta acontece (houve) e quando ela é batida (cobrou); ritmo: o do
+ *  (a festa do motor), ou null, com o que chamar quando a falta acontece (houve), quando o expulso deixa o campo (saiu) e quando ela é batida (cobrou); ritmo: o do
  *  campo, na velocidade do jogo (ritmoDoCampo); parado: sem animação (movimento reduzido); numero e nome: os
  *  de cada jogador, pelo id */
-export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, caso, houve, cobrou, ritmo, chegou, avisa, parado, numero, nome}) {
+export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, caso, houve, saiu, cobrou, ritmo, chegou, avisa, parado, numero, nome}) {
   const {m, ren} = pecas3D(), nova = !campo || partida !== P;
   if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(G, P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; }
   if (!noCampo3D(raiz)) {
@@ -37,7 +37,7 @@ export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, caso, houve, 
   if (parada && parada !== vista) { vista = parada; campo.troca(parada.duplas, Math.max(300, parada.dur - (performance.now() - parada.t0)) / 1000); } else if (!parada && campo.trocando) campo.troca([], 0);
   if (deixa && deixa !== leva?.d) { leva = {d: deixa, ritmo, chegou, avisa, dito: null}; campo.levaAte(deixa.inicio, Math.max(200, deixa.dur - (performance.now() - deixa.t0)) / 1000 * ritmo); }
   // um cartão ou uma lesão acontece (ou foi pulado)
-  if (caso && caso.caso.t0 !== cartao?.t0) { const c = caso.caso, s = ms => Math.max(0.2, ms * ritmo / 1000); cartao = {t0: c.t0, houve}; campo.ocorre(c, {falta: s(c.falta - performance.now()), cartao: s(c.cartao - c.falta), fim: s(caso.ate - c.cartao)}); } else if (!caso && campo.caso) campo.ocorre(null);
+  if (caso && caso.caso.t0 !== cartao?.t0) { const c = caso.caso, s = ms => Math.max(0.2, ms * ritmo / 1000); cartao = {t0: c.t0, houve, saiu}; campo.ocorre(c, {falta: s(c.falta - performance.now()), cartao: s(c.cartao - c.falta), fim: s(caso.ate - c.cartao)}); } else if (!caso && campo.caso) campo.ocorre(null);
   // depois do cartão, a cobrança
   if (caso?.caso.cobra != null && !cartao.cobra) { cartao.cobra = true; cartao.cobrou = cobrou; campo.cobra(Math.max(0.2, (caso.ate - performance.now()) * ritmo / 1000)); }
   if (rola && !parado) { if (!laco) { passo = compasso(); conta = performance.now(); laco = requestAnimationFrame(anda); } } else { cancelAnimationFrame(laco); laco = 0; desenha(); }
@@ -56,6 +56,7 @@ function anda(quando) {
   const agora = performance.now(), foi = agora - conta, d = campo.deixa; conta = agora;
   campo.passo(Math.min(0.06, passo(quando) / 1000) * (campo.trocando ? 1 : d && leva ? leva.ritmo : rapidez)); desenha();
   if (cartao?.houve && campo.caso?.parou) { const f = cartao.houve; cartao.houve = null; f(); if (!campo) return; }
+  if (cartao?.saiu && campo.caso?.saiu) { const f = cartao.saiu; cartao.saiu = null; f(); if (!campo) return; }
   if (cartao?.cobrou && !campo.caso) { const f = cartao.cobrou; cartao.cobrou = null; f(); if (!campo) return; }
   if (d && leva) { if (d.aviso && !leva.dito) leva.avisa?.(leva.dito = d.aviso); if (d.pronta && leva.chegou) { const f = leva.chegou; leva.chegou = null; f(); if (!campo) return; } }
   // aparelho que não acompanha por mais de um segundo: menos nitidez; e se nem assim, daí em diante, o desenho visto de cima

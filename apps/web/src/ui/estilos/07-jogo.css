@@ -720,6 +720,7 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .cc.am i,.cc.vm i{width:10px;height:14px;border-radius:2px;background:#f2c94c}.cc.vm i{background:#e03b3b}
 /* a bola parada que vem aí, antes da cena dela */
 .cpav{position:absolute;left:50%;top:10px;translate:-50% 0;padding:5px 14px 4px;border-radius:999px;background:rgba(9,22,16,.88);color:#fff;font:700 17px/1.2 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.03em;white-space:nowrap;pointer-events:none;animation:cptr .22s cubic-bezier(.2,.8,.3,1) both}
+.cpav.baixo{top:auto;bottom:10px}
 .cpav[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.cptr,.cpav{animation:none}}
 .cpv{position:relative}
