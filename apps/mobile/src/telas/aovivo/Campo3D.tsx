@@ -10,7 +10,7 @@ import {compasso} from "@jogo/cena3d/compasso";
 import {opcoesDoCampo} from "@jogo/cena3d/opcoes";
 import {quadrosDaCena} from "@jogo/motor/campo";
 import {nomeCurto} from "@jogo/motor/consultas";
-import {ritmoDaDeixa, type Deixa, type Parada} from "@jogo/motor/aovivo";
+import {ritmoDoCampo, type Deixa, type Parada} from "@jogo/motor/aovivo";
 import type {BolaParada} from "@jogo/motor/replay";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {titulo} from "../../tema";
@@ -46,7 +46,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, de
     s.m = m; s.voltou = false;
     // a cena das substituições começa (ou foi pulada)
     if (troca) { s.parada = parada; s.campo.troca(parada.duplas, Math.max(300, parada.dur - (performance.now() - parada.t0)) / 1000); } else if (!parada && s.campo.trocando) s.campo.troca([], 0);
-    if (deixa && deixa !== s.deixa) { s.deixa = deixa; s.dito = s.chegou = false; s.ritmo = ritmoDaDeixa(G); s.campo.levaAte(deixa.inicio, Math.max(200, deixa.dur - (performance.now() - deixa.t0)) / 1000 * s.ritmo); }
+    if (deixa && deixa !== s.deixa) { s.deixa = deixa; s.dito = s.chegou = false; s.ritmo = ritmoDoCampo(G); s.campo.levaAte(deixa.inicio, Math.max(200, deixa.dur - (performance.now() - deixa.t0)) / 1000 * s.ritmo); }
     const anda0 = rola && !vv.semReplay; if (anda0 && !s.rola) { s.antes = 0; s.passo = compasso(); cancelAnimationFrame(s.laco); s.laco = requestAnimationFrame(anda); }
     s.rola = anda0; if (!anda0) { cancelAnimationFrame(s.laco); s.desenha(); }
   };
@@ -57,7 +57,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, de
     s.antes = quando; s.lento = foi > LENTO ? s.lento + 1 : Math.max(0, s.lento - 1); if (s.lento > 40) { desiste(); return; }
     s.media += (Math.min(100, foi || s.media) - s.media) * 0.03; if (s.media > FOLGA) quadro = TRINTA;
     try {
-      const d = s.campo.deixa; s.campo.passo(Math.min(0.08, s.passo(quando) / 1000) * (d ? s.ritmo : 1)); s.desenha(); s.laco = requestAnimationFrame(anda);
+      const d = s.campo.deixa; s.campo.passo(Math.min(0.08, s.passo(quando) / 1000) * (s.campo.trocando ? 1 : d ? s.ritmo : ritmoDoCampo(G))); s.desenha(); s.laco = requestAnimationFrame(anda);
       // a bola parada que vem aí é avisada, e a cena abre quando a bola chega
       if (d && s.deixa) { if (d.aviso && !s.dito) { s.dito = true; aoAvisar(s.deixa, d.aviso); } if (d.pronta && !s.chegou) { s.chegou = true; abreJa(); } }
     } catch { desiste(); }

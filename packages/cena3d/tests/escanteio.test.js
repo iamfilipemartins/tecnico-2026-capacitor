@@ -11,7 +11,7 @@ import {BASE, setG} from "@jogo/motor/estado";
 import {MEDIDAS_CAMPO as M} from "../src/campo.ts";
 import {criarJogo} from "../src/jogadas.ts";
 
-const {larg: W, alt: H} = CAMPINHO, MEIO = H / 2, DT = 1 / 60, quadros = [];
+const {larg: W, alt: H} = CAMPINHO, MEIO = H / 2, DT = 1 / 60, RITMO = A.ritmoDoCampo({}), quadros = [];
 let sd; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, entre = (a, b) => a + (b - a) * r();
 beforeAll(() => {
   globalThis.reiniciarSorte(+(process.env.SEMENTE ?? 7)); sd = 4801 + +(process.env.SEMENTE ?? 7);
@@ -23,7 +23,7 @@ beforeAll(() => {
 const fora = (b, x, z) => Math.max(0, Math.min(1, (Math.max(Math.abs(x - b.x) - 13, Math.abs(z - b.z) - 13) - 5.5) / 6));
 // n situações: uns segundos de jogo e, no meio dele, a deixa de uma bola parada
 function situacoes(parada, n) {
-  const l = [], dur = (parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / 1000 * A.DEIXA_RITMO;
+  const l = [], dur = (parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / 1000;
   for (let k = 0; k < n; k++) {
     const jogo = criarJogo(M, (x, z) => fora(jogo.bola, x, z)); let m = Math.floor(r() * (quadros.length - 26)), prox = 0.25; jogo.quadro(quadros[m], true); const antes = r() < 0.15 ? entre(0, 0.6) : entre(0.6, 6);
     for (let t = 0; t < antes; t += DT) { jogo.passo(DT); if (t >= prox) { prox += 0.25; jogo.quadro(quadros[++m], false); } }
@@ -32,8 +32,8 @@ function situacoes(parada, n) {
     const quem = (time, setor) => { const t = [...jogo.gente.values()].filter(g => (g.l === ataca) === time && g.marca !== "vm" && !usa.has(g.id)), s = t.filter(g => setor.includes(g.s)), g = s[Math.floor(r() * s.length)] ?? t.find(g => g.s !== "G"); usa.add(g.id); return {id: g.id, l: g.l}; };
     const [cu, cz] = parada === "esc" ? [98.7, 31.1] : [82.5, 31], gente = [[1, "MA", cu - 3, cz - 1], [1, "A", 88, 3], [1, "MA", 80, 8], [0, "D", 82, 1], [0, "D", 93.5, 4.5], [0, "DM", 90, 20], [0, "G", 97.8, 1]].map(([t, s, u, z]) => ({...quem(!!t, s), ...em(u, z)})), b = em(cu, cz), d0 = jogo.dono;
     const c = {k, com: d0 ? d0.l === ataca : null, saiu: null, desvio: null, longe: 0, ataque: 0, pulo: 0, corre: 0}; let chuta = null, b0 = {...jogo.bola}, f0 = jogo.fase; jogo.levaAte({l: ataca, id: gente[0].id, bola: [b.x, b.y], parada, gente}, dur);
-    for (let t = 0; t < dur && !jogo.deixa.pronta; t += DT * A.DEIXA_RITMO) {
-      const passo = DT * A.DEIXA_RITMO * jogo.pressa; jogo.passo(passo); const {bola, dono, fase} = jogo; if (jogo.desvio) c.desvio = jogo.desvio; else if (jogo.posse === ataca) c.ataque = t;
+    for (let t = 0; t < dur && !jogo.deixa.pronta; t += DT * RITMO) {
+      const passo = DT * RITMO * jogo.pressa; jogo.passo(passo); const {bola, dono, fase} = jogo; if (jogo.desvio) c.desvio = jogo.desvio; else if (jogo.posse === ataca) c.ataque = t;
       // quem defende bateu nela, e ela foi para trás: até onde
       if (fase === "arma" && dono.l !== ataca) chuta = {u: av(bola.x)}; else if (fase === "voo" && chuta && !jogo.desvio) { chuta.para ??= dono; if (chuta.para === dono) c.longe = Math.max(c.longe, av(bola.x) - chuta.u); else chuta = null; } else if (fase !== "voo") chuta = null;
       if (!(f0 === "fora" && fase !== "fora")) { const p = Math.hypot(bola.x - b0.x, bola.y - b0.y, bola.z - b0.z) / passo / M.corpo; if (p > c.pulo) { c.pulo = p; c.onde = `${f0} ${fase} ${c.desvio?.jeito} ${t.toFixed(2)}`; } } b0 = {...bola}; f0 = fase;

@@ -8,7 +8,7 @@ import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, LANCE, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
-import {msPorMinuto, ritmoDaDeixa} from "@jogo/motor/aovivo";
+import {msPorMinuto, ritmoDoCampo} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
 import {nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
@@ -103,7 +103,7 @@ const trocaNova = (raiz, parada) => { if (!parada || raiz.dataset.par === String
 function em3D(raiz, P, T, m, {rola, parada, deixa, chegou}) {
   // numa deixa, o campinho segue de onde está (mesmo se a tela foi refeita no meio dela)
   const voltou = !!raiz.dataset.esc, quadros = levando3D(deixa) || (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
-  const op = {rola, parada, deixa, ritmo: ritmoDaDeixa(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+  const op = {rola, parada, deixa, ritmo: ritmoDoCampo(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
   campo3D(raiz, G, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   raiz.dataset.m = m; delete raiz.dataset.esc;
 }

@@ -38,7 +38,7 @@ describe("o jogo para nas substituições", () => {
     const com = partida(8); expect(com.paradas.length).toBeGreaterThan(0);
     for (const op of [{trocas: false}, {mexe: G => { G.semCampo = true; }}, {mexe: G => { G.vel = 4; }}, {mexe: (G, vv) => { vv.semReplay = true; }}]) { const sem = partida(8, op); expect(sem.paradas).toEqual([]); expect(sem.P.ev).toEqual(com.P.ev); }
     // em 2x, a cena anda mais depressa
-    const dois = partida(8, {mexe: G => { G.vel = 2; }}); expect(dois.P.ev).toEqual(com.P.ev); expect(dois.paradas[0].dur).toBe(Math.round(com.paradas[0].dur * A.REPLAY_2X));
+    const dois = partida(8, {mexe: G => { G.vel = 2; }}); expect(dois.P.ev).toEqual(com.P.ev); expect(dois.paradas[0].dur).toBe(Math.round(com.paradas[0].dur * A.TROCA_2X));
   });
   test("quem entra e sai na mesma parada não aparece na cena", () => {
     let visto = null; partida(8, {faz(G, vv, rel) {

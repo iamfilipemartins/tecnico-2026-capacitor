@@ -23,7 +23,7 @@ beforeAll(() => {
     T.partidas++; A.iniciarAoVivo(vv); const P = minhaPartida(G), jogo = criarJogo(MEDIDAS_CAMPO); let t = 0, era = null, vista = -1, q = null, naCena = 0, noMotor = 0, n = 0;
     for (let k = 0; k < 150 && G.partida && G.partida.min < 90; k++) {  // (um goleiro expulso sem troca segura o relógio)
       if (vista !== G.partida.min) { vista = G.partida.min; for (const x of quadrosDaCena(G, P, vista, era, false)) { q = x.q; era = q.lance; jogo.quadro(q, x.corte); if (x.corte) fora = 2; } }
-      for (let s = 0; s < A.MIN_MS / 1000 - 1e-9; s += DT) {
+      for (let s = 0; s < A.MIN_MS / 1000 * A.ritmoDoCampo({}) - 1e-9; s += DT) {
         // na defesa, o goleiro aparece onde o corpo dele está no salto
         const onde = g => { const d = jogo.defesa(g); return d ? [d.x, d.z] : [g.x, g.z]; }, antes = new Map([...jogo.gente.values()].map(g => [g.id, onde(g)])), b0 = {...jogo.bola}, fase0 = jogo.fase; jogo.passo(DT); quadros++;
         const b = jogo.bola, passou = Math.hypot(b.x - b0.x, b.y - b0.y, b.z - b0.z); if (b.y < MEDIDAS_CAMPO.bola - 1e-6) ruim.push("bola enterrada"); if (![b.x, b.y, b.z].every(Number.isFinite)) ruim.push("bola sem lugar");

@@ -9,9 +9,9 @@ import {opcoesDoCampo} from "../src/opcoes.ts";
 vi.mock("../../motor/src/data/base.ts", async original => ({...await original(), REPLAY_GOL: true}));
 
 const v = new Vector3(), pct = (l, f) => l.filter(f).length / l.length;
-let A, cenas = [], tocou = [], saltos = [], corre = 0, giro = 0;
+let A, RITMO, cenas = [], tocou = [], saltos = [], corre = 0, giro = 0;
 beforeAll(async () => {
-  A = await import("@jogo/motor/aovivo"); const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
+  A = await import("@jogo/motor/aovivo"); RITMO = A.ritmoDoCampo({}); const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
   aSorte(+(process.env.SEMENTE ?? 5)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
   for (let jogos = 0; jogos < 8;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
@@ -26,8 +26,8 @@ beforeAll(async () => {
         A.pularFesta(vv, t); saiu = true; continue;
       }
       if (vista !== m || saiu) { for (const x of quadrosDaCena(G, A.partidaNaTela(G, vv, t), m, era, saiu)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); agora = null; } } vista = m; saiu = false; }
-      if (d && !cena) { cena = {i: d.inicio, t0: t, max: d.dur}; campo.levaAte(d.inicio, d.dur / 1000 * A.DEIXA_RITMO); antes.clear(); }
-      const passo = (d ? A.DEIXA_RITMO * jogo.pressa : 1) / 60; campo.passo((d ? A.DEIXA_RITMO : 1) / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
+      if (d && !cena) { cena = {i: d.inicio, t0: t, max: d.dur}; campo.levaAte(d.inicio, d.dur / 1000 * RITMO); antes.clear(); }
+      const passo = RITMO * (d ? jogo.pressa : 1) / 60; campo.passo(RITMO / 60); if (!d) { if (A.festa(vv, t)) A.pularFesta(vv, t); agora = null; continue; }
       campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, era0 = agora; agora = {p: [x, y, z], fase: jogo.fase};
       // no tiro de meta, a que saiu fica lá fora e outra aparece na pequena área: não é um salto
       if (era0 && !(era0.fase === "fora" && jogo.fase === "saida")) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) / passo / M.corpo; if (s > 43) saltos.push([s, jogo.fase]); }
@@ -51,7 +51,7 @@ test("na bola parada, a tela diz qual é antes de a cena abrir", () => {
   const l = cenas.filter(c => c.i.parada); expect(l.length).toBeGreaterThan(3); for (const c of l) expect(c.aviso).toBe(c.i.parada);
 });
 test("a deixa dura no máximo o combinado, e a cena abre antes quando a bola chega antes", () => {
-  for (const c of cenas) { expect(c.max).toBe(c.i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS); expect(c.durou).toBeLessThan(c.max + 40); } expect(cenas.some(c => c.durou < c.max * 0.85)).toBe(true);
+  for (const c of cenas) { expect(c.max).toBe(Math.round((c.i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / RITMO)); expect(c.durou).toBeLessThan(c.max + 40); } expect(cenas.some(c => c.durou < c.max * 0.85)).toBe(true);
 });
 test("um quadro sem tempo (o primeiro da tela) não estraga o corpo de ninguém", async () => {
   const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE} = await import("@jogo/motor/estado");

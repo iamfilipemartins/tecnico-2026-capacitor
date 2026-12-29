@@ -6,7 +6,7 @@ import {compasso} from "@jogo/cena3d/compasso";
 import {pecas3D, tem3D} from "./replay3d.js";
 
 const PROP = 106 / 70;
-let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, nitidez = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, conta = null;
+let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, nitidez = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, conta = null, rapidez = 1;
 /** há 3D e o aparelho acompanha o campinho */
 export const pode3D = () => tem3D() && !lerdo;
 /** o campinho em 3D já mostra esta partida em raiz */
@@ -17,7 +17,8 @@ export const levando3D = d => !!campo && !!d && leva?.d === d;
 export const ondeEstao = () => campo && el?.isConnected && !el.hidden && noCampo3D(el) ? new Map([...campo.jogo.gente.values()].map(g => [g.id, [g.x, g.z]])) : null;
 /** mostra a partida P do jogo G em raiz. quadros: os do minuto, na ordem (nenhum: o minuto já está na tela); rola: a cena anda; parada:
  *  a das substituições (a do motor: t0, dur e duplas), ou null; deixa: a que leva a bola até a cena de um lance (a do motor), ou
- *  null, com o ritmo dela, o que chamar quando a bola chega (chegou) e na bola parada, para dizer qual é (avisa); parado: sem animação (movimento reduzido); numero e nome: os
+ *  null, com o que chamar quando a bola chega (chegou) e na bola parada, para dizer qual é (avisa); ritmo: o do
+ *  campo, na velocidade do jogo (ritmoDoCampo); parado: sem animação (movimento reduzido); numero e nome: os
  *  de cada jogador, pelo id */
 export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, ritmo, chegou, avisa, parado, numero, nome}) {
   const {m, ren} = pecas3D(), nova = !campo || partida !== P;
@@ -27,7 +28,7 @@ export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, ritmo, chegou
     if (!raiz.querySelector(".cp3")) raiz.insertAdjacentHTML("afterbegin", `<span class="cp3"></span><span class="cp3n"></span>`);
     raiz.querySelector(".cp3").appendChild(ren.domElement);
   }
-  nomeDe = nome; for (const {q, corte} of quadros) campo.jogada(q, nova || corte || parado);
+  nomeDe = nome; rapidez = ritmo; for (const {q, corte} of quadros) campo.jogada(q, nova || corte || parado);
   // a cena das substituições começa (ou foi pulada)
   if (parada && parada !== vista) { vista = parada; campo.troca(parada.duplas, Math.max(300, parada.dur - (performance.now() - parada.t0)) / 1000); } else if (!parada && campo.trocando) campo.troca([], 0);
   if (deixa && deixa !== leva?.d) { leva = {d: deixa, ritmo, chegou, avisa, dito: null}; campo.levaAte(deixa.inicio, Math.max(200, deixa.dur - (performance.now() - deixa.t0)) / 1000 * ritmo); }
@@ -45,7 +46,7 @@ function anda(quando) {
   laco = 0;
   if (!campo || !el.isConnected || el.hidden || !noCampo3D(el)) return;
   const agora = performance.now(), foi = agora - conta, d = campo.deixa; conta = agora;
-  campo.passo(Math.min(0.06, passo(quando) / 1000) * (d && leva ? leva.ritmo : 1)); desenha();
+  campo.passo(Math.min(0.06, passo(quando) / 1000) * (campo.trocando ? 1 : d && leva ? leva.ritmo : rapidez)); desenha();
   if (d && leva) { if (d.aviso && !leva.dito) leva.avisa?.(leva.dito = d.aviso); if (d.pronta && leva.chegou) { const f = leva.chegou; leva.chegou = null; f(); if (!campo) return; } }
   // aparelho que não acompanha por mais de um segundo: menos nitidez; e se nem assim, daí em diante, o desenho visto de cima
   const ms = Math.min(500, foi); lento = foi > 40 ? lento + ms : Math.max(0, lento - ms); arrasta = foi > 75 ? arrasta + ms : Math.max(0, arrasta - ms);
