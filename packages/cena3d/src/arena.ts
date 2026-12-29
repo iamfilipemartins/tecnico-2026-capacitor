@@ -116,8 +116,10 @@ export interface NoRadar {x: number; z: number; cor: Color; raio: number}
 export function criarRadar(larg: number, vagas = 50) {
   const e = larg / (W + 6), grupo = new Group(), fundo = new Pecas(), X = (x: number) => (x - W / 2) * e, Y = (z: number) => (MEIO - z) * e, claro = new Color("#dff0e2");
   const ret = (x0: number, z0: number, x1: number, z1: number, cor: Color) => fundo.quad([X(x0), Y(z1), 0], [X(x1), Y(z1), 0], [X(x1), Y(z0), 0], [X(x0), Y(z0), 0], cor), lin = (x0: number, z0: number, x1: number, z1: number) => ret(x0 - 0.45, z0 - 0.45, x1 + 0.45, z1 + 0.45, claro);
-  ret(-3, -3, W + 3, H + 3, new Color("#0c2417")); const {area: [ax, ay]} = CAMPINHO, a0 = MEIO - ay / 2, a1 = MEIO + ay / 2;
+  ret(-3, -3, W + 3, H + 3, new Color("#0c2417")); const {area: [ax, ay], raio} = CAMPINHO, a0 = MEIO - ay / 2, a1 = MEIO + ay / 2;
   lin(0, 0, W, 0); lin(0, H, W, H); lin(0, 0, 0, H); lin(W, 0, W, H); lin(W / 2, 0, W / 2, H); for (const [x0, x1] of [[0, ax], [W - ax, W]]) { lin(x0, a0, x1, a0); lin(x0, a1, x1, a1); const d = x0 ? x0 : x1; lin(d, a0, d, a1); }
+  const G = 40, no = (r: number, k: number): [number, number, number] => [r * e * Math.cos(k * 2 * Math.PI / G), r * e * Math.sin(k * 2 * Math.PI / G), 0];  // o círculo central
+  for (let k = 0; k < G; k++) fundo.quad(no(raio - 0.45, k), no(raio + 0.45, k), no(raio + 0.45, k + 1), no(raio - 0.45, k + 1), claro);
   // cada ponto é um octógono; os que não estão em uso ficam sem tamanho
   const L = 8, pos = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), cor = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), pontos = new BufferGeometry(); pos.setUsage(DynamicDrawUsage); cor.setUsage(DynamicDrawUsage); pontos.setAttribute("position", pos); pontos.setAttribute("color", cor);
   const gF = fundo.geometria(), mF = new MeshBasicMaterial({vertexColors: true, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false}), mP = new MeshBasicMaterial({vertexColors: true, transparent: true, depthTest: false, depthWrite: false});

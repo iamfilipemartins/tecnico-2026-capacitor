@@ -7,6 +7,7 @@ import {CAMPINHO} from "@jogo/motor/campo";
 import {CLUBES} from "@jogo/motor/data/base";
 import {CAMPO} from "@jogo/motor/replay";
 import {campoDeMolde, cenaDeMolde} from "../src/aquecer.ts";
+import {criarRadar} from "../src/arena.ts";
 import {MEDIDAS_CAMPO, criarCampo} from "../src/campo.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
 
@@ -45,6 +46,12 @@ describe("o campinho em 3D", () => {
     const r = cenaDeMolde(1.42), b = Math.asin((CAMPO.area[2] - CAMPO.marca) / CAMPO.raio) * 180 / Math.PI + 2; r.cena.updateMatrixWorld(true);
     for (const [n, p] of Object.entries({marca: [[50.1, CAMPO.marca]], meiaLua: redor(50, CAMPO.marca, CAMPO.raio, b, 180 - b), circulo: redor(50, CAMPO.fundo, CAMPO.raio, 185, 355), canto: redor(0, 0, 1.5, 5, 85)})) for (const [x, z] of p) expect(linhaEm(r.cena, x, z), `replay: ${n} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(true);
     r.livrar();
+  });
+  test("o radar também tem o círculo central, a linha do meio e as áreas", () => {
+    // a cor mais clara do desenho em (x, z), visto de frente, como a câmera o vê
+    const r = criarRadar(W + 6), claro = (x, z) => new Raycaster(new Vector3(x - W / 2, H / 2 - z, 1), new Vector3(0, 0, -1)).intersectObject(r.grupo.children[0]).some(q => q.object.geometry.attributes.color.getX(q.face.a) > 0.5); r.grupo.updateMatrixWorld(true);
+    for (const [x, z] of [...redor(W / 2, H / 2, CAMPINHO.raio), [W / 2, 10], [CAMPINHO.area[0], H / 2], [W - CAMPINHO.area[0], H / 2]]) expect(claro(x, z), `${x.toFixed(1)} ${z.toFixed(1)}`).toBe(true);
+    expect(claro(W / 2 + 4, H / 2 + 4)).toBe(false); r.livrar();
   });
   test("durante o jogo, a câmera mostra a bola e o nome de quem está com ela, e todos são desenhados onde estão", () => {
     const c = abre(), donos = [7, 9, 106, 3, 110, 5, 101, 11], v = new Vector3(), fora = []; let nomes = 0, quadros = 0;
