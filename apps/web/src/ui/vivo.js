@@ -5,7 +5,7 @@ import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, casoNaTela, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
+import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, casoNaTela, cenaNaTela, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
@@ -14,10 +14,12 @@ import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
 import {abreJa, casoCobrou, casoHouve, casoSaiu, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {preparaPartida} from "./replay3d.js";
-import {noMeio, ondeEstao, soltaCampo3D} from "./campinho3d.js";
+import {noMeio, ondeEstao, perigoNoCampo, soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
+import {APITA, cabe, doPasso, eraDe, fundo as fundoDe} from "@jogo/cena3d/trilha";
+import {acordaSom, cala, fundo, somLigado, temSom, toca} from "./som.js";
 
 // ---------- partida ao vivo: cada minuto em MIN_MS, todos os jogos da A e da B ao mesmo tempo ----------
 // As regras (relógio, pausas, festa do gol, disputa de pênaltis, apito final, trocas) estão no motor (@jogo/motor/aovivo);
@@ -27,9 +29,18 @@ import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 // chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui); onde: os lugares de todos no
 // campinho, para a cena de um lance sair de quem está mais perto; noMeio: a bola ainda não saiu do meio-campo
 export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao, noMeio});
-export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); }
-export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); }
-export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
+export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); if (minhaPartida(G)) { acordaSom(); if (!G.partida.min) somDoJogo(APITA); } }
+export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); fundo(0); }
+// ---------- o som: o que toca e em que volume está em @jogo/cena3d/trilha; aqui, quando se ouve ----------
+/** toca os sons l do seu jogo: só na aba Jogo e com a bola rolando (em 4x, só o apito e o gol) */
+export function somDoJogo(l) { if (l.length && G && S.aba === "jogo" && vv.pausa !== "manual") toca(cabe(G, l)); }
+/** a torcida ao fundo acompanha o jogo: mais alta com o ataque perto do gol; na pausa e fora da aba Jogo, silêncio. Durante a cena de um
+ *  lance, quem cuida dela é a cena (painel.js) */
+export function ajustaFundo() {
+  const P = G?.partida ? minhaPartida(G) : null; if (S.aba !== "jogo" || vv.pausa === "manual") return cala(); if (!P || !vv.timer || vv.pausa) return fundo(0);
+  const agora = performance.now(); if (!cenaNaTela(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +(perigoNoCampo() ?? $("vivoCampo")?.classList.contains("ataque") ?? false)));
+}
+export function continuar() { const era = vv.pausa; if (!continuarNoMotor(G, vv)) return; acordaSom(); if (era === "intervalo" || !G.partida.min) somDoJogo(APITA); if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 // apito final: o motor fecha os jogos do dia; a tela para o relógio e mostra o resultado
 export function apitoFinal() { apitoNoMotor(G, vv); fimNaTela(); }
 export function fimNaTela() { pararRelogio(); clearTimeout(vv.golT); clearTimeout(vv.parT); pararReplay(); soltaCampo3D(); render(); salvar(); scrollTo(0, 0); }
@@ -47,7 +58,8 @@ export function tick() {
   if (!G || vv.toque) return;
   vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   vv.trocas = vv.deixas = vv.casos = vv.saidas = S.aba === "jogo";  // as substituições, os cartões, as lesões, a saída de bola e a deixa de um lance só param o jogo de quem está vendo o campinho
-  const r = passo(G, vv, performance.now());
+  const P = minhaPartida(G), era = eraDe(P), r = passo(G, vv, performance.now());
+  if (P) somDoJogo(doPasso(G, vv, P, era, r)); if (S.aba !== "jogo") cala();
   if (r.gol || r.lance) golNoPainel();
   if (r.troca) paradaNoPainel();
   if (r.o === "nada") { if (r.troca || r.lance) atualizarVivo(); return; }
@@ -99,6 +111,8 @@ export function pAoVivo() {
   $("painel").innerHTML = h;
   atualizarVivo(true);
 }
+// o alto-falante do botão do som: mudo e ligado
+const ALTO_FALANTE = ['<path d="M15.5 9.5l5 5m0-5l-5 5"/>', '<path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>'].map(p => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z"/>${p}</svg>`);
 // escreve o HTML num bloco só se ele mudou, e só no pedaço que mudou (um placar, uma barra de fôlego): refazer a tela inteira a cada
 // minuto fazia o campinho engasgar
 const escrito = new WeakMap(), molde = document.createElement("template");
@@ -154,11 +168,12 @@ export function atualizarVivo(ja = false) {
   }
   $("vivoRel").style.width = m / 90 * 100 + "%"; $("vivoRel").parentElement.setAttribute("aria-valuenow", m);
   poe($("vivoEv"), T.ev.length ? eventos(T) : '<p class="muted" style="padding:10px 14px;margin:0">Nada ainda.</p>');
+  ajustaFundo();
   // os botões só são refeitos quando a situação muda (pausa, intervalo, trocas feitas): recriar o botão a cada minuto fazia o toque
   // em "Pausar" se perder no celular
-  const vel = `<button type="button" id="vivoVel" aria-label="Velocidade do jogo: ${G.vel || 1} vezes">${G.vel || 1}x</button>`;
+  const vel = `<button type="button" id="vivoVel" aria-label="Velocidade do jogo: ${G.vel || 1} vezes">${G.vel || 1}x</button>` + (temSom ? `<button type="button" id="vivoSom" aria-label="Som do jogo" aria-pressed="${somLigado()}">${ALTO_FALANTE[+somLigado()]}</button>` : "");
   const trocas = `<button type="button" id="vivoTrocas">Trocas ${L.sub}/${SUB.max}</button>`, pular = `<button type="button" id="vivoPular">Pular ao fim</button>${vel}`;
-  const chave = `${vv.pausa}|${m === 0}|${L.sub}|${G.vel || 1}|${!!disp}`, bar = $("vivoTools");
+  const chave = `${vv.pausa}|${m === 0}|${L.sub}|${G.vel || 1}|${somLigado()}|${!!disp}`, bar = $("vivoTools");
   if (bar.dataset.k !== chave) {
     bar.dataset.k = chave;
     bar.innerHTML = disp ? (vv.pausa ? `<button type="button" class="pri" id="vivoSeguir">Continuar</button>${vel}` : `<button type="button" class="pri" id="vivoDisp">Pular disputa</button>${vel}`)

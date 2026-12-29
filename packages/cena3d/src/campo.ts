@@ -20,6 +20,7 @@ import {APITA, CHAMA, MOSTRA, RECLAMA, alcancar, alturaDe, assentar, deCima, emP
 import type {Veste} from "./opcoes.ts";
 import {NA_ESPERA, SOLTO, andar, criarMemoria, criarPassada, marcha, peNaBola, suavizar, type Corpo as NoChao, type Memoria, type Passada} from "./passada.ts";
 import {giro, lim, mistura, suave, type Postura} from "./postura.ts";
+import type {Barulho} from "./trilha.ts";
 import {BEIRA, QUARTO, encenarTroca, type CenaDaTroca, type Dupla} from "./troca.ts";
 
 export type {CasoNoCampo, TemposDoCaso} from "./jogadas.ts";
@@ -68,6 +69,8 @@ export interface Campo3D {
   cobra(dur: number): void;
   /** o caso em curso: o jogo já parou? Numa expulsão, ele já deixou o campo? (null: nenhum) */
   readonly caso: {parou: boolean; saiu: boolean} | null;
+  /** o que fez barulho desde a última vez (a lista se esvazia): os toques na bola, os chutes, as defesas e os apitos (trilha.ts) */
+  ouvir(): Barulho[];
   /** a bola ainda está no círculo central, à espera da saída */
   readonly noMeio: boolean;
   /** as jogadas e o corpo de cada um, para quem confere os movimentos */
@@ -250,6 +253,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     ocorre(c, tempos) { fimDaTroca(); jogo.ocorre(c, tempos); },
     cobra(dur) { jogo.cobra(dur); },
     get caso() { return jogo.caso && {parou: jogo.caso.parou != null, saiu: jogo.caso.livre != null}; },
+    ouvir() { return jogo.barulhos.splice(0); },
     get noMeio() { return jogo.noMeio; },
     passo(dt) {
       if (!(dt > 0)) return desenha();

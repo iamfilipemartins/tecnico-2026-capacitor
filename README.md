@@ -92,10 +92,10 @@ publicado é sempre público, mas só leva a base fictícia.
 packages/motor/      @jogo/motor: o motor do jogo, sem tela (partida, rodada, partida ao vivo, narrador, tabela,
                      temporada, Copa, mercado, finanças…), o jogo compactado e os testes do motor
 packages/dados/      @jogo/dados: a base fictícia
-packages/cena3d/     @jogo/cena3d: o replay e o campinho em 3D (three.js), o mesmo na versão web e no app
+packages/cena3d/     @jogo/cena3d: o replay e o campinho em 3D (three.js) e os sons da partida, os mesmos na versão web e no app
 apps/mobile/         @jogo/mobile: o app de Android e iOS em React Native (Expo + expo-router): telas, partida ao
                      vivo, Plataforma do app (arquivos, compartilhar, vibrar, tela ligada), tema, fontes
-                     (scripts/fontes.py), ícones (scripts/gerar-icones.mjs), e2e/ (Playwright no export web) e o fluxo Maestro em .maestro/
+                     (scripts/fontes.py), ícones (scripts/gerar-icones.mjs), sons (scripts/sons.mjs), e2e/ (Playwright no export web) e o fluxo Maestro em .maestro/
 apps/web/            @jogo/web: a interface web (telas, partida ao vivo, estilos), jogos salvos, plataforma (web.js
                      para o artefato e o navegador, site.js para a versão web com modo offline) e e2e/ (Playwright)
 scripts/             conferência de nomes reais (a lista fica só como hashes)

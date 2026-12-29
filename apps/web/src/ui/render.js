@@ -13,6 +13,7 @@ import {esc, nomeC, txt} from "@jogo/motor/texto";
 import {pJogo} from "./resumos.js";
 import {pAoVivo, vv} from "./vivo.js";
 import {aquece3D} from "./replay3d.js";
+import {aqueceSom} from "./som.js";
 import {desenharFicha, fv, pMerc} from "./ficha.js";
 import {nomeCurto, pEsc, pTab} from "./painel.js";
 import {pCal} from "./calendario.js";
@@ -52,7 +53,7 @@ export function render() {
   // avisos (começo de temporada, pré-temporada, novidades...) aparecem no topo de qualquer aba da preparação
   if (G.aviso && S.aba !== "jogo") $("painel").insertAdjacentHTML("afterbegin", `<div class="aviso">${esc(G.aviso)}</div>`);
   if (entrou && S.aba === "cal") rolarProx();
-  if (REPLAY_GOL && !G.partida) aquece3D();  // os replays em 3D ficam prontos antes do próximo jogo
+  if (REPLAY_GOL && !G.partida) aquece3D(); aqueceSom();  // os replays em 3D ficam prontos antes do próximo jogo
 }
 // leva o próximo jogo para o meio da tela (o topo e a barra de baixo não cobrem)
 export function rolarProx() {
@@ -100,15 +101,16 @@ export function previa(px) {
 // posição na escalação: o jogador de linha improvisado no gol aparece como G, com a posição de origem embaixo
 export const psHTML = (p, noGol) => noGol ? `<span class="ps imp s-G" title="${esc(p.pos)} improvisado no gol"><b>G</b><small>${esc(p.pos)}</small></span>` : `<span class="ps s-${p.s}">${esc(p.pos)}</span>`;
 // lances em duas colunas (mandante | visitante), com as marcas das escalações
-export function eventos(j) {
+// rever: os lances que se abrem com um toque (lancesDe, em rever.js), só no jogo terminado
+export function eventos(j, rever = []) {
   if (!j.ev.length) return '<p class="muted" style="padding:10px 14px;margin:0">Sem gols nem cartões.</p>';
   const n = {h: 11, a: 11};
   const semTroca = l => new Set((j.L?.[l]?.fora || []).filter(x => x[1] === "les").map(x => x[0]));
   const st = {h: semTroca("h"), a: semTroca("a")};
   const marca = {gol: "⚽", am: '<i class="cartao am" title="amarelo"></i>', vm: '<i class="cartao vm" title="vermelho"></i>', les: "✚", sub: "⇄", gk: "🧤", pp: "❌"};
   const col = {h: [], a: []};
-  for (const [m, t, id, l, seg, tg] of j.ev) {
-    const p = G.P[id];
+  for (const [i, [m, t, id, l, seg, tg]] of j.ev.entries()) {
+    const p = G.P[id], rv = rever.findIndex(x => x.i === i && x.tipo !== "pen");
     const nc = x => esc(x.n.length > 11 ? nomeCurto(x.n) : x.n);
     let nome = nc(p), nota = "";
     if (t === "vm") { n[l]--; nota = `${seg ? "2º amarelo · " : ""}time com ${n[l]}`; }
@@ -121,7 +123,8 @@ export function eventos(j) {
     // ícone e minuto em colunas fixas; o nome aparece inteiro e a observação vem embaixo (na troca: quem entrou e, embaixo, quem saiu)
     const mi = `<span class="m">${m}'</span>`, mk = `<span class="mk">${marca[t]}</span>`;
     const nm = `<span class="nm" title="${(p.n + (nota ? " · " + nota : "")).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}">${nome}${nota ? `<small>${nota}</small>` : ""}</span>`;
-    col[l].push(`<li class="${t}">${l === "h" ? mk + mi + nm : nm + mi + mk}</li>`);
+    const linha = l === "h" ? mk + mi + nm : nm + mi + mk;
+    col[l].push(rv < 0 ? `<li class="${t}">${linha}</li>` : `<li class="${t} rv"><button type="button" data-rv="${rv}" aria-label="Rever: ${m} minutos, ${t === "gol" ? "gol" : "pênalti perdido"} de ${esc(p.n)}">${linha}</button></li>`);
   }
   const ul = l => `<ul class="${l}">${col[l].join("") || '<li class="vazio">—</li>'}</ul>`;
   return `<div class="ev2">${ul("h")}${ul("a")}</div>`;

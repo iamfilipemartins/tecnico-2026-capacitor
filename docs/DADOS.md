@@ -236,6 +236,10 @@ Uma frase nova de gol no narrador pede a sua jogada em `JOGADAS`, na mesma posi�
 que as duas listas têm o mesmo tamanho, que a jogada combina com a frase (cabeçada, escanteio, lado do campo, saída do
 goleiro...) e que todo roteiro fecha (ninguém sai do campo ou se teletransporta, a bola termina na rede).
 
+Depois do jogo, os gols, os pênaltis perdidos e as cobranças do seu time e do adversário podem ser vistos de novo, pelo botão embaixo do
+placar ou tocando no gol da lista (`rever.ts` no motor; `apps/web/src/ui/rever.js` e `apps/mobile/src/telas/rodada/Rever.tsx`). Também só
+com `replayGol`. O som da partida não depende dela: sem o campinho e as cenas, ficam a torcida, os apitos e os gols.
+
 ### Outro nome para o jogo
 
 O nome também pode vir da base, em `NOMES.jogo` (todos os campos são opcionais):

@@ -1,10 +1,13 @@
 // As regras do jogo em tópicos (título e itens), mostradas antes do primeiro jogo e na aba Carreira, na versão web e no app
 import {FINAL_COPA, NOMES} from "@dados";
-import {ACESSO_QUEDA, ANO0, CLUBES, PRE_TEMPORADA} from "./data/base.ts";
+import {MIN_MS} from "./aovivo.ts";
+import {ACESSO_QUEDA, ANO0, CLUBES, PRE_TEMPORADA, REPLAY_GOL} from "./data/base.ts";
 import {MOT} from "./engine/nucleo.ts";
 
 // base com clubes na Série C: os 4 últimos da B passam uma temporada fora das competições
 const SERIE_C = Object.values(CLUBES).some(c => c.d === "C");
+// quanto dura um minuto de jogo em 1x, 2x ou 4x: "0,6", "0,3", "0,15"
+const minuto = (vel: number) => String(MIN_MS / vel / 1000).replace(".", ",");
 
 // regras do jogo em tópicos: na tela antes do primeiro jogo e na aba Carreira
 export const REGRAS: [string, string[]][] = [
@@ -15,12 +18,20 @@ export const REGRAS: [string, string[]][] = [
     "Suspensos e lesionados ficam de fora sozinhos.",
     "A prévia do jogo mostra as chances de vitória, empate e derrota e compara seu ataque e sua defesa com os do adversário."]],
   ["A partida", [
-    "Toque em Jogar rodada: o jogo passa ao vivo, cada minuto em 0,25 s, junto com todos os jogos das Séries A e B.",
+    "Toque em Jogar rodada: o jogo passa ao vivo, junto com todos os jogos das Séries A e B.",
+    `O botão 1x, 2x ou 4x muda a velocidade: cada minuto de jogo dura ${minuto(1)} s em 1x, ${minuto(2)} s em 2x e ${minuto(4)} s em 4x.`,
     "Durante a partida as abas somem; no apito final, toque em Siga para a próxima rodada.",
     "Dá para pausar a qualquer momento ou pular direto para o fim; no intervalo o jogo para sozinho.",
+    "O botão do alto-falante, ao lado da velocidade, liga e desliga o som; a mesma opção fica na aba Carreira e vale para este aparelho.",
     "Desgaste físico: quem está em campo perde fôlego ao longo do jogo e, cansado, rende menos: uns 10 a 13% no fim do jogo para quem jogou os 90 minutos. No intervalo recupera um pouco, e quem entra vem descansado.",
     "O meio-campo cansa mais rápido e a defesa, mais devagar. Ataque total cansa mais (uns 14 a 16% a menos no fim); retranca e posse de bola, menos. Trocar quem está cansado devolve força ao time: no fim do jogo, um reserva descansado uns 8 a 10 pontos mais fraco já rende tanto quanto o titular cansado. A barra sob o nome, na escalação do jogo, mostra o fôlego de cada um; no painel de trocas, cada reserva mostra quanto o ataque e a defesa mudam se ele entrar naquele minuto.",
     `Jogar em casa ajuda, e quanto ajuda varia por clube: ${NOMES.txt.mando}`]],
+  ...(REPLAY_GOL ? [["Campinho e replays", [
+    "O campinho embaixo do placar mostra os 22 em campo e quem tem a bola. As jogadas entre os lances são ilustrativas: quem decide o jogo é a força dos times.",
+    "Em 1x e 2x, o relógio espera a saída de bola no começo de cada tempo e depois de cada gol, e para nas substituições, nos cartões e nas lesões. Depois de um cartão, o jogo recomeça com a cobrança; o expulso deixa o campo antes.",
+    "Os gols passam em replay, na hora em que acontecem; as grandes chances perdidas também, se você quiser. Um toque na cena pula. Em 4x as cenas não aparecem, e o jogo quase não para.",
+    "Na aba Carreira, em Replay e Campinho ao vivo, dá para escolher o que aparece.",
+    "Depois do apito final, o botão Rever, embaixo do placar, mostra de novo os gols, os pênaltis perdidos e as cobranças da disputa do seu jogo, mesmo que você tenha pulado para o fim."]] as [string, string[]]] : []),
   ["Estratégia", [
     "Na Escalação, escolha a estratégia: equilibrado, ataque total, retranca ou posse de bola. A prévia mostra como ela muda as chances do jogo.",
     "Ataque total: jogo mais aberto, com uns 30% mais gols a favor e 20% mais contra, e o time cansa mais rápido. Contra um time mais forte, a defesa fica exposta: quanto maior a diferença, mais gols sofridos (até 50% a mais); contra os fortes, retranca e posse costumam render mais pontos. Com jogador a mais, sobra gente na cobertura e o contra-ataque deles assusta menos.",
@@ -90,8 +101,7 @@ export const REGRAS: [string, string[]][] = [
     "Cada jogador que entra em campo recebe uma nota de 0 a 10: resultado, gols, assistências, cartões, pênaltis, chances perdidas, defesas e jogo sem sofrer gol. A maior nota é o craque do jogo.",
     "A nota mexe um pouco na fase do jogador, e a média no campeonato aparece no elenco e na aba Tabela.",
     "No fim de cada rodada saem as manchetes: o seu time, liderança, goleadas, sequências, zona de rebaixamento e artilharia.",
-    "No fim da temporada: craque, revelação (até 21 anos), artilheiro, garçom e a seleção do campeonato de cada série. Na Carreira fica o histórico do clube, com os títulos e os maiores artilheiros.",
-    "Durante o jogo, o botão 1x, 2x ou 4x muda a velocidade."]],
+    "No fim da temporada: craque, revelação (até 21 anos), artilheiro, garçom e a seleção do campeonato de cada série. Na Carreira fica o histórico do clube, com os títulos e os maiores artilheiros."]],
   ["Fim da temporada", [
     "São 38 rodadas, todos contra todos em turno e returno.",
     "Os 4 últimos da Série A caem para a B.",
@@ -113,8 +123,8 @@ export const REGRAS: [string, string[]][] = [
     "Manutenção das estruturas: centro de treinamento, estádio e categoria de base passam por manutenção a cada 3 temporadas, em rodízio (uma por temporada), paga no começo da temporada. Custa mais nos clubes grandes e 40% menos na Série B. As próximas aparecem na aba Mercado.",
     "Investimentos no clube (aba Mercado, Investir no clube): ampliar o estádio de 5.000 em 5.000 lugares, até 100.000 (R$ 2 mi por mil lugares, pronto no começo da próxima temporada; feito na pré-temporada, vale já para a rodada 1; cada mil lugares a mais custa R$ 80 mil por temporada, e a manutenção do estádio cresce com ele); categoria de base, 5 níveis (jovens com mais força e potencial, mais joias e, a partir do nível 3, um jovem a mais por ano); comissão técnica, 5 níveis (a cada nível, 4% menos cansaço no jogo, 6% menos desgaste em semana de dois jogos, 7% menos lesões e 6% menos tempo de recuperação). Cada nível custa mais e aumenta os custos do clube por temporada. Os clubes da IA com caixa sobrando também investem e fazem contratações de peso: um craque que entre no time titular, uma por janela.",
     "Os clubes da IA com muito caixa (mais de 1,5 temporada de receita) investem parte do excesso em obras e na base, e por isso o dinheiro não se acumula sem limite.",
-    "Patrocínio: a cada temporada chegam 4 ofertas, que crescem com a força do time titular (força 70: uns R$ 6 mi; 80: uns R$ 15 mi; 87: perto de R$ 30 mi). Uma é só valor fixo; outra tem um fixo menor e bônus por meta (4 primeiros, 10 primeiros, não cair ou subir); a terceira tem um fixo menor e bônus por vitória no campeonato.",
-    `O patrocínio é escolhido na aba Mercado, da pré-temporada até a rodada 1, entre quatro propostas: sempre uma de valor fixo e mais três de tipos sorteados a cada ano. Os tipos: meta no campeonato, bônus por vitória, por gol, por fase vencida na ${NOMES.copa}, pelo título, luvas pagas na assinatura ou contrato de duas temporadas com o valor travado.`,
+    `Patrocínio: a cada temporada chegam quatro propostas, escolhidas na aba Mercado da pré-temporada até a rodada 1: sempre uma de valor fixo e mais três de tipos sorteados. Os tipos: meta no campeonato, bônus por vitória, por gol, por fase vencida na ${NOMES.copa}, pelo título, luvas pagas na assinatura ou contrato de duas temporadas com o valor travado.`,
+    "O valor do patrocínio cresce com a força do time titular (força 70: uns R$ 6 mi; 80: uns R$ 15 mi; 87: perto de R$ 30 mi). As propostas com bônus têm uma parte fixa menor.",
     "O mercado de patrocínio sobe ou desce de um ano para o outro (até uns 20%), e as condições de cada proposta também mudam: o contrato mais vantajoso muda de temporada para temporada. Reforçar o time antes de assinar aumenta as ofertas. Sem escolha, fica a oferta de valor fixo.",
     "Bilheteria: o público acompanha o momento do time nos últimos 5 jogos. Quem briga pelo título, pelos 4 primeiros (na Série B, pelo acesso) ou contra o rebaixamento enche o estádio mesmo em má fase; quem não briga por mais nada perde público a partir da metade do campeonato. Clássicos, Copa e playoff atraem mais gente.",
     "O público varia bastante de jogo para jogo e cresce com adversário de torcida grande. Em clássico, o estádio lota quase sempre, em qualquer momento do time.",

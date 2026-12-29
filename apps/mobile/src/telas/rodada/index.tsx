@@ -2,10 +2,11 @@
 // da temporada no fim dela, o placar do seu jogo com os lances, as estatísticas, o público e o craque, o playoff, as
 // escalações com as notas, as manchetes e os resultados da rodada (e da Copa). Sem o seu time (Copa assistida, final), só
 // os resultados. Versão web: pJogo em resumos.js
-import {useEffect} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {StyleSheet, Text, View} from "react-native";
 import {meuJogo} from "@jogo/motor/consultas";
 import {divDe} from "@jogo/motor/engine/temporada";
+import {lancesParaRever} from "@jogo/motor/rever";
 import type {Jogo} from "@jogo/motor/tipos";
 import {Aviso, Cartao, Placar, T} from "../../componentes";
 import {useJogo} from "../../jogo";
@@ -16,6 +17,7 @@ import {Craque, Estatisticas, Publico} from "./Estatisticas";
 import {Eventos} from "./Eventos";
 import {Narrados} from "./Narrados";
 import {Resultados} from "./Resultados";
+import {BotaoRever, Rever} from "./Rever";
 import type {LinhaRes} from "./logica";
 import {Playoff, ResumoTemporada} from "./Temporada";
 import {prepara3D} from "../aovivo/Replay3D";
@@ -51,6 +53,8 @@ function Rodada({G}: {G: Jogo}) {
 export function TelaRodada() {
   useEffect(prepara3D, []);  // os replays em 3D ficam prontos antes do próximo jogo
   const G = useJogo()!, meu = meuJogo(G);  // a casca só abre a tela com o jogo aberto
+  // os lances do seu jogo para rever, e qual deles está na janela (null: fechada)
+  const lances = useMemo(() => lancesParaRever(G, meu), [G, meu]), [rever, setRever] = useState<number | null>(null);
   return (
     // a casca tem 16 em cima; a versão web, 4: cada bloco usa a margem dela
     <View style={{marginTop: -12}}>
@@ -61,11 +65,13 @@ export function TelaRodada() {
         <Bloco>
           <Placar testID="rodada-placar" h={meu.h} a={meu.a} rot={G.ult!.rot + (meu.cl ? ` · ${meu.cl}` : "")} gh={meu.gh} ga={meu.ga}
             estado={meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined}>
-            <Eventos G={G} j={meu} />
+            <BotaoRever l={lances} aoAbrir={setRever} />
+            <Eventos G={G} j={meu} rever={lances} aoRever={setRever} />
             <Estatisticas j={meu} />
             <Publico j={meu} />
             <Craque G={G} j={meu} />
           </Placar>
+          <Rever G={G} j={meu} l={lances} k={rever} rot={G.ult!.rot + (meu.cl ? ` · ${meu.cl}` : "")} mudar={setRever} />
         </Bloco>
       ) : null}
       <Playoff G={G} />

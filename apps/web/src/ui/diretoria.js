@@ -14,6 +14,7 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {temporadaTela, textoSerieCInicio} from "@jogo/motor/consultas";
 import {linhasTopo} from "./render.js";
 import {regrasHTML} from "./regras.js";
+import {somLigado, temSom} from "./som.js";
 import {colarCodigo, conta, destaquesTime, historicoHTML} from "./painel.js";
 import {campanhaHTML} from "./campanha.js";
 import {listaHTML, listaJogos} from "../save/jogos-salvos.js";
@@ -57,6 +58,7 @@ export function pDem() {
 }
 
 // a cena do gol na partida ao vivo: em todos os gols, só nos do seu time ou em nenhum (a base diz se o jogo tem replay)
+const opcaoSom = () => temSom ? `<label class="orep"><span>Som</span><select id="somSel"><option value="1"${somLigado() ? " selected" : ""}>Ligado</option><option value="0"${somLigado() ? "" : " selected"}>Desligado</option></select></label><p class="muted" style="margin:0">A torcida, a bola e o apito durante a partida ao vivo. Vale para este aparelho; na partida, o botão do alto-falante faz o mesmo.</p>` : "";
 const opcaoReplay = () => REPLAY_GOL ? `<label class="orep"><span>Replay</span><select id="repSel">${ORDEM_REPLAYS.map(k => `<option value="${k}"${(G.rep || 0) === k ? " selected" : ""}>${REPLAYS[k]}</option>`).join("")}</select></label><p class="muted" style="margin:0">A jogada do gol, com as camisas no campinho, durante a partida ao vivo; com as grandes chances, também a defesa do goleiro, a bola na trave, a chance perdida e a bola tirada em cima da linha. Um toque na cena pula; na velocidade 4x ela não aparece.</p><label class="orep"><span>Campinho ao vivo</span><select id="campoSel"><option value="1"${G.semCampo ? "" : " selected"}>Ligado</option><option value="0"${G.semCampo ? " selected" : ""}>Desligado</option></select></label><p class="muted" style="margin:0">O campo inteiro abaixo do placar, com os 22 em campo, a bola e os cartões, lesões e trocas do momento. Mostra quem tem a posse e quem pressiona; os lances entre os gols são ilustrativos.</p>` : "";
 
 export function pCar() {
@@ -69,7 +71,7 @@ export function pCar() {
   h += `<section class="sec card opc"><h2>Opções</h2><div class="opc-a"><p class="cid">Carreira <b>${esc(G.cid || "")}</b></p><p class="muted" id="stSalvo" role="status" style="margin:4px 0 0">${esc(S.statusSalvo)}</p>
   <div class="tools"><button type="button" class="pri" id="salvarJogo">Salvar jogo</button><button type="button" id="abrirLista" aria-expanded="${S.listaVis}">Abrir jogo salvo</button><button type="button" id="trocar">Novo jogo / trocar de clube</button></div>
   <p class="muted" style="margin:0">Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “${esc(JOGO.arquivo)} ${esc(G.cid || "")}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</p>
-  <p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${S.listaVis ? listaHTML() : ""}</div><div class="opc-b">${opcaoReplay()}
+  <p id="jogoMsg" class="muted" role="status" style="margin:0"></p>${S.listaVis ? listaHTML() : ""}</div><div class="opc-b">${opcaoSom()}${opcaoReplay()}
   <details><summary>Usar um código em vez do arquivo</summary><p class="muted" style="margin:0 0 8px">O código é um texto longo: copie tudo, sem cortar, e cole na outra versão.</p>
     <div class="tools"><button type="button" id="expGerar">Gerar código do jogo</button><button type="button" id="expCopiar" disabled>Copiar código</button></div>
     <textarea id="expTxt" readonly spellcheck="false" placeholder="O código aparece aqui."></textarea>

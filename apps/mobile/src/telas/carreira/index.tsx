@@ -18,7 +18,8 @@ import {confTxt, posAtual} from "@jogo/motor/engine/diretoria";
 import {conta, temporadaTela} from "@jogo/motor/consultas";
 import {nomeC} from "@jogo/motor/texto";
 import type {Jogo, Sigla} from "@jogo/motor/tipos";
-import {agir, depoisDeDesenhar, useJogo} from "../../jogo";
+import {agir, avisar, depoisDeDesenhar, useJogo} from "../../jogo";
+import {ligaSom, somLigado} from "../../plataforma/som";
 import {UI, abaPadrao, limpar} from "../../ui";
 import {useRolagem} from "../../rolagem";
 import {JOGO} from "../../marca";
@@ -251,6 +252,11 @@ function Opcoes({G}: {G: Jogo}) {
       <T muted>Salvar jogo guarda esta carreira na lista de jogos salvos e no arquivo “{JOGO.arquivo} {G.cid || ""}.json” do aparelho (para abrir na outra versão ou em outro aparelho); salvar de novo substitui os dois. O botão com o disquete, ao lado do Jogar, faz o mesmo de qualquer aba. Abrir outro jogo ou começar um novo guarda antes o atual na lista.</T>
       <Recado />
       {SV.lista ? <View ref={lista} collapsable={false}><ListaJogos aoAbrir={aoAbrir} /></View> : null}
+      <View style={{marginTop: 16, gap: 4}}>
+        <T v="peq" tam={14} peso={600} muted>Som</T>
+        <Seletor<number> testID="car-som" rotulo="Som" valor={somLigado() ? 1 : 0} opcoes={[{v: 1, rot: "Ligado"}, {v: 0, rot: "Desligado"}]} aoMudar={v => { ligaSom(v === 1); avisar(); }} />
+        <T muted style={{marginTop: 4}}>A torcida, a bola e o apito durante a partida ao vivo. Vale para este aparelho; na partida, o botão do alto-falante faz o mesmo.</T>
+      </View>
       {REPLAY_GOL ? (
         <View style={{marginTop: 16, gap: 4}}>
           <T v="peq" tam={14} peso={600} muted>Replay</T>

@@ -15,6 +15,7 @@ import {$, camisa, camisaGoleiro, kitNoJogo, sw, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, placar, psHTML} from "./render.js";
 import {eventosNarrados} from "./narrador.js";
+import {lancesDe, reverHTML} from "./rever.js";
 import {meuJogo} from "./regras.js";
 import {balancoHTML, mi} from "./mercado.js";
 import {conta, nomeCurto, pubHTML} from "./painel.js";
@@ -208,7 +209,7 @@ export function pJogo() {
   const topoJogo = (meu ? eventosNarrados(meu) : "") + (G.fase === "fim" && G.resumo ? resumoHTML() : "");
   if (!meu) h += topoJogo;
   if (meu) {
-    h += `<div class="vgrade">${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "h")}</aside>` : ""}<div class="vmeio">${topoJogo}<section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${eventos(meu)}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section></div>${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "a")}</aside>` : ""}</div>`;
+    h += `<div class="vgrade">${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "h")}</aside>` : ""}<div class="vmeio">${topoJogo}<section class="bloco sec"><div class="placar">${placar(meu.h, meu.a, G.ult.rot + (meu.cl ? ` · ${meu.cl}` : ""), meu.gh, meu.ga, meu.pen ? `pên. ${meu.pen.h} × ${meu.pen.a}` : undefined)}${reverHTML(meu)}${eventos(meu, lancesDe(meu))}${estatHTML(meu)}${pubHTML(meu)}${craqueHTML(meu)}</div></section></div>${meu.L ? `<aside class="vlado">${escalacoesHTML(meu, "a")}</aside>` : ""}</div>`;
   }
   h += poHTML();
   if (meu && meu.L) h += `<section class="bloco sec vesc"><h2>Escalações</h2>${escalacoesHTML(meu)}</section>`;

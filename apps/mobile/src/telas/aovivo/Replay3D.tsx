@@ -42,9 +42,9 @@ export function rendererDo(gl: ExpoWebGLRenderingContext): WebGLRenderer {
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
 const PASSO = 80;
 /** tempo: o da cena (0 a 1), que esta tela move e o grito acompanha */
-interface Props {G: Jogo; rep: CenaNaTela; tempo: Animated.Value; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void}
+interface Props {G: Jogo; rep: CenaNaTela; tempo: Animated.Value; larg: number; alt: number; numeros: Record<string, number>; nomes: Record<string, string>; aoFalhar: () => void; /** a cena chegou a t (0 a 1) */ aoPasso?: (t: number) => void}
 
-export function Quadro3D({G, rep, tempo, larg, alt, numeros, nomes, aoFalhar}: Props) {
+export function Quadro3D({G, rep, tempo, larg, alt, numeros, nomes, aoFalhar, aoPasso}: Props) {
   const {rot, dur} = rep, vivo = useRef(true), laco = useRef(0), solta = useRef<(() => void) | null>(null);
   const [lugares] = useState(() => Object.keys(nomes).map(k => ({k, p: new Animated.ValueXY({x: -999, y: 0}), o: new Animated.Value(0)})));
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; cancelAnimationFrame(laco.current); solta.current?.(); solta.current = null; }; }, []);
@@ -65,7 +65,7 @@ export function Quadro3D({G, rep, tempo, larg, alt, numeros, nomes, aoFalhar}: P
       if (!vivo.current) return;
       const agora = performance.now(), liso = compassa(quando), passo = n++ < 2 ? 0 : Math.min(PASSO, liso);
       ms = Math.min(dur, ms + passo); if (n <= 2) atrasarFesta(vv, rep, agora - antes, agora); else if (liso > passo) atrasarFesta(vv, rep, liso - passo, agora); antes = agora;
-      const t = ms / dur; tempo.setValue(t);
+      const t = ms / dur; tempo.setValue(t); aoPasso?.(t);
       try { cena.ir(t); ren.render(cena.cena, cena.camera); gl.endFrameEXP(); } catch { desiste(); return; }
       // os nomes acompanham as cabeças; depois do lance, saem para dar lugar ao grito
       for (const l of lugares) { const p = t < rot.tGol + 250 / dur ? cena.nome(l.k) : null; l.o.setValue(p ? 1 : 0); if (p) l.p.setValue({x: p[0] * larg - 80, y: p[1] * alt - 20}); }

@@ -16,6 +16,8 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 ├─ narrador.ts           o narrador do seu jogo: textos, comentários de cada lance e o registro (P.narr), sem HTML de tela
 ├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
 ├─ consultas.ts          o que as telas (web e app) leem do jogo: agenda do clube, formatos, notas, potencial, capitão
+├─ rever.ts              os lances do seu jogo que se revêm depois do apito final, e a cena de cada um
+├─ rotulos.ts            os textos em volta da cena de um lance: quem é o autor, os nomes, o rodapé e o grito
 ├─ camisa.ts             as camisas, iguais em todas as telas: cores, corte da gola, escudo, cor do número, e as formas em SVG
 ├─ letras.ts             os números e as letras das camisas, em contornos
 ├─ regras.ts             o texto das regras que o jogador lê (antes do primeiro jogo e na aba Carreira)
@@ -46,6 +48,8 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
 ├─ campo.ts              o campinho ao vivo: o desenho dos 22, do árbitro, da bola e do radar, e a câmera
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
+├─ sons.ts               os sons da partida, criados por conta: a torcida, o gol, o "uuh", o toque, o chute, a luva, a trave e o apito
+├─ trilha.ts             o que se ouve, quando e em que volume: no campinho, numa cena e no relógio (sem 3D e sem tela)
 ├─ troca.ts              a cena da substituição: a placa, quem sai, quem entra e o quarto árbitro
 ├─ arena.ts              o que há em volta do campo: a grama, as placas, os bancos, a arquibancada; e o radar
 ├─ cena.ts               o campo, os jogadores, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
@@ -60,7 +64,7 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app de
 ├─ app/                  rotas: _layout (fontes, jogo salvo), index (escolha do clube), regras, jogo (cabeçalho, abas, barra)
 ├─ src/motor.ts          importa o motor na ordem da versão web
 ├─ src/jogo.ts           o jogo aberto para as telas: useJogo (contador de versão), agir (comando + salvar)
-├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar
+├─ src/plataforma/       a Plataforma do app: arquivos do app (expo-file-system), compartilhar, tela ligada, vibrar; som.ts toca os sons (expo-audio)
 ├─ src/ui.ts             estado da tela que passa de uma aba a outra (aba aberta, série da Tabela, ficha do jogador)
 ├─ src/telas/            uma pasta por aba (escalacao, calendario, mercado, tabela, carreira, rodada) e as regras
 ├─ src/telas/aovivo/     a partida ao vivo: relógio (relogio.ts chama passo() do motor), placar, narrador,
@@ -71,7 +75,8 @@ apps/mobile/             @jogo/mobile (TypeScript, Expo + expo-router): o app de
 ├─ src/linhas.ts         linhas de lista que só redesenham quando o que mostram muda (ao vivo e Mercado)
 ├─ src/aosPoucos.ts      listas longas abertas aos poucos: primeiro o que cabe na tela, o resto logo depois
 ├─ assets/fontes/        Archivo (largura 92%) e Big Shoulders em arquivos estáticos (scripts/fontes.py)
-├─ e2e/                  Playwright no export web do app: uma carreira do começo, a partida ao vivo, a paridade
+├─ assets/som/           os sons da partida em .wav, gravados por scripts/sons.mjs a partir de packages/cena3d/src/sons.ts
+├─ e2e/                  Playwright no export web do app: uma carreira do começo, a partida ao vivo, o som, a paridade
 │                        com a versão web e o axe (acessibilidade) nas telas
 └─ .maestro/             fluxo de ponta a ponta no emulador Android
 ```
@@ -103,6 +108,13 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   card no alto do jogo (`cartaoNarrador`) e o registro do seu jogo (`P.narr`, até onde já foi em `P.nst`), que aparece
   nos eventos depois do jogo. Na web, `ui/vivo.js` desenha e guarda os timers, `ui/narrador.js` transforma o
   comentário em HTML, `ui/painel.js` desenha o placar do jogo e `acoes.js` liga os botões às funções do motor.
+- **Som da partida.** Nenhum som é gravação: `sons.ts` cria cada um, sempre igual, com um acaso próprio. O campinho anota o que fez barulho
+  em cada quadro (`campo.ouvir()`), as cenas têm os instantes no roteiro (`daCena`) e o relógio diz os apitos (`doPasso`); `trilha.ts` traduz
+  tudo em sons e volumes, e a tela só toca. Nada disso sorteia nem muda o jogo. Na web, `ui/som.js` cria os sons na hora (Web Audio); o app
+  toca os arquivos de `assets/som` (`plataforma/som.ts`). Depois de mudar `sons.ts`, rode `node apps/mobile/scripts/sons.mjs`: o teste
+  `sons.test.js` falha se os arquivos ficam para trás. A escolha de ligar ou desligar fica no aparelho (`<id>-som`), e não no jogo salvo.
+- **Rever os lances.** `lancesParaRever(G, j)` lista os gols, os pênaltis perdidos e as cobranças do seu último jogo, e `cenaParaRever` devolve
+  a cena: a que passou ao vivo, se o jogo ainda está na memória (`guardarCena`), ou uma refeita com o mesmo autor, passe e tipo de jogada.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
   `G.P` inteiro. Quem muda o clube de um jogador (`p.c = ...`) chama `mudouElenco()` logo em seguida; jogador novo
   em `G.P` e um `G.P` novo já invalidam o índice sozinhos. A lista devolvida é só para leitura (`elenco` devolve

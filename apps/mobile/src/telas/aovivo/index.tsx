@@ -23,7 +23,7 @@ import {Resultados} from "../rodada/Resultados";
 import {mil} from "../rodada/logica";
 import {vv} from "./estado";
 import {Disputa, EstVivo, Narrador, Relogio} from "./Pecas";
-import {abrirNaTela, andando, iniciarRelogio, rolarTrocas} from "./relogio";
+import {abrirNaTela, ajustaFundo, andando, iniciarRelogio, ouvir, rolarTrocas} from "./relogio";
 import {PainelTrocas} from "./Trocas";
 import {Replay} from "./Replay";
 import {preparaPartida} from "./Replay3D";
@@ -51,6 +51,9 @@ function Estadio({P}: {P: Partida}) {
 function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
   useEffect(() => preparaPartida(G, P), [G, P]);
+  // o som: esta é a tela que se ouve, e a torcida acompanha cada mudança dela
+  useEffect(() => { ouvir(true); return () => ouvir(false); }, []);
+  useEffect(() => { ajustaFundo(); });
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
   const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
   // Pt: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver

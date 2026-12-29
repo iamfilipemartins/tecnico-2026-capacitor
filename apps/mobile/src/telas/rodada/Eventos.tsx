@@ -2,7 +2,8 @@
 // trocas, goleiro improvisado e pênalti perdido. Serve ao fim da rodada e ao jogo ao vivo (fase 4).
 // Versão web: eventos() em render.js e .ev2 em 03-partida.css e 07-jogo.css
 import type {ReactNode} from "react";
-import {StyleSheet, Text, View} from "react-native";
+import {Pressable, StyleSheet, Text, View} from "react-native";
+import type {LanceRever} from "@jogo/motor/rever";
 import type {Jogo, Lado, TipoEvento} from "@jogo/motor/tipos";
 import {T, comAlfa} from "../../componentes";
 import {texto, useCores, useTinta} from "../../tema";
@@ -40,24 +41,31 @@ function linhas(G: Jogo, j: JogoBase, cor: {win: string; loss: string; muted: st
   return col;
 }
 
-export function Eventos({G, j}: {G: Jogo; j: JogoBase}) {
+/** rever: os lances que se abrem com um toque (só no jogo terminado); aoRever recebe a posição do lance nessa lista */
+export function Eventos({G, j, rever, aoRever}: {G: Jogo; j: JogoBase; rever?: LanceRever[]; aoRever?: (k: number) => void}) {
   const c = useCores(), t = useTinta(), guarda = useLinhasGuardadas();  // ao vivo, os lances que já estavam não redesenham
   if (!j.ev.length) return <T v="peq" tam={15} muted style={estilos.nada}>Sem gols nem cartões.</T>;
   const col = linhas(G, j, {win: c.win, loss: c.loss, muted: t.muted, line: t.line}), fio = comAlfa(t.line, 0.6);
   const coluna = (l: Lado) => (
     <View style={[estilos.ul, l === "a" && {borderLeftWidth: 1, borderLeftColor: t.line}]}>
       {col[l].length ? col[l].map((x, i) => {
+        const ver = rever?.findIndex(r => r.i === x.k && r.tipo !== "pen") ?? -1;
         const mk = <View style={estilos.mk}>{x.t === "am" || x.t === "vm" ? <Cartaozinho cor={x.t} style={{marginTop: 3}} /> : <Text maxFontSizeMultiplier={1.3} style={[estilos.mkTxt, {color: t.muted}]}>{MARCA[x.t]}</Text>}</View>;
         const mi = <Text maxFontSizeMultiplier={1.3} style={[estilos.m, {color: t.muted}, l === "a" && {textAlign: "right"}]}>{x.m}'</Text>;
         const nm = (
           <View style={estilos.nm}>
-            <Text maxFontSizeMultiplier={1.3} style={[estilos.nmTxt, {color: t.ink}, x.t === "gol" && {fontFamily: texto(700)}, l === "a" && {textAlign: "right"}]} numberOfLines={1}>{x.nome}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[estilos.nmTxt, {color: t.ink}, x.t === "gol" && {fontFamily: texto(700)}, l === "a" && {textAlign: "right"}]} numberOfLines={1}>{x.nome}{ver < 0 ? null : <Text style={[estilos.ver, {color: c.win}]}>{"\u2002▶"}</Text>}</Text>
             {x.nota ? <Text maxFontSizeMultiplier={1.3} style={[estilos.nota, {color: x.t === "sub" ? t.ink : t.muted}, l === "a" && {textAlign: "right"}]}>{x.nota}</Text> : null}
           </View>
         );
+        const dentro = l === "h" ? <>{mk}{mi}{nm}</> : <>{nm}{mi}{mk}</>;
+        if (ver >= 0) return (
+          <Pressable key={x.k} testID={`rever-${ver}`} accessibilityRole="button" accessibilityLabel={`Rever: ${x.leitura}`} onPress={() => aoRever?.(ver)}
+            style={({pressed}) => [estilos.li, estilos.toca, i > 0 && {borderTopWidth: 1, borderTopColor: fio}, pressed && {backgroundColor: fio}]}>{dentro}</Pressable>
+        );
         return guarda(`${x.k}`, [x.leitura, l, i > 0, t.ink, t.muted, t.line, c], (
           <View key={x.k} accessible accessibilityLabel={x.leitura} style={[estilos.li, i > 0 && {borderTopWidth: 1, borderTopColor: fio}]}>
-            {l === "h" ? <>{mk}{mi}{nm}</> : <>{nm}{mi}{mk}</>}
+            {dentro}
           </View>
         ));
       }) : <View style={estilos.vazio}><T v="peq" tam={14} muted>—</T></View>}
@@ -70,6 +78,8 @@ const estilos = StyleSheet.create({
   ev2: {flexDirection: "row", borderTopWidth: 1},
   ul: {flex: 1, minWidth: 0, paddingVertical: 2},
   li: {flexDirection: "row", alignItems: "flex-start", gap: 6, paddingVertical: 6, paddingHorizontal: 10},
+  toca: {minHeight: 44},
+  ver: {fontFamily: texto(400), fontSize: 9},
   mk: {width: 16, alignItems: "center"},
   mkTxt: {fontSize: 13.5, lineHeight: 17.5, textAlign: "center"},
   m: {width: 27, fontFamily: texto(400), fontSize: 12, lineHeight: 17.5, fontVariant: ["tabular-nums"]},

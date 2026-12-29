@@ -3,10 +3,12 @@
 // sozinha entre um quadro do motor e outro; ela só anda com a bola rolando (ou numa substituição, ou levando a bola até o começo
 // da cena de um lance), e para na pausa, com o campinho escondido ou fora da tela.
 import {compasso} from "@jogo/cena3d/compasso";
+import {doCampo} from "@jogo/cena3d/trilha";
 import {pecas3D, tem3D} from "./replay3d.js";
+import {ajustaFundo, somDoJogo} from "./vivo.js";
 
 const PROP = 106 / 70;
-let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, nitidez = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, cartao = null, conta = null, rapidez = 1;
+let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, nitidez = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, cartao = null, conta = null, rapidez = 1, perigo = false, ouvidos = 0;
 /** há 3D e o aparelho acompanha o campinho */
 export const pode3D = () => tem3D() && !lerdo;
 /** o campinho em 3D já mostra esta partida em raiz */
@@ -18,6 +20,8 @@ const naTela = () => !!campo && !!el?.isConnected && !el.hidden && noCampo3D(el)
 export const ondeEstao = () => naTela() ? new Map([...campo.jogo.gente.values()].map(g => [g.id, [g.x, g.z]])) : null;
 /** a bola ainda está no círculo central, à espera da saída? (null: o campinho em 3D não está na tela, ou está parado) */
 export const noMeio = () => naTela() && laco ? campo.noMeio : null;
+/** o ataque está perto do gol? (null: o campinho em 3D não está na tela) */
+export const perigoNoCampo = () => naTela() ? campo.jogo.perigo : null;
 /** mostra a partida P do jogo G em raiz. quadros: os do minuto, na ordem (nenhum: o minuto já está na tela); rola: a cena anda; parada:
  *  a das substituições (a do motor: t0, dur e duplas), ou null; deixa: a que leva a bola até a cena de um lance (a do motor), ou
  *  null, com o que chamar quando a bola chega (chegou) e na bola parada, para dizer qual é (avisa); caso: o cartão ou a lesão em curso
@@ -55,6 +59,8 @@ function anda(quando) {
   if (!campo || !el.isConnected || el.hidden || !noCampo3D(el)) return;
   const agora = performance.now(), foi = agora - conta, d = campo.deixa; conta = agora;
   campo.passo(Math.min(0.06, passo(quando) / 1000) * (campo.trocando ? 1 : d && leva ? leva.ritmo : rapidez)); desenha();
+  // os toques na bola, os chutes, as defesas e os apitos deste quadro
+  { const l = campo.ouvir(); if (l.length) somDoJogo(l.map(b => doCampo(partida, b, ouvidos++))); if (perigo !== campo.jogo.perigo) { perigo = campo.jogo.perigo; ajustaFundo(); } }
   if (cartao?.houve && campo.caso?.parou) { const f = cartao.houve; cartao.houve = null; f(); if (!campo) return; }
   if (cartao?.saiu && campo.caso?.saiu) { const f = cartao.saiu; cartao.saiu = null; f(); if (!campo) return; }
   if (cartao?.cobrou && !campo.caso) { const f = cartao.cobrou; cartao.cobrou = null; f(); if (!campo) return; }

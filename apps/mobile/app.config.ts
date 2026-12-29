@@ -47,7 +47,9 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     ["expo-splash-screen", {backgroundColor: VERDE, image: M.splash, imageWidth: 300, android: {image: M.frente, imageWidth: 288}}],
-    ["expo-system-ui", {}]
+    ["expo-system-ui", {}],
+    // só toca os sons da partida: sem microfone e sem tocar em segundo plano
+    ["expo-audio", {microphonePermission: false, recordAudioAndroid: false, enableBackgroundRecording: false, enableBackgroundPlayback: false}]
   ],
   experiments: {typedRoutes: true}
 };

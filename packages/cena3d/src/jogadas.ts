@@ -14,6 +14,7 @@ import type {Inicio} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
 import {aparenciaDe} from "./aparencia.ts";
 import type {Queda} from "./chao.ts";
+import type {Barulho} from "./trilha.ts";
 import {mix, type P3} from "./estadio.ts";
 import {goleiroEm, planoDoGoleiro, type NoLance, type Plano} from "./goleiro.ts";
 import {ESPERA, type Batida} from "./movimento.ts";
@@ -844,6 +845,28 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
   };
   // a deixa está pronta: quem começa a cena tem a bola, no lugar dela
   const chegou = () => { const d = leva; if (d && d.pronta == null && !d.i.parada && fase?.tipo === "pe" && fase.dono === d.quem && dist(bola.x, bola.z, d.x, d.z) < 4) d.pronta = t; };
+  // ---------- o que se ouve ----------
+  // só olha o que a jogada acabou de fazer, sem mudar nem sortear nada: a tela esvazia a lista (barulhos) a cada quadro
+  const barulhos: Barulho[] = []; let vooAntes: Voo | null = null, faseAntes: Fase | null = null, parouAntes = false, autorizou = false, marcou = false;
+  const barulho = (tipo: Barulho["tipo"], forca = 1, l?: Lado) => { if (barulhos.length > 11) barulhos.shift(); barulhos.push({tipo, forca, ...(l ? {l} : {})}); };
+  const escuta = () => {
+    const v = fase?.tipo === "voo" && t >= fase.v.t ? fase.v : null, foiChute = vooAntes?.tipo === "chute" ? vooAntes : null, l = foiChute?.de?.l;
+    if (v && v !== vooAntes) {
+      const vel = dist(v.x, v.z, v.px, v.pz) / (v.dur || 1);
+      if (foiChute) { barulho("luva"); barulho("quase", 0.8, l); }  // o goleiro espalma
+      else if (v.tipo === "chute") barulho("chute", lim((vel - 10) / 20));
+      // a bola que só segue rolando (escapa) não foi tocada por ninguém
+      else if (v.tipo !== "rebote" || !vooAntes || v.de !== vooAntes.de) barulho("toque", lim((vel - 5) / 25));
+      vooAntes = v;
+    }
+    if (fase !== faseAntes && foiChute && fase?.tipo === "maos") { barulho("luva"); barulho("quase", 0.5, l); }
+    if (fase !== faseAntes && foiChute && fase?.tipo === "fora") barulho("quase", 1, l);
+    if (fase !== faseAntes && fase?.tipo !== "voo" && fase?.tipo !== "arma") vooAntes = null; faseAntes = fase;
+    // o árbitro para o jogo, e depois autoriza a cobrança; na deixa de uma falta ou de um pênalti, marca
+    const parou = caso?.parou != null; if (parou && !parouAntes) barulho("falta"); parouAntes = parou;
+    const deu = caso?.apito != null; if (deu && !autorizou) barulho("autoriza"); autorizou = deu;
+    const falta = !caso && leva?.pronta != null && (leva.i.parada === "fal" || leva.i.parada === "pen"); if (falta && !marcou) barulho("falta"); marcou = falta;
+  };
   /** o quadro do motor. corte: todos já aparecem no lugar */
   const quadro = (q: QuadroVivo, corte: boolean) => {
     const vem = new Set<Id>(), novos: Atleta[] = [], foram: Atleta[] = [];
@@ -858,7 +881,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
     quer = q.posse; sugerido = q.bola.dono;
     for (const l of ["h", "a"] as const) { const [f, a] = q.chutes[l], [f0, a0] = vistos?.[l] ?? [f, a]; if (corte) chute[l] = null; else if (f > f0) chute[l] = !!chute[l] || a > a0; }
     vistos = {h: [...q.chutes.h], a: [...q.chutes.a]};
-    if (corte) { leva = null; caso = null; }
+    if (corte) { leva = null; caso = null; barulhos.length = 0; }
     if (corte || !fase) {
       for (const g of gente.values()) { g.acao = null; solta(g); }
       posse = q.posse; desde = t; ataque = 0; ultimo = null; bola.y = RB; fase = null; meio = false;
@@ -869,9 +892,9 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number) => number = 
     lance = q.lance; return {novos, foram};
   };
   const entra = (n: NoCampo, x: number, z: number): Atleta => { const g: Atleta = {id: n.id, l: n.l, s: n.s, marca: "", com: [n.x, n.y], sem: [n.x, n.y], x, z, vx: 0, vz: 0, dir: Math.atan2(frente(n.l), 0), gira: 0, e: E * altura(n.id), passos: criarPassada(n.id), hora: null, toque: null, prox: null, ax: x, az: z, rapido: TROTE, arranca: 0, acao: null, queda: null}; gente.set(n.id, g); return g; };
-  return {gente, bola, contas, juiz, quadro, defesa, levaAte(i: Inicio, dur: number) { acaba(); levaAte(i, dur); }, ocorre, cobra,
+  return {gente, bola, contas, juiz, quadro, defesa, barulhos, levaAte(i: Inicio, dur: number) { acaba(); levaAte(i, dur); }, ocorre, cobra,
     /** anda dt segundos, em passos curtos */
-    passo(dt: number) { const n = Math.max(1, Math.ceil(dt / 0.0175)), h = dt / n; for (let i = 0; i < n; i++) { t += h; sobra += h * ((posse === "h" ? 1 : 0) - (quer === "h" ? 1 : 0)); const x = bola.x, z = bola.z; alvos(); corre(h); rola(h); bvx = (bola.x - x) / h; bvz = (bola.z - z) / h; chegou(); vigia(); }
+    passo(dt: number) { const n = Math.max(1, Math.ceil(dt / 0.0175)), h = dt / n; for (let i = 0; i < n; i++) { t += h; sobra += h * ((posse === "h" ? 1 : 0) - (quer === "h" ? 1 : 0)); const x = bola.x, z = bola.z; alvos(); corre(h); rola(h); bvx = (bola.x - x) / h; bvz = (bola.z - z) / h; chegou(); vigia(); escuta(); }
       if (meio && (t > meioAte || dist(bola.x, bola.z, W / 2, MEIO) > CAMPINHO.raio || (fase?.tipo === "pe" && fase.dono !== deu))) meio = false; },
     /** a bola ainda está no círculo central, à espera da saída (ou no primeiro passe) */
     get noMeio() { return meio; },

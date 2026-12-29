@@ -8,6 +8,7 @@ import {GLView, type ExpoWebGLRenderingContext} from "expo-gl";
 import {criarCampo, type Campo3D} from "@jogo/cena3d/campo";
 import {compasso} from "@jogo/cena3d/compasso";
 import {opcoesDoCampo} from "@jogo/cena3d/opcoes";
+import {doCampo} from "@jogo/cena3d/trilha";
 import {quadrosDaCena} from "@jogo/motor/campo";
 import {nomeCurto} from "@jogo/motor/consultas";
 import {ritmoDoCampo, type Caso, type Deixa, type Parada} from "@jogo/motor/aovivo";
@@ -15,7 +16,7 @@ import type {BolaParada} from "@jogo/motor/replay";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
 import {titulo} from "../../tema";
 import {vv} from "./estado";
-import {abreJa, casoCobrou, casoHouve, casoSaiu} from "./relogio";
+import {abreJa, casoCobrou, casoHouve, casoSaiu, mudaPerigo, somDoJogo} from "./relogio";
 import {rendererDo} from "./Replay3D";
 
 // 60 quadros por segundo (SESSENTA pula um sim e outro não nas telas de 120); se o aparelho não acompanha (mais de FOLGA ms por quadro, na média), 30, um quadro sim e outro não; e com
@@ -28,14 +29,14 @@ let quadro = SESSENTA;  // o intervalo mínimo entre dois quadros (ms), o mesmo 
 interface Props {G: Jogo; P: Partida; T: Partida; m: number; larg: number; alt: number; esconder: boolean; rola: boolean; parada: Parada | null; deixa: Deixa | null; caso: Caso | null; aoAvisar: (d: Deixa, qual: BolaParada) => void; aoFalhar: () => void}
 
 export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, deixa, caso, aoAvisar, aoFalhar}: Props) {
-  const s = useRef({campo: null as Campo3D | null, partida: null as Partida | null, lance: null as string | null, m: -1, voltou: false, rola: false, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, houve: false, saiu: false, cobra: 0, lances: -1, dito: false, chegou: false, ritmo: 1, passo: compasso(), media: 1000 / 60, desenha: null as (() => void) | null, solta: null as (() => void) | null, laco: 0, antes: 0, lento: 0, vivo: true, esconder: false}).current;
+  const s = useRef({campo: null as Campo3D | null, partida: null as Partida | null, lance: null as string | null, m: -1, voltou: false, rola: false, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, houve: false, saiu: false, cobra: 0, lances: -1, dito: false, chegou: false, ritmo: 1, passo: compasso(), media: 1000 / 60, desenha: null as (() => void) | null, solta: null as (() => void) | null, laco: 0, antes: 0, lento: 0, vivo: true, esconder: false, ouvidos: 0}).current;
   const [nome, setNome] = useState(""), [lugar] = useState(() => new Animated.ValueXY({x: -999, y: 0})), mostrado = useRef("");
   useEffect(() => { s.vivo = true;
     // onde cada um está, para a cena de um lance escolher quem está mais perto (o motor pergunta na hora do lance)
     const onde = () => s.campo && !s.esconder ? new Map([...s.campo.jogo.gente.values()].map(g => [g.id, [g.x, g.z] as const])) : null; vv.onde = onde;
     // e se a bola ainda não saiu do meio-campo (o relógio espera por ela)
     const noMeio = () => s.campo && s.desenha && s.rola && !s.esconder ? s.campo.noMeio : null; vv.noMeio = noMeio;
-    return () => { s.vivo = false; if (vv.onde === onde) vv.onde = undefined; if (vv.noMeio === noMeio) vv.noMeio = undefined; cancelAnimationFrame(s.laco); s.campo?.livrar(); s.campo = null; s.solta?.(); s.solta = null; }; }, [s]);
+    return () => { s.vivo = false; if (vv.onde === onde) vv.onde = undefined; if (vv.noMeio === noMeio) vv.noMeio = undefined; mudaPerigo(false); cancelAnimationFrame(s.laco); s.campo?.livrar(); s.campo = null; s.solta?.(); s.solta = null; }; }, [s]);
   // manda os quadros do minuto para a cena e a põe para andar
   const manda = () => {
     s.esconder = esconder;
@@ -65,6 +66,8 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, de
     s.media += (Math.min(100, foi || s.media) - s.media) * 0.03; if (s.media > FOLGA) quadro = TRINTA;
     try {
       const d = s.campo.deixa; s.campo.passo(Math.min(0.08, s.passo(quando) / 1000) * (s.campo.trocando ? 1 : d ? s.ritmo : ritmoDoCampo(G))); s.desenha(); s.laco = requestAnimationFrame(anda);
+      // os toques na bola, os chutes, as defesas e os apitos deste quadro
+      const l = s.campo.ouvir(); if (l.length) somDoJogo(l.map(b => doCampo(P, b, s.ouvidos++))); mudaPerigo(s.campo.jogo.perigo);
       if (s.caso && !s.houve && s.campo.caso?.parou) { s.houve = true; casoHouve(); }
       if (s.caso && !s.saiu && s.campo.caso?.saiu) { s.saiu = true; casoSaiu(); }
       if (s.caso && s.cobra === 1 && !s.campo.caso) { s.cobra = 2; casoCobrou(); }

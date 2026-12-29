@@ -4,11 +4,14 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, cobrouCaso, continuar as continuarNoMotor, deixa, etapaDaFesta, expulsoSaiu, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import {APITA, cabe, doPasso, eraDe, fundo as fundoDe, type Toca} from "@jogo/cena3d/trilha";
+import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, cenaNaTela, cobrouCaso, continuar as continuarNoMotor, deixa, etapaDaFesta, expulsoSaiu, festa, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import {minhaPartida} from "@jogo/motor/engine/rodada";
 import type {Jogo, Lado} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
 import {gravarPendentes} from "../../plataforma/armazem";
+import {acordaSom, cala, fundo, ligaSom, somLigado, toca} from "../../plataforma/som";
 import {vv} from "./estado";
 import {anunciarGol} from "./anuncio";
 
@@ -27,14 +30,15 @@ export const rolarTrocas = {pedido: false};
 export const andando = () => timer != null;
 const ligar = () => { timer = setInterval(tick, msPorMinuto(G!)); };
 /** começa o relógio (Jogar, Ver a Copa): bola rolando, painel fechado, tela ligada */
-export function iniciarRelogio() { if (!G?.partida) return; pararRelogio(); plataforma.telaLigada(true); iniciarAoVivo(vv); ligar(); }
-export function pararRelogio() { if (timer) clearInterval(timer); timer = null; plataforma.telaLigada(false); }
+export function iniciarRelogio() { if (!G?.partida) return; pararRelogio(); plataforma.telaLigada(true); iniciarAoVivo(vv); ligar(); if (minhaPartida(G)) { acordaSom(); if (!G.partida.min) toca(APITA); } }
+export function pararRelogio() { if (timer) clearInterval(timer); timer = null; plataforma.telaLigada(false); fundo(0); }
 /** um disparo do relógio: o motor anda um minuto (ou uma cobrança da disputa) e a tela reage ao que aconteceu */
 export function tick() {
   if (!G?.partida) { pararRelogio(); return; }
   if (toque) return;
   vv.semReplay = menosMovimento;
-  const r = passo(G, vv, performance.now());
+  const P = minhaPartida(G), era = eraDe(P), r = passo(G, vv, performance.now());
+  if (P && era) somDoJogo(doPasso(G, vv, P, era, r));
   if (r.gol || r.lance) golNoPainel(r.gol);
   if (r.troca) esperaTroca();
   if (r.o === "nada") { if (r.troca || r.lance) avisar(); return; }
@@ -68,7 +72,7 @@ function esperaFim() {
   }, Math.max(0, era.ate - agora) + (era.e === "festa" ? 30 : 4));
 }
 /** toque na cena (do gol ou da chance): pula o resto dela */
-export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); conta(false); avisar(); }
+export function pularReplay() { cenaViva?.pula(); pularFesta(vv, performance.now()); clearTimeout(golT); conta(false); avisar(); }
 // substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
 function esperaTroca() { clearTimeout(parT); parT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30); }
 /** toque no campinho durante uma substituição: pula o resto dela */
@@ -80,7 +84,8 @@ export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(p
 export function pausarVivo() { pausar(vv, "manual"); avisar(); }
 /** a bola volta a rolar (não com troca obrigatória pendente) e a tela volta ao placar */
 export function continuar() {
-  if (!G || !continuarNoMotor(G, vv)) return;
+  const era = vv.pausa; if (!G || !continuarNoMotor(G, vv)) return;
+  acordaSom(); if (era === "intervalo" || !G.partida?.min) somDoJogo(APITA);
   if (!timer) { ligar(); plataforma.telaLigada(true); }
   topo(); avisar();
 }
@@ -92,13 +97,34 @@ export function mudarVel() {
   salvar(); avisar();
 }
 /** pular para o fim: o resto dos jogos é simulado na hora (trocas obrigatórias feitas automaticamente) */
-export function pularAoFim() { if (!G?.partida) return; pularParaOFim(G, vv); fimNaTela(); }
+export function pularAoFim() { if (!G?.partida) return; cala(); pularParaOFim(G, vv); fimNaTela(); }
 /** pular a disputa de pênaltis: vai direto ao resultado */
-export function pularDisp() { if (G && pularDisputa(G, vv)) fimNaTela(); }
+export function pularDisp() { cala(); if (G && pularDisputa(G, vv)) fimNaTela(); }
 /** abre o painel de trocas (o jogo para) e leva a tela até ele */
 export function abrirPainel() { abrirTrocas(vv); rolarTrocas.pedido = true; avisar(); }
 export function segurar() { toque = true; clearTimeout(toqueT); toqueT = setTimeout(() => { toque = false; }, 1500); }
 export function soltar() { if (toque) setTimeout(() => { toque = false; }, 60); }
+
+/** o alto-falante: liga ou desliga o som (vale para o aparelho, não para a carreira) */
+export function mudarSom() { ligaSom(!somLigado()); avisar(); }
+
+// ---------- o som: o que toca e em que volume está em @jogo/cena3d/trilha; aqui, quando se ouve ----------
+let ouve = false, perigo = false, cenaViva: {pula(): void} | null = null;
+/** a tela do seu jogo apareceu (ou saiu: no fim do jogo, os apitos ainda soam) */
+export function ouvir(v: boolean) { ouve = v; if (v) ajustaFundo(); else if (G?.partida) cala(); else fundo(0); }
+/** a cena de um lance está na tela: um toque que a pula também pula os sons dela */
+export function naCena(c: {pula(): void} | null) { cenaViva = c; }
+/** toca os sons l do seu jogo, com a bola rolando (em 4x, só o apito e o gol) */
+export function somDoJogo(l: readonly Toca[]) { if (l.length && G && ouve && vv.pausa !== "manual") toca(cabe(G, l)); }
+/** o ataque chegou perto do gol, ou saiu de lá */
+export function mudaPerigo(v: boolean) { if (v === perigo) return; perigo = v; ajustaFundo(); }
+/** a torcida ao fundo acompanha o jogo: mais alta com o ataque perto do gol; na pausa, silêncio. Durante a cena de um lance, quem cuida
+ *  dela é a cena (Replay.tsx) */
+export function ajustaFundo() {
+  if (!ouve) return; if (vv.pausa === "manual") { cala(); return; }
+  const P = G?.partida ? minhaPartida(G) : null; if (!P || !timer || vv.pausa) { fundo(0); return; }
+  const agora = performance.now(); if (!cenaNaTela(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +perigo));
+}
 
 // ---------- a tela ----------
 let visto: Jogo | null = null;
@@ -114,6 +140,7 @@ export function aoVoltarAoTopo(f: () => void) { topo = f; }
 // app em segundo plano: o relógio para e o jogo fica pausado (salvo no minuto em que parou); de volta, o seu jogo espera o
 // Continuar e o que você só assiste (Copa, playoff) recomeça sozinho (TelaAssistir)
 AppState.addEventListener("change", s => {
+  cala(s === "active");
   if (s === "active") { if (G?.partida) avisar(); return; }
   if (!timer) return;
   pararRelogio();

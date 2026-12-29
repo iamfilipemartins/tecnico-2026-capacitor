@@ -15,6 +15,7 @@ import {jeitoDoCaso, narracao, registrarNarracao, rodarNarrando, type JeitoDoCas
 import {quadroDoCampo, saidaDeBola} from "./campo.ts";
 import {REPLAY_GOL} from "./data/base.ts";
 import {inicioDaCena, roteiroChance, roteiroCobranca, roteiroGol, roteiroPenaltiPerdido, type Inicio, type Onde, type Roteiro} from "./replay.ts";
+import {guardarCena} from "./rever.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
 
 // ---------- relógio e estado da tela ----------
@@ -402,6 +403,7 @@ function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: 
     l = i >= 0 ? P.ev[i][3] : "h";
     // com replay, a comemoração dura a cena (a jogada e a corrida de quem marcou)
     const rot = temReplay(G, vv, P, i) ? roteiroGol(G, P, i, ondeNaTela(G, vv, P, P.ev[i][0])) : null, dur = rot ? naTela(G, rot.dur) : 0;
+    if (rot) guardarCena(P, rot);
     vv.gol = rot ? {ate: agora + dur + 150, l, rep: {rot, t0: agora, dur}} : {ate: agora + festaMs, l};
   }
   vv.golP = P; vv.golN = n;
@@ -416,7 +418,7 @@ function lanceNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora
   for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j, ondeNaTela(G, vv, P, m)); break; }
   for (let i = P.ev.length - 1; i >= 0 && P.ev[i][0] === m; i--) if (P.ev[i][1] === "pp") { if (i + 1 > ord) { ord = i + 1; rot = roteiroPenaltiPerdido(G, P, i); } break; }
   if (!rot) return false;
-  const dur = naTela(G, rot.dur);
+  const dur = naTela(G, rot.dur); guardarCena(P, rot);
   vv.gol = {ate: agora + dur + 150, l: rot.l, rep: {rot, t0: agora, dur}, chance: true};
   return true;
 }
@@ -467,7 +469,7 @@ export function passoDisputa(G: Jogo, vv: AoVivo, P: Partida, agora = 0): Passo 
     // com replay, primeiro a cena da cobrança (o relógio espera por ela, como no gol); o resultado vem depois
     const rot = temReplayDisputa(G, vv) ? roteiroCobranca(G, P, P.penK!) : null;
     if (rot) {
-      const dur = naTela(G, rot.dur);
+      const dur = naTela(G, rot.dur); guardarCena(P, rot);
       vv.penCena = P.penK!; vv.gol = {ate: agora + dur + 100, l: rot.l, rep: {rot, t0: agora, dur}};
       return {o: "cobranca", gol: null, salvar: false};
     }

@@ -12,10 +12,12 @@ import {nomeC} from "@jogo/motor/texto";
 import {abaPadrao, render, topo} from "./render.js";
 import {abrirTrocas, fecharTrocas, ficarSemTroca, goleiroDoBanco, improvisarNoGol, mudarVelocidade, pausar, pularDisputa, pularParaOFim, seguirSemGoleiro, selecionar, substituir} from "@jogo/motor/aovivo";
 import {rodarNarrando} from "@jogo/motor/narrador";
-import {apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, vv} from "./vivo.js";
+import {ajustaFundo, apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, vv} from "./vivo.js";
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
+import {abrirRever} from "./rever.js";
+import {cala, ligaSom, somLigado} from "./som.js";
 import {abreJa, conta, pularCaso, pularReplay, pularTroca} from "./painel.js";
 import {gcMostrar} from "./campanha.js";
 import {BASE0, salvar} from "../save/persistencia.js";
@@ -23,7 +25,7 @@ import {abrirDaLista, apagarDaLista, carregarCodigo, codigoDoJogo, guardarNaList
 
 // ---------- ações ----------
 document.addEventListener("toggle", e => { if (e.target.id === "invBox") mv.invA = e.target.open; }, true);
-$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.aba = b.dataset.t; S.ultAba = null; mv.sel = null; mv.conf = null; scrollTo(0, 0); render(); });
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.aba = b.dataset.t; S.ultAba = null; mv.sel = null; mv.conf = null; scrollTo(0, 0); render(); if (G?.partida) ajustaFundo(); });
 $("jogar").addEventListener("click", () => {
   // pular para o fim: o resto da partida é simulado na hora (lesões trocadas automaticamente)
   if (G.partida) { G.aviso = ""; rodarNarrando(G, 90); apitoFinal(); return; }
@@ -59,11 +61,12 @@ $("painel").addEventListener("click", e => {
     // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho
     if (t.id === "vivoRep") { pularReplay(); return; }
     if (t.id === "vivoPausa") { pausar(vv, "manual"); atualizarVivo(); topo(G.clube); return; }
-    if (t.id === "vivoDisp") { if (pularDisputa(G, vv)) fimNaTela(); return; }  // pular a disputa: vai direto ao resultado
+    if (t.id === "vivoSom") { ligaSom(!somLigado()); atualizarVivo(); return; }  // o som (vale para o aparelho, não para a carreira)
+    if (t.id === "vivoDisp") { cala(); if (pularDisputa(G, vv)) fimNaTela(); return; }  // pular a disputa: vai direto ao resultado
     // velocidade: 1x, 2x e 4x (vale para os próximos jogos também)
     if (t.id === "vivoVel") { const ms = mudarVelocidade(G); if (vv.timer) { clearInterval(vv.timer); vv.timer = setInterval(tick, ms); } atualizarVivo(); salvar(); return; }
     // pular para o fim: o resto da partida é simulado na hora (trocas obrigatórias feitas automaticamente)
-    if (t.id === "vivoPular") { pularParaOFim(G, vv); fimNaTela(); return; }
+    if (t.id === "vivoPular") { cala(); pularParaOFim(G, vv); fimNaTela(); return; }
     if (t.id === "vivoSeguir") { continuar(); return; }
     if (t.id === "vivoTrocas") { abrirTrocas(vv); atualizarVivo(); topo(G.clube); $("vivoTroca").scrollIntoView({block: "start"}); return; }
     if (t.id === "vivoFechar") { fecharTrocas(vv); atualizarVivo(); return; }
@@ -79,6 +82,8 @@ $("painel").addEventListener("click", e => {
     }
     return;
   }
+  // rever os lances do jogo que acabou (o botão embaixo do placar ou um gol da lista)
+  if (G && t.dataset.rv) { abrirRever(+t.dataset.rv); return; }
   // assumir outro clube (demitido ou convidado)
   if (G && t.dataset.assume) {
     if (assumirClube(G, t.dataset.assume)) { mv.sel = null; S.aba = abaPadrao(); render(); salvar(); scrollTo(0, 0); }
@@ -195,6 +200,7 @@ $("painel").addEventListener("change", e => {
   if (e.target.id === "mFil") { mv.fil = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mPot") { mv.pot = +e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
   if (e.target.id === "mOrd") { mv.ord = e.target.value; mv.sel = null; mv.lim = 50; $("mLista").innerHTML = buscaLista(); }
+  if (e.target.id === "somSel") { ligaSom(e.target.value === "1"); return; }
   if (e.target.id === "repSel") { escolherReplay(G, +e.target.value); salvar(); return; }
   if (e.target.id === "campoSel") { escolherCampinho(G, e.target.value === "1"); salvar(); return; }
   if (e.target.id === "est") { mudarEstrategia(G, e.target.value); render(); salvar(); }

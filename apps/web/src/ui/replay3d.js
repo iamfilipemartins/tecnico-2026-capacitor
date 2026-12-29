@@ -46,18 +46,18 @@ export const pecas3D = () => ren && {m: mod, ren};
 /** ainda preparando: a promessa de quando acaba (null: pronto, ou não há 3D) */
 export const chegando3D = () => ren || falhou ? null : buscando;
 // o quadro da cena com os textos (os nomes e o grito)
-const quadroHTML = ({rotulos = {}, rodape = "Replay", grito = "GOOOL!"}, errou) => `<span class="repq v3"><span class="rep3" aria-hidden="true"></span><span class="rep3n" aria-hidden="true">${Object.entries(rotulos).map(([k, n]) => `<span data-k="${esc(k)}">${esc(n)}</span>`).join("")}</span>` +
-  `<span class="repgol${errou ? " erro" : ""}" style="opacity:0"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>toque para pular</span></span>`;
+const quadroHTML = ({rotulos = {}, rodape = "Replay", grito = "GOOOL!", dica = "toque para pular"}, errou) => `<span class="repq v3"><span class="rep3" aria-hidden="true"></span><span class="rep3n" aria-hidden="true">${Object.entries(rotulos).map(([k, n]) => `<span data-k="${esc(k)}">${esc(n)}</span>`).join("")}</span>` +
+  `<span class="repgol${errou ? " erro" : ""}" style="opacity:0"><b class="pisca">${esc(grito)}</b></span></span><span class="repl" aria-hidden="true"><span>${esc(rodape)}</span><span>${esc(dica)}</span></span>`;
 /** o quadro vazio, enquanto o 3D acaba de ser preparado */
-export function espera3D(raiz, rodape) { raiz.innerHTML = quadroHTML({rodape}, false); }
+export function espera3D(raiz, rodape, dica) { raiz.innerHTML = quadroHTML({rodape, dica}, false); }
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
 const PASSO = 80;
 /** a cena dentro de raiz (os mesmos textos de cenaSVG); G: o jogo, para a aparência de cada um. O tempo dela só começa a contar com o primeiro quadro na tela. dur:
  *  quanto dura (ms); desde: quanto já passou; atrasar(ms): avisa que a cena esperou pelo aparelho; aoGol: chamado quando a
- *  bola entra. Devolve quem para (parar) e quem posiciona (irPara) */
-export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dur, desde = 0, atrasar, aoGol}) {
+ *  bola entra; aoPasso(t): a cena chegou a t (0 a 1). Devolve quem para (parar) e quem posiciona (irPara) */
+export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dica, dur, desde = 0, atrasar, aoGol, aoPasso}) {
   const chamou = performance.now(), errou = !!rot.fim && rot.fim !== "gol";
-  raiz.innerHTML = quadroHTML({rotulos, rodape, grito}, errou);
+  raiz.innerHTML = quadroHTML({rotulos, rodape, grito, dica}, errou);
   const quadro = raiz.querySelector(".repq"), gol = raiz.querySelector(".repgol"), nomes = [...raiz.querySelectorAll(".rep3n span")], toque = matchMedia("(pointer: coarse)").matches;
   const c = mod.criarCena(rot, mod.opcoesDaCena(G, rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
   let larg = 0, laco = 0, tempo = desde, compassa = compasso(), nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
@@ -75,6 +75,7 @@ export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dur,
     const agora = performance.now(), liso = compassa(quando), foi = agora - antes, passo = n++ < 2 ? 0 : Math.min(PASSO, liso), era = tempo; antes = agora;
     tempo = Math.min(dur, tempo + passo); if (n <= 2) atrasar?.(foi); else if (liso > passo) atrasar?.(liso - passo);
     desenha(tempo / dur);
+    aoPasso?.(tempo / dur);
     if (aoGol && !errou && era < rot.tGol * dur && tempo >= rot.tGol * dur) aoGol();
     // aparelho que não acompanha: menos nitidez
     if (n > 8 && foi > 40 && ++lento % 12 === 0 && nitidez > 0.75) { nitidez = nitidez > 1 ? 1 : 0.75; larg = 0; }

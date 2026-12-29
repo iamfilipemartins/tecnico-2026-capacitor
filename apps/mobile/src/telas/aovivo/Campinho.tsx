@@ -12,6 +12,7 @@ import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "rea
 import Svg, {Circle, Path, Rect} from "react-native-svg";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {CAMPINHO, CASO_DE_CIMA, COBRA_DE_CIMA, LANCE, SAI_DE_CIMA, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDaCobranca, quadroDoExpulso, quadroDoCampo, quadroNoCaso, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
+import {MARCA as APITO, doCaso} from "@jogo/cena3d/trilha";
 import {COBRANCAS, EXPULSO, foiFalta, msPorMinuto, nomeDoCaso, ritmoDoCampo, type Caso, type Deixa, type Parada} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
 import {nomeCurto} from "@jogo/motor/consultas";
@@ -23,8 +24,8 @@ import {vv} from "./estado";
 import {Quadro3DCampo} from "./Campo3D";
 import {BolaDesenho, TRACO} from "./Replay";
 import {tem3D} from "./Replay3D";
-import {PARADAS} from "./paradas";
-import {abreJa, casoCobrou, casoHouve, casoSaiu, pularCaso, pularTroca} from "./relogio";
+import {PARADAS} from "@jogo/motor/rotulos";
+import {abreJa, casoCobrou, casoHouve, casoSaiu, mudaPerigo, pularCaso, pularTroca, somDoJogo} from "./relogio";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -158,6 +159,7 @@ function Campo(p: PropsCampo) {
     </View>
   );
 }
+const TOQUE = [{som: "toque", vol: 0.2}] as const;
 /** o campo visto de cima (escondido na cena de um lance e na disputa de pênaltis, sem perder onde cada um estava) */
 const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parada, deixa, caso, cobra, indo, aoAvisar}: Omit<PropsCampo, "rola" | "agora"> & {/** quando a cobrança começou (null: ainda não) */ cobra: number | null; /** o expulso está deixando o campo */ indo: boolean}) {
   const [larg, setLarg] = useState(0), u = larg / LW;
@@ -202,9 +204,10 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     // um cartão ou uma lesão: os dois e a bola se encontram, e é aí que o jogo para
     // depois do cartão, o expulso vai até a lateral, e cada um, para o lugar dele na cobrança
     else if (caso) { if (novoCaso || bate || sai || s.lance !== q.lance || s.u !== u) aplicar(q, sai ? SAI_DE_CIMA * 0.9 / ritmoDoCampo(G) : bate ? COBRA_DE_CIMA * 0.6 / ritmoDoCampo(G) : novoCaso ? CASO_DE_CIMA / ritmoDoCampo(G) : 0); }
-    else if (!parado && k >= 0 && s.lance !== q.lance && s.lance !== `s${k}`) { aplicar(quadroDoCampo(G, P, k), 0); aplicar(q, ms); }
+    else if (!parado && k >= 0 && s.lance !== q.lance && s.lance !== `s${k}`) { aplicar(quadroDoCampo(G, P, k), 0); aplicar(q, ms); somDoJogo(TOQUE); }
     // numa jogada nova, cada um vai para o lugar novo; depois de escondido, já aparece nele
-    else if (s.lance !== q.lance || s.u !== u) aplicar(q, parado || s.escondido ? 0 : ms);
+    else if (s.lance !== q.lance || s.u !== u) { if (s.lance !== q.lance && !parado && !s.escondido) somDoJogo(TOQUE); aplicar(q, parado || s.escondido ? 0 : ms); }  // a bola sai do pé de alguém
+    mudaPerigo(q.ataque);
     s.m = m; s.u = u; s.escondido = false;
     // a substituição: quem entra corre da lateral até o lugar, e quem sai vai embora por ela
     if (troca) for (const {entra, sai} of troca.duplas) {
@@ -215,12 +218,12 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     // quem saiu de campo sai também daqui
     const em = new Set([...q.jog.map(j => j.id), ...(parada?.duplas ?? []).map(d => d.sai.id)]); for (const id of [...s.jog.keys()]) if (!em.has(id)) s.jog.delete(id);
   });
-  useEffect(() => () => s.anim?.stop(), [s]);
+  useEffect(() => () => { s.anim?.stop(); mudaPerigo(false); }, [s]);
   // a bola parada que vem aí é avisada quando a bola está chegando (ou já saiu)
-  useEffect(() => { const qual = deixa?.inicio.parada; if (!deixa || !qual) return; const k = setTimeout(() => aoAvisar(deixa, qual), deixa.dur * avisoDaDeixa(deixa.inicio)); return () => clearTimeout(k); }, [deixa, aoAvisar]);
-  useEffect(() => { if (!caso || !larg) return; const k = setTimeout(casoHouve, Math.max(0, CASO_DE_CIMA / ritmoDoCampo(G) - (performance.now() - caso.t0))); return () => clearTimeout(k); }, [G, caso, !larg]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const qual = deixa?.inicio.parada; if (!deixa || !qual) return; const k = setTimeout(() => { aoAvisar(deixa, qual); if (qual === "fal" || qual === "pen") somDoJogo(APITO); }, deixa.dur * avisoDaDeixa(deixa.inicio)); return () => clearTimeout(k); }, [deixa, aoAvisar]);
+  useEffect(() => { if (!caso || !larg) return; const k = setTimeout(() => { somDoJogo(doCaso(caso)); casoHouve(); }, Math.max(0, CASO_DE_CIMA / ritmoDoCampo(G) - (performance.now() - caso.t0))); return () => clearTimeout(k); }, [G, caso, !larg]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!indo || caso?.sai == null || !larg) return; const k = setTimeout(casoSaiu, Math.max(0, SAI_DE_CIMA / ritmoDoCampo(G) - (performance.now() - caso.sai))); return () => clearTimeout(k); }, [G, indo, !larg]);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (cobra == null || !larg) return; const k = setTimeout(casoCobrou, Math.max(0, COBRA_DE_CIMA / ritmoDoCampo(G) - (performance.now() - cobra))); return () => clearTimeout(k); }, [G, cobra, !larg]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cobra == null || !larg) return; const k = setTimeout(() => { somDoJogo([{som: "toque", vol: 0.3}]); casoCobrou(); }, Math.max(0, COBRA_DE_CIMA / ritmoDoCampo(G) - (performance.now() - cobra))); return () => clearTimeout(k); }, [G, cobra, !larg]);  // eslint-disable-line react-hooks/exhaustive-deps
   const bola = 1.9 * u;
   return (
     <View testID="vivoCampo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden

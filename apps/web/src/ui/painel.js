@@ -12,17 +12,18 @@ import {anoBase, insatisfeito} from "@jogo/motor/engine/mercado";
 import {virg1} from "@jogo/motor/engine/propostas";
 import {jogosTemp} from "@jogo/motor/engine/financas";
 import {artC, doC} from "@jogo/motor/engine/pretemporada";
-import {inicioDaCena} from "@jogo/motor/replay";
+import {rotulosDaCena} from "@jogo/motor/rotulos";
 import {$, SETORES, camisa, camisaGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
 import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, cobrouCaso, deixa, emSuspense, etapaDaFesta, expulsoSaiu, houveCaso, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
-import {PARADAS} from "./campinho.js";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
-import {comoDoGol, placarDisputa} from "@jogo/motor/narrador";
+import {placarDisputa} from "@jogo/motor/narrador";
 import {capEsc, cobradoresHTML, copaHTML, mediaNota, notaHTML, resumoHTML} from "./resumos.js";
-import {atualizarVivo, vv} from "./vivo.js";
+import {fundoDaCena, trilhaDaCena} from "@jogo/cena3d/trilha";
+import {fundo} from "./som.js";
+import {atualizarVivo, somDoJogo, vv} from "./vivo.js";
 import {DIAS, agendaClube} from "./calendario.js";
 import {conta, nomeCurto, temporadaTela, textoSerieC} from "@jogo/motor/consultas";
 
@@ -82,8 +83,6 @@ function esperaFim() {
 // adversário, para baixo. A tela pode ser refeita no meio da cena (pausa, troca de aba): ela continua de onde estava
 let cenaViva = null;
 const ESPERA_3D = 2500;  // ms: quanto o primeiro lance espera, no máximo, pelo 3D
-// o que aparece na cena quando a jogada se resolve
-const GRITOS = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!", linha: "TIROU!"};
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
@@ -95,24 +94,18 @@ export function replayNaTela(P) {
   // a mesma cena: quando a jogada se resolve, o rodapé diz no que deu
   if (el.dataset.k === chave && el.firstChild) { const t = el.querySelector(".repl span"); if (!suspense && t && el.dataset.fim && t.textContent !== el.dataset.fim) t.textContent = el.dataset.fim; return; }
   pararReplay();
-  // nas camisas, o número de cada um; o nome, só de quem a frase do narrador cita (na disputa de pênaltis, o cobrador e o
-  // goleiro; na grande chance, quem finalizou e, se ele defendeu, o goleiro; no pênalti perdido, o cobrador e o goleiro)
-  const rot = r.rot, cob = rot.disp != null, cha = rot.ch != null ? P.ch[rot.ch] : null, inv = rot.l !== ladoDe(P, G.clube), s = P[rot.l], e = cob || cha ? null : P.ev[rot.i];
-  const pp = e && e[1] === "pp", min = cha ? cha[0] : e ? e[0] : 0;
-  const autor = G.P[cob ? P.pen.seq[rot.disp][1] : cha ? cha[3] : e[2]], citaGoleiro = cob || pp || (cha ? cha[2] === "def" : comoDoGol(G, P, rot.i).modelo.includes("{g}"));
-  const numeros = {}, rotulos = {};
-  for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && citaGoleiro)) rotulos[a.k] = nomeCurto(p.n); }
+  // os textos em volta dela (rotulosDaCena, no motor): até a jogada se resolver, o rodapé só diz de quem é o ataque
+  const rot = r.rot, t = rotulosDaCena(G, P, rot); if (!t) return;
+  const cob = rot.disp != null, inv = rot.l !== ladoDe(P, G.clube), {numeros, nomes: rotulos, grito} = t;
   el.dataset.k = chave; el.hidden = false; el.classList.toggle("inv", inv);
-  // até a jogada se resolver, o rodapé só diz de quem é o ataque
-  const ini = cob ? null : inicioDaCena(rot).parada, ataque = `${ini ? `${PARADAS[ini]} para ${artC(s)}` : `Ataque ${doC(s)}`}`;
-  el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${autor.n}, ${doC(s)}. Toque para pular` : `${ataque}, aos ${min} minutos. Toque para pular`);
-  const fim = el.dataset.fim = cob ? `Pênaltis · ${nomeCurto(autor.n)} (${nomeC(s)})` : cha ? `Chance · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : pp ? `Pênalti · ${min}' · ${nomeCurto(autor.n)} (${nomeC(s)})` : `Replay · ${min}' · gol ${doC(s)}`, rodape = suspense ? `${min}' · ${ataque}` : fim, grito = GRITOS[rot.fim || "gol"];
+  el.setAttribute("aria-label", cob ? `Cobrança de pênalti de ${t.autor.n}, ${doC(P[rot.l])}. Toque para pular` : `${t.ataque}, aos ${t.min} minutos. Toque para pular`);
+  const fim = el.dataset.fim = t.fim, rodape = suspense ? `${t.min}' · ${t.ataque}` : fim;
   // em 3D; sem WebGL, a cena vista de cima. Se o 3D ainda está sendo preparado, a cena espera um pouco por ele
   const abre = () => {
-    const desde = tempoDaCena(r, performance.now());
-    if (tem3D()) { cenaViva = cena3D(el, G, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar}); return; }
+    const desde = tempoDaCena(r, performance.now()), trilha = trilhaDaCena(P, rot, somDoJogo, desde / r.dur), aoPasso = x => { trilha.ate(x); if (!vv.pausa && S.aba === "jogo") fundo(fundoDaCena(P, rot, x)); };
+    if (tem3D()) { cenaViva = {...cena3D(el, G, rot, {numeros, rotulos, rodape, grito, dur: r.dur, desde, atrasar: ms => atrasarFesta(vv, r, ms, performance.now()), aoGol: vibrar, aoPasso}), pula: trilha.pula}; return; }
     el.innerHTML = cenaSVG(rot, {inv, numeros, rotulos, rodape, grito});
-    cenaViva = animarCena(el, rot, {inv, dur: r.dur, desde, aoGol: vibrar});
+    cenaViva = {...animarCena(el, rot, {inv, dur: r.dur, desde, aoGol: vibrar, aoPasso}), pula: trilha.pula};
   }, chegando = chegando3D();
   if (!chegando) return abre();
   let esperando = true; atrasarFesta(vv, r, ESPERA_3D, agora); espera3D(el, rodape);
@@ -121,7 +114,7 @@ export function replayNaTela(P) {
   Promise.race([chegando, new Promise(f => setTimeout(f, ESPERA_3D - 100))]).then(() => { if (esperando) { chega(); abre(); } });
 }
 // toque no replay: pula o resto da comemoração
-export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(vv.golT); atualizarVivo(); }
+export function pularReplay() { cenaViva?.pula?.(); pularFesta(vv, performance.now()); clearTimeout(vv.golT); atualizarVivo(); }
 export const estadioVivo = P => P.pub ? `<p class="estd"><span>${esc(P.neutro ? FINAL_COPA[0] : ESTADIOS[P.h]?.[0] || "")}</span><span><b>${P.pub.toLocaleString("pt-BR")}</b> torcedores</span></p>` : "";
 export function pubHTML(j) {
   if (!j.pu) return "";
