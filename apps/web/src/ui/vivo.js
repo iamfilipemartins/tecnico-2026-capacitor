@@ -5,28 +5,28 @@ import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
+import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, casoNaTela, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {abreJa, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
+import {abreJa, casoHouve, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {preparaPartida} from "./replay3d.js";
-import {ondeEstao, soltaCampo3D} from "./campinho3d.js";
+import {noMeio, ondeEstao, soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
 
-// ---------- partida ao vivo: cada minuto em 0,25 s, todos os jogos da A e da B ao mesmo tempo ----------
+// ---------- partida ao vivo: cada minuto em MIN_MS, todos os jogos da A e da B ao mesmo tempo ----------
 // As regras (relógio, pausas, festa do gol, disputa de pênaltis, apito final, trocas) estão no motor (@jogo/motor/aovivo);
 // aqui ficam o desenho e os timers.
 // estado da tela: o do motor (pausa, painel de trocas, selecionado, festa do gol, intervalo pendente) e o que é só desta
 // tela: o relógio (timer) e o dedo na barra de controles (toque)
 // chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui); onde: os lugares de todos no
-// campinho, para a cena de um lance sair de quem está mais perto
-export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao});
+// campinho, para a cena de um lance sair de quem está mais perto; noMeio: a bola ainda não saiu do meio-campo
+export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao, noMeio});
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); }
 export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); }
 export function continuar() { if (!continuarNoMotor(G, vv)) return; if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
@@ -46,11 +46,11 @@ export function disputaHTML(P) {
 export function tick() {
   if (!G || vv.toque) return;
   vv.semReplay = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  vv.trocas = vv.deixas = S.aba === "jogo";  // a cena das substituições e a deixa de um lance só param o jogo de quem está vendo o campinho
+  vv.trocas = vv.deixas = vv.casos = vv.saidas = S.aba === "jogo";  // as substituições, os cartões, as lesões, a saída de bola e a deixa de um lance só param o jogo de quem está vendo o campinho
   const r = passo(G, vv, performance.now());
   if (r.gol || r.lance) golNoPainel();
   if (r.troca) paradaNoPainel();
-  if (r.o === "nada") { if (r.troca) atualizarVivo(); return; }
+  if (r.o === "nada") { if (r.troca || r.lance) atualizarVivo(); return; }
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.o === "cobranca") { atualizarVivo(); if (r.salvar) salvar(); return; }
   if (r.salvar) salvar();
@@ -138,14 +138,14 @@ export function atualizarVivo(ja = false) {
   // T: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver
   const agora = performance.now(), V = G.partida, P = minhaPartida(G), T = partidaNaTela(G, vv, agora), m = V.min, d = V.B.includes(P) ? "B" : "A", l = ladoDe(P, G.clube), L = P.L[l];
   const disp = P.penK != null && P.pen;  // na disputa, o placar das cobranças fica nas bolinhas, logo abaixo
-  if ($("estAdv")) $("estAdv").textContent = EST[estDe(P.L[l === "h" ? "a" : "h"])].n;
+  if ($("estAdv")) $("estAdv").textContent = EST[estDe(T.L[l === "h" ? "a" : "h"])].n;  // (o adversário pode mudar de estratégia por causa do lance)
   const kpo = V.tipo === "playoff" && G.po ? G.po.conf.findIndex(c => c.includes(P.h)) : -1, hiPo = kpo >= 0 ? G.po.conf[kpo][0] : null;
   const agPo = kpo >= 0 && G.po.perna === 1 ? ` · agregado ${G.po.ag[kpo][0] + (P.h === hiPo ? T.gh : T.ga)} × ${G.po.ag[kpo][1] + (P.h === hiPo ? T.ga : T.gh)}` : "";
   poe($("vivoPl"), painelVivo(T, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + T.gh} × ${P.pi[1] + T.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m));
   poe($("vivoPen"), disp ? disputaHTML(P) : "");
   replayNaTela(P);
-  const troca = parada(vv, agora), leva = deixa(vv, agora);
-  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, rola: !!troca || !!leva || (!vv.pausa && !festa(vv, agora))});
+  const troca = parada(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
+  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, caso: caso && {...vv.gol, agora}, houve: casoHouve, rola: !!troca || !!leva || !!caso || (!vv.pausa && !festa(vv, agora))});
   narrarVivo(cartaoNarrador(G, vv, agora), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)

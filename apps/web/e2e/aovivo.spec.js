@@ -18,7 +18,7 @@ test("partida ao vivo: pausa, troca, velocidade, intervalo, apito e pular", asyn
   const minuto = async () => +(await page.locator("#vivoBox .relogio").getAttribute("aria-valuenow"));
   await page.locator("#jogar").click();
   await expect(page.locator("#vivoPausa")).toBeVisible();
-  await page.clock.runFor(250 * 12);  // 1x: um minuto a cada 0,25 s (um gol segura o relógio por 2 s)
+  await page.clock.runFor(600 * 12);  // 1x: um minuto a cada 0,6 s (um gol segura o relógio por 2 s)
   const m1 = await minuto();
   expect(m1).toBeGreaterThan(0);
 

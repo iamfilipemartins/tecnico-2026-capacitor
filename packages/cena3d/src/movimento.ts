@@ -77,15 +77,23 @@ export const segurando = (p: Postura, k: number) => { const q = mistura(p, SEGUR
 export const aplaudindo = (p: Postura, t: number, k: number): Postura => { const a = 0.07 + 0.2 * Math.abs(Math.sin(t * 9)), b = {...p, omE: 1.55, omEa: a - 0.3, coE: 1.15, omD: 1.55, omDa: a - 0.3, coD: 1.15}; return mistura(p, b, k); };
 /** de pé, com a placa erguida acima da cabeça */
 export const erguendo = (k: number) => mistura(PARADO, ERGUE, k);
+// o empurrão numa disputa: os braços no adversário, o corpo na frente
+const EMPURRA = com({tronco: 0.3, torce: 0.22, cabeca: 0.1, omE: 1.15, omEa: 0.3, coE: 0.75, omD: 1.4, omDa: 0.12, coD: 0.35});
+/** o árbitro: apita correndo, mostra o cartão no alto e chama o atendimento; e quem reclama com ele, de braços abertos */
+export const APITA = com({cabeca: -0.05, omD: 1.15, omDa: -0.1, coD: 2.35}), MOSTRA = com({tronco: -0.02, cabeca: -0.08, omE: 0.05, omEa: 0.16, coE: 0.35, omD: 2.72, omDa: 0.16, coD: 0.16}), CHAMA = com({cabeca: -0.1, omE: 0.1, omEa: 0.2, coE: 0.4, omD: 2.3, omDa: 0.5, coD: 0.5});
+export const RECLAMA = com({tronco: 0.14, cabeca: -0.12, omE: 0.75, omEa: 0.75, coE: 0.85, omD: 0.75, omDa: 0.75, coD: 0.85});
+/** a postura q da cintura para cima (as pernas seguem na passada), o quanto k */
+export const deCima = (p: Postura, q: Postura, k: number): Postura => { const r = mistura(p, q, k); return {...r, qE: p.qE, qEa: p.qEa, jE: p.jE, tE: p.tE, qD: p.qD, qDa: p.qDa, jD: p.jD, tD: p.tD, y: p.y}; };
 const PEITO = com({tronco: -0.3, cabeca: 0.42, omE: -0.35, omEa: 0.95, coE: 0.9, omD: -0.35, omDa: 0.95, coD: 0.9, qE: 0.05, jE: 0.3, qD: 0.05, jD: 0.3});
 /** o que o corpo faz além de correr; u: quantos segundos depois do toque (antes dele, negativo) */
-export interface Gesto {tipo: "chute" | "domina" | "cabeca" | "bote" | "peito"; u: number; direita: boolean; forca?: number; jeito?: Batida; /** no cabeceio, a altura do salto (m) */ pulo?: number}
+export interface Gesto {tipo: "chute" | "domina" | "cabeca" | "bote" | "peito" | "tranco"; u: number; direita: boolean; forca?: number; jeito?: Batida; /** no cabeceio, a altura do salto (m) */ pulo?: number}
 // a postura com o gesto, e o quanto cada perna (esquerda e direita) sai da passada para fazê-lo
 function comGesto(p: Postura, {tipo, u, direita, forca = 1, jeito, pulo}: Gesto): [Postura, [number, number]] {
   const uma = (k: number): [number, number] => direita ? [0, k] : [k, 0];
   if (tipo === "chute") return [chutando(p, u, forca, direita, jeito), uma(noChute(u, forca, jeito))];
   if (tipo === "domina") return [dominando(p, u, direita), uma(janela(u, -0.24, -0.03, 0.06, 0.3) * 0.7)];
   if (tipo === "bote") return [dividindo(p, u, direita), uma(janela(u, -0.2, -0.02, 0.12, 0.45))];
+  if (tipo === "tranco") return [deCima(p, direita ? EMPURRA : espelho(EMPURRA), janela(u, -0.28, -0.04, 0.16, 0.5)), [0, 0]];
   if (tipo === "peito") return [mistura(p, PEITO, janela(u, -0.28, -0.04, 0.08, 0.34)), [0, 0]];
   const k = janela(u, -0.24, -0.1, 0.14, 0.34); return [cabeceando(p, u, pulo), [k, k]];
 }

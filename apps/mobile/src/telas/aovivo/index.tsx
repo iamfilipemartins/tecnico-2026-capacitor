@@ -6,7 +6,7 @@
 import {memo, useDeferredValue, useEffect, useRef} from "react";
 import {AppState, StyleSheet, Text, View, type ViewInstance} from "react-native";
 import {ESTADIOS, FINAL_COPA} from "@dados";
-import {cartaoNarrador, cenaNaTela, deixa, festa, parada, partidaNaTela} from "@jogo/motor/aovivo";
+import {cartaoNarrador, casoNaTela, cenaNaTela, deixa, festa, parada, partidaNaTela} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {nomeC} from "@jogo/motor/texto";
@@ -52,7 +52,7 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
   abrirNaTela(G);  // jogo reaberto: parado; com uma lesão esperando troca, no painel de trocas
   useEffect(() => preparaPartida(G, P), [G, P]);
   const rol = useRolagem(), troca = useRef<ViewInstance>(null);
-  const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora), leva = deixa(vv, agora);
+  const agora = performance.now(), comemora = festa(vv, agora), naTroca = parada(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
   // Pt: o jogo como a tela o conta. Durante a cena de um lance, é como estava antes dele, até a jogada se resolver
   const Pt = partidaNaTela(G, vv, agora) ?? P;
   const V = G.partida!, m = V.min, d = V.B.includes(P) ? "B" : "A", disp = P.penK != null && !!P.pen;
@@ -77,8 +77,8 @@ function JogoAoVivo({G, P}: {G: Jogo; P: Partida}) {
         <Replay G={G} P={P} />
         <Placar testID="vivoBox" idMiolo="vivoPlacar" h={P.h} a={P.a} rot={rot} gh={Pt.gh} ga={Pt.ga} estado={estado} leitura={`${nomeC(P.h)} ${Pt.gh}, ${nomeC(P.a)} ${Pt.ga} · ${st}${disp ? "" : `, ${m} minutos`}`}>
             <Estadio P={P} />
-            {campinhoLigado(G) ? <Campinho G={G} P={P} T={Pt} m={m} esconder={disp || !!cenaNaTela(vv, agora)} rola={!!naTroca || !!leva || (!vv.pausa && !comemora)} parada={naTroca} deixa={leva} /> : null}
-            <EstVivo G={G} P={P} />
+            {campinhoLigado(G) ? <Campinho G={G} P={P} T={Pt} m={m} esconder={disp || !!cenaNaTela(vv, agora)} rola={!!naTroca || !!leva || !!caso || (!vv.pausa && !comemora)} parada={naTroca} deixa={leva} caso={caso} agora={agora} /> : null}
+            <EstVivo G={G} P={P} T={Pt} />
             {disp ? <Disputa P={P} /> : null}
             <Relogio m={m} />
             {Pt.ev.length ? <Eventos G={G} j={Pt} /> : <T v="peq" tam={15} muted style={estilos.nada}>Nada ainda.</T>}

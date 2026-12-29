@@ -7,9 +7,10 @@ import type {Jogo} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 
 // chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui); trocas: e as substituições
-// no campinho; deixas: e, antes da cena de um lance, o campinho leva a bola até quem a começa (Campo3D.tsx diz em vv.onde onde
-// cada um está)
-export const vv: AoVivo = Object.assign(novoAoVivo(), {chances: true, trocas: true, deixas: true});
+// no campinho; casos: e os cartões e as lesões; saidas: e a saída de bola (o relógio espera por ela); deixas: e, antes da cena de um
+// lance, o campinho leva a bola até quem a começa (Campo3D.tsx diz em vv.onde onde cada um está e, em vv.noMeio, se a bola ainda
+// está no meio-campo)
+export const vv: AoVivo = Object.assign(novoAoVivo(), {chances: true, trocas: true, deixas: true, casos: true, saidas: true});
 /** muda só o estado da tela (abrir ou fechar o painel de trocas, escolher quem sai) e redesenha */
 export function mudarVivo(f: (vv: AoVivo) => void) { f(vv); avisar(); }
 /** um toque do técnico que pode mudar o jogo (substituir, goleiro do banco, seguir com um a menos…): as funções do

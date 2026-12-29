@@ -53,7 +53,7 @@ test("partida ao vivo: pausa, troca, velocidade, segundo plano, intervalo e apit
   await expect(page.getByTestId("vivoVel")).toHaveText("1x");
   await expect(page.getByTestId("salvarRap")).toHaveCount(0);       // sem o Salvar na partida ao vivo
 
-  // 1x: um minuto a cada 0,25 s
+  // 1x: um minuto a cada 0,6 s
   await andarAte(page, async () => (await painel(page)).m >= 8, 250);
   await semPendencia(page);
   await page.getByTestId("vivoPausa").click();
@@ -81,9 +81,9 @@ test("partida ao vivo: pausa, troca, velocidade, segundo plano, intervalo e apit
   // continua até o intervalo
   await page.getByTestId("vivoSeguir").click();
   await expect(page.getByTestId("vivoPausa")).toBeVisible();
-  // 4x: um minuto a cada 62,5 ms (a festa de um gol segura o relógio por 2 s: vale uma janela sem gol)
+  // 4x: um minuto a cada 150 ms (a festa de um gol segura o relógio por 2 s: vale uma janela sem gol)
   let quatro = false;
-  for (let i = 0; i < 30 && !quatro; i++) { await semPendencia(page); const m0 = (await painel(page)).m; await page.clock.runFor(250); quatro = (await painel(page)).m - m0 === 4; }
+  for (let i = 0; i < 30 && !quatro; i++) { await semPendencia(page); const m0 = (await painel(page)).m; await page.clock.runFor(600); quatro = (await painel(page)).m - m0 === 4; }
   expect(quatro).toBe(true);
 
   // o app vai para segundo plano: o relógio para e o jogo fica pausado; de volta, ele espera o Continuar

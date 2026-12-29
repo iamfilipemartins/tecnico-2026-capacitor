@@ -3,12 +3,13 @@
 // desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura LANCE minutos do relógio: a cada
 // jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a recebe, nesse mesmo tempo, o que dá o
 // movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro. Com WebGL, o campinho é
-// em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai.
+// em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai;
+// num cartão ou numa lesão, a falta acontece, o jogo para, e a tarja diz de quem é.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, LANCE, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDoCampo, quadrosDaCena} from "@jogo/motor/campo";
+import {CAMPINHO, CASO_DE_CIMA, LANCE, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDoCampo, quadroDoCaso, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
-import {msPorMinuto, ritmoDoCampo} from "@jogo/motor/aovivo";
+import {foiFalta, msPorMinuto, nomeDoCaso, ritmoDoCampo} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
 import {nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
@@ -53,12 +54,14 @@ function jogadorSVG(P, j, cores) {
   const gk = j.s === "G", c = gk ? cores[j.l === "h" ? "a" : "h"] : cores.h;
   return `<g transform="scale(${ESCALA})">${camisaEm(camisaNaCena(c, gk ? "gol" : j.l === "h" ? "at" : "def"), G.P[j.id]?.cam, "cpCam")}</g>`;
 }
-// a tarja da substituição: o nome de quem entra e o de quem sai, uma linha para cada troca, com a cor do time
-function tarja(raiz, P, parada) {
-  const el = raiz.querySelector(".cptr"), k = parada ? String(parada.t0) : ""; if ((el.dataset.k || "") === k) return; el.dataset.k = k; el.hidden = !parada; if (!parada) return; el.classList.toggle("vs", parada.duplas.length > 1);
-  const cores = coresDaCena(P, "h"), quem = ({id}, c, s) => `<span class="${c}"><i>${s}</i>${G.P[id].cam ? `<small>${esc(G.P[id].cam)}</small>` : ""}<b>${esc(nomeCurto(G.P[id].n))}</b></span>`;
-  el.innerHTML = `<span class="ctt">${parada.duplas.length > 1 ? "Substituições" : "Substituição"}<u>toque para pular</u></span>` +
-    parada.duplas.map(d => `<span class="ctl" style="--ct:${(d.l === "h" ? cores.at : cores.def)[0]}">${quem(d.entra, "ce", "▲")}${quem(d.sai, "cs", "▼")}</span>`).join("");
+// a tarja da substituição: o nome de quem entra e o de quem sai, uma linha para cada troca, com a cor do time. E a do cartão ou da lesão
+// (cs: o caso, já com o cartão na tela): o que foi e com quem
+function tarja(raiz, P, parada, cs) {
+  const el = raiz.querySelector(".cptr"), k = parada ? String(parada.t0) : cs ? `c${cs.t0}` : ""; if ((el.dataset.k || "") === k) return; el.dataset.k = k; el.hidden = !k; if (!k) return; el.classList.remove("alto"); el.classList.toggle("vs", parada?.duplas.length > 1);
+  const cores = coresDaCena(P, "h"), quem = ({id}, c, s) => `<span class="${c}"><i>${s}</i>${G.P[id].cam ? `<small>${esc(G.P[id].cam)}</small>` : ""}<b>${esc(nomeCurto(G.P[id].n))}</b></span>`, cor = l => (l === "h" ? cores.at : cores.def)[0];
+  const topo = t => `<span class="ctt">${t}<u>toque para pular</u></span>`;
+  el.innerHTML = parada ? topo(parada.duplas.length > 1 ? "Substituições" : "Substituição") + parada.duplas.map(d => `<span class="ctl" style="--ct:${cor(d.l)}">${quem(d.entra, "ce", "▲")}${quem(d.sai, "cs", "▼")}</span>`).join("")
+    : topo(nomeDoCaso(cs)) + `<span class="ctl um" style="--ct:${cor(cs.l)}">${quem(cs, `cc ${cs.tipo}`, cs.tipo === "les" ? "✚" : "")}</span>`;
 }
 /** o que a bola parada é, na tarja antes da cena dela */
 export const PARADAS = {esc: "Escanteio", fal: "Falta", lat: "Lateral", pen: "Pênalti"};
@@ -67,12 +70,14 @@ function avisa(raiz, parada, depois = 0) { const el = raiz.querySelector(".cpav"
 /** o campinho no minuto m: cria quem chegou, tira quem saiu, marca os lances e, numa jogada nova, manda cada um (e a bola)
  *  para o lugar do quadro novo. replay: há uma cena na tela (o campinho está escondido pelo estilo, .emrep), e em 3D o canvas
  *  é dela; rola: o jogo está andando; parada: a substituição que está na tela (a do motor); deixa: a bola vai até o começo da
- *  cena de um lance (a do motor), e chegou é chamado quando ela chega; T: a partida como a tela a conta (partidaNaTela), que
+ *  cena de um lance (a do motor), e chegou é chamado quando ela chega; caso: o cartão ou a lesão em curso (a festa do motor, com a hora
+ *  de agora), e houve é chamado quando a falta (ou a queda) acontece; T: a partida como a tela a conta (partidaNaTela), que
  *  até a cena se resolver ainda não tem o lance dela */
-export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, chegou}) {
+export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, chegou, caso, houve}) {
   const raiz = $("vivoCampo"); if (!raiz) return;
-  raiz.hidden = !!esconder; tarja(raiz, P, esconder || replay ? null : parada); if (!deixa) avisa(raiz, null); if (esconder || replay) { raiz.dataset.esc = "1"; return; }
-  if (pode3D()) return em3D(raiz, P, T, m, {rola, parada, deixa, chegou});
+  const some = esconder || replay, c = caso?.caso; raiz.hidden = !!esconder; tarja(raiz, P, some ? null : parada, !some && c && caso.agora >= c.cartao ? c : null);
+  if (!deixa) avisa(raiz, !some && c && foiFalta(c) && caso.agora >= c.falta && caso.agora < c.cartao ? "fal" : null); if (some) { raiz.dataset.esc = "1"; return; }
+  if (pode3D()) return em3D(raiz, P, T, m, {rola, parada, deixa, chegou, caso, houve});
   // o aparelho perdeu o 3D no meio do jogo, ou não acompanha: volta o desenho
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
   const voltou = !!raiz.dataset.esc; delete raiz.dataset.esc;
@@ -80,8 +85,15 @@ export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, deixa, 
     if (!raiz.dataset.lance?.startsWith("deixa")) { etapas(raiz, P, quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), deixa.dur); avisa(raiz, deixa.inicio.parada, deixa.dur * avisoDaDeixa(deixa.inicio)); }
     return;
   }
-  if (!voltou && !trocaNova(raiz, parada) && raiz.dataset.m === String(m)) return;
-  const primeiro = !raiz.dataset.m || voltou; raiz.dataset.m = m;
+  // um cartão ou uma lesão: os dois e a bola se encontram, e é aí que o jogo para
+  if (c) {
+    if (!raiz.dataset.m || voltou) desenhar(raiz, P, quadroDoCampo(G, T, m), "0ms"); raiz.dataset.m = minuto(T, m);
+    const dur = CASO_DE_CIMA / ritmoDoCampo(G); if (raiz.dataset.caso !== String(c.t0)) { raiz.dataset.caso = c.t0; raiz.getBoundingClientRect(); setTimeout(houve, Math.max(0, dur - (performance.now() - c.t0))); }
+    // a tarja fica no alto, se é embaixo que eles estão
+    const q = quadroDoCaso(quadroDoCampo(G, T, m), c); raiz.querySelector(".cptr").classList.toggle("alto", q.jog.some(j => j.id === c.id && j.y > 40)); desenhar(raiz, P, q, `${dur}ms`); return;
+  }
+  if (!voltou && !trocaNova(raiz, parada) && raiz.dataset.m === minuto(T, m)) return;
+  const primeiro = !raiz.dataset.m || voltou; raiz.dataset.m = minuto(T, m);
   const q = voltou ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m);
   // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido, no primeiro quadro e na volta de uma cena
   const parado = primeiro || (G.vel || 1) >= 4 || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -97,15 +109,17 @@ function etapas(raiz, P, [{q, parte}, ...resto], dur) {
   clearTimeout(proxima); desenhar(raiz, P, q, `${dur * parte}ms`);
   if (resto.length) proxima = setTimeout(() => { if (raiz.isConnected && !raiz.dataset.esc && raiz.dataset.lance === q.lance) etapas(raiz, P, resto, dur); }, dur * parte);
 }
+// o que já está desenhado: o minuto, e quantos lances a tela já contou nele
+const minuto = (T, m) => `${m}|${T.ev.length}`;
 // uma substituição que ainda não foi desenhada
 const trocaNova = (raiz, parada) => { if (!parada || raiz.dataset.par === String(parada.t0)) return false; raiz.dataset.par = parada.t0; return true; };
 // em 3D: a cena tem o ritmo dela; daqui vão só os quadros do minuto (quadrosDaCena, no motor)
-function em3D(raiz, P, T, m, {rola, parada, deixa, chegou}) {
+function em3D(raiz, P, T, m, {rola, parada, deixa, chegou, caso, houve}) {
   // numa deixa, o campinho segue de onde está (mesmo se a tela foi refeita no meio dela)
-  const voltou = !!raiz.dataset.esc, quadros = levando3D(deixa) || (noCampo3D(raiz) && !voltou && raiz.dataset.m === String(m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
-  const op = {rola, parada, deixa, ritmo: ritmoDoCampo(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+  const voltou = !!raiz.dataset.esc, quadros = levando3D(deixa) || (noCampo3D(raiz) && !voltou && raiz.dataset.m === minuto(T, m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, noCampo3D(raiz) ? raiz.dataset.lance ?? null : null, voltou);
+  const op = {rola, parada, deixa, caso, houve, ritmo: ritmoDoCampo(G), chegou, avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
   campo3D(raiz, G, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
-  raiz.dataset.m = m; delete raiz.dataset.esc;
+  raiz.dataset.m = minuto(T, m); delete raiz.dataset.esc;
 }
 function desenhar(raiz, P, q, tempo) {
   const jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");

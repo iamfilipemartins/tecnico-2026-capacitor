@@ -16,7 +16,7 @@ import {inicioDaCena} from "@jogo/motor/replay";
 import {$, SETORES, camisa, camisaGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {abrirCena, atrasarFesta, cenaNaTela, deixa, emSuspense, festa, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
+import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, deixa, emSuspense, etapaDaFesta, houveCaso, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
 import {PARADAS} from "./campinho.js";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
@@ -52,9 +52,13 @@ export function painelVivo(P, rot, disp, m) {
 // quando a bola entra) e redesenha o painel quando a cena abre, quando a jogada se resolve e quando ela acaba
 export function golNoPainel() {
   const g = vv.gol; if (!g) return;
-  if (!g.rep) vibrar();
+  if (!g.rep && !g.caso) vibrar();
   esperaFim();
 }
+/** a falta (ou a queda) de um caso acabou de acontecer no campinho: o cartão vem na hora certa */
+export function casoHouve() { if (houveCaso(vv, performance.now())) { atualizarVivo(); esperaFim(); } }
+/** toque no campinho durante um cartão ou uma lesão: pula o resto; false se não há nenhum */
+export function pularCaso() { if (!casoNaTela(vv, performance.now())) return false; pularReplay(); return true; }
 // substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
 export function paradaNoPainel() {
   clearTimeout(vv.parT); vv.parT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30);
@@ -63,13 +67,11 @@ export function paradaNoPainel() {
 export function pularTroca() { if (!parada(vv, performance.now())) return false; pularParada(vv, performance.now()); clearTimeout(vv.parT); atualizarVivo(); return true; }
 /** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já; false se não era hora */
 export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return false; abrirCena(vv, agora); atualizarVivo(); esperaFim(); return true; }
-// a próxima mudança da tela: a cena abre, a jogada se resolve (é quando o placar conta o gol) e a comemoração acaba. A cena pode
-// esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
-const fase = agora => deixa(vv, agora) ? "deixa" : emSuspense(vv, agora) ? "cena" : festa(vv, agora) ? "festa" : "";
+// a próxima mudança da tela (etapaDaFesta): a cena abre, a falta acontece, a jogada se resolve (é quando o placar conta o gol, e a tela,
+// o cartão) e a comemoração acaba. A cena pode esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
 function esperaFim() {
-  const agora = performance.now(), era = fase(agora), g = vv.gol, r = g?.rep, ate = era === "deixa" ? r.t0 : era === "cena" ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : g?.ate ?? 0;
-  clearTimeout(vv.golT);
-  vv.golT = setTimeout(() => { const f = fase(performance.now()); if (f !== era && G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); if (f) esperaFim(); }, Math.max(0, ate - agora) + (era === "festa" ? 30 : 4));
+  const agora = performance.now(), era = etapaDaFesta(vv, agora); clearTimeout(vv.golT); if (!era) return;
+  vv.golT = setTimeout(() => { const f = etapaDaFesta(vv, performance.now()); if (f?.e !== era.e && G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); if (f) esperaFim(); }, Math.max(0, era.ate - agora) + (era.e === "festa" ? 30 : 4));
 }
 // replay do gol: a cena do motor logo abaixo do placar enquanto dura a comemoração; nesse tempo o bloco do jogo mostra só
 // o placar (classe emrep: estratégias, relógio, eventos e estatísticas somem). O seu time ataca para cima; o gol do

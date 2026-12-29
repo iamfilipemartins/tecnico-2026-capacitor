@@ -17,6 +17,6 @@ describe("partida ao vivo igual à da interface web antiga", () => {
   });
   test("as situações do jogo ao vivo apareceram", () => {
     for (const k of ["jogo liga", "jogo copa", "assiste à Copa", "jogo copa assistindo", "jogo playoff assistindo", "pular assistindo copa", "pular assistindo playoff",
-      "lesão", "painel trocar", "painel acabou", "painel semTroca", "troca", "intervalo", "gol aos 45", "pular", "estratégia", "velocidade", "voltar", "narração"]) expect(vistos[k] ?? 0, k).toBeGreaterThan(0);
+      "lesão", "painel trocar", "painel acabou", "painel semTroca", "troca", "intervalo", "gol aos 45", "pular", "estratégia", "velocidade", "voltar", "narração", "pular disputa"]) expect(vistos[k] ?? 0, k).toBeGreaterThan(0);
   });
 });

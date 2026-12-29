@@ -38,7 +38,7 @@ export function atualizarVivo() { if (G.partida && minhaPartida(G) && vv.painel)
 export const cartao = () => G.partida && minhaPartida(G) ? narrarVivo(minhaPartida(G), G.partida.min) : null;
 
 // ---------- vivo.js ----------
-export const MIN_MS = 250;
+export const MIN_MS = 600;  // o ritmo de agora (eram 250); nos pênaltis, uma cobrança a cada 2 disparos (eram 4)
 export const vv = {timer: 0, pausa: "retomar", painel: false, sel: null};
 export const MIN_MS_ASSISTIR = Math.min(MIN_MS, 150);
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); vv.pausa = null; vv.painel = false; vv.sel = null; vv.timer = setInterval(tick, G && G.partida && !minhaPartida(G) ? MIN_MS_ASSISTIR : MIN_MS / (G.vel || 1)); }
@@ -62,9 +62,9 @@ export function iniciarDisputa() {
 }
 export function passoDisputa(P) {
   P.penT = (P.penT || 0) + 1;
-  if (P.penT % 4) return;
+  if (P.penT % 2) return;
   if (P.penK < P.pen.seq.length) { P.penK++; atualizarVivo(); if (P.penK % 4 === 0) salvar(); return; }
-  if (P.penT >= (P.pen.seq.length + 2) * 4) apitoFinal();
+  if (P.penT >= (P.pen.seq.length + 2) * 2) apitoFinal();
 }
 export function tick() {
   if (!G || !G.partida || vv.pausa || vv.toque) return;

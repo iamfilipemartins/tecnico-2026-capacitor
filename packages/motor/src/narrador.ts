@@ -496,6 +496,24 @@ export function comoDoGol(G: Jogo, P: Partida, i: number): ComoGol {
   while (k >= partes[j][1].length) k -= partes[j++][1].length;
   return {grupo: partes[j][0], k, modelo: partes[j][1][k], ast, gid};
 }
+// as frases de um cartão ou de uma lesão, conforme a posição de quem levou (e, no amarelo, o time que ganha no fim faz cera)
+function frasesDoCaso(G: Jogo, P: Partida, i: number): readonly string[] {
+  const [min, t, id, l, seg] = P.ev[i], s = G.P[id].s, gol = s === "G";
+  if (t === "les") return NARRA.les[gol ? "G" : "todos"];
+  if (t === "vm") return seg ? NARRA.vm.seg : NARRA.vm[gol ? "G" : "todos"];
+  const A = NARRA.am, ganhando = (l === "h" ? P.gh - P.ga : P.ga - P.gh) > 0 && min >= 70;
+  return (gol ? A.G : A.todos.concat(A[s as "D" | "M" | "A"])).concat(ganhando ? (gol ? A.ceraG : A.cera) : []);
+}
+/** como foi um cartão ou uma lesão, para o campinho encenar o que o narrador diz. Com falta em alguém: carrinho, chegada (a entrada
+ *  atrasada) e tranco (o puxão, o braço). Sem falta: reclama, cera e simula. Na lesão: numa dividida, ou sozinho */
+export type JeitoDoCaso = "carrinho" | "chegada" | "tranco" | "reclama" | "cera" | "simula" | "dividida" | "sozinho";
+const JEITOS: [RegExp, JeitoDoCaso][] = [[/simula/, "simula"], [/cera|demor|segurou a bola|reinício|para longe|com a mão/i, "cera"], [/reclam|discut|xing/i, "reclama"], [/tranco|pux|segurou o adv|braço|agress|agred|cotovel|tapa/i, "tranco"],
+  [/carrinho|travas|tornozelo do|joelho do|derrubou|saiu do gol/i, "carrinho"]];
+/** o jeito do lance i (um cartão ou uma lesão), pela frase do narrador */
+export function jeitoDoCaso(G: Jogo, P: Partida, i: number): JeitoDoCaso {
+  const [min, t, id] = P.ev[i], txt = sorteador(semente(P.h, P.a, i, min, t, id))(frasesDoCaso(G, P, i), "txt");
+  return t === "les" ? /dividida|pancada|choque de|pisão|entrada dura/i.test(txt) ? "dividida" : "sozinho" : JEITOS.find(([r]) => r.test(txt))?.[1] ?? "chegada";
+}
 export function narraEvento(G: Jogo, P: Partida, i: number, registro = false): Narrado | null {
   const ev = P.ev, e = ev[i], [min, t, id, l, seg] = e, p = G.P[id], s = l === "h" ? P.h : P.a, o: Lado = l === "h" ? "a" : "h", L = P.L[l];
   const sd = semente(P.h, P.a, i, min, t, id), um = sorteador(sd);
@@ -535,13 +553,12 @@ export function narraEvento(G: Jogo, P: Partida, i: number, registro = false): N
     return {...base, cls: "gol", ic: "⚽", tit: preenche(um(N.tit, "tit"), vg), txt: `${como} ${ctx}${destaque ? " " + destaque : ""}`};
   }
   if (t === "am") {
-    const A = NARRA.am, ganhando = (l === "h" ? P.gh - P.ga : P.ga - P.gh) > 0 && min >= 70;
-    const lista = (p.s === "G" ? A.G : A.todos.concat(A[p.s] || [])).concat(ganhando ? (p.s === "G" ? A.ceraG : A.cera) : []);
+    const A = NARRA.am, lista = frasesDoCaso(G, P, i);
     const terceiro = ((P.kc ? p.kac : p.am) || 0) + 1 >= 3 ? " " + daCopa(P, um(A.terceiro, "3")) : "";
     return {...base, cls: "am", ic: '<i class="cartao am"></i>', tit: preenche(um(A.tit, "tit"), v), kick: base.time, txt: um(lista, "txt") + terceiro};
   }
   if (t === "vm") {
-    const R = NARRA.vm, lista = seg ? R.seg : p.s === "G" ? R.G : R.todos;
+    const R = NARRA.vm, lista = frasesDoCaso(G, P, i);
     const gancho = daCopa(P, preenche(um(R.gancho, "g"), {...v, n: nCampo, g: p.s === "G" ? ", precisa de alguém no gol" : ""}));
     return {...base, cls: "vm", ic: '<i class="cartao vm"></i>', tit: preenche(um(seg ? R.titSeg : R.tit, "tit"), v), kick: base.time, txt: `${um(lista, "txt")}${jaMarcou} ${gancho}${P.cl ? " " + um(R.classico, "cl") : ""}`};
   }
@@ -552,7 +569,7 @@ export function narraEvento(G: Jogo, P: Partida, i: number, registro = false): N
   if (t === "les") {
     const Z = NARRA.les, meu = !registro && clubeDo(P, l) === G.clube && P.pend.includes(id), semTroca = L.fora.some(x => x[0] === id && x[1] === "les");
     return {...base, cls: "les", ic: "✚", tit: preenche(um(Z.tit, "tit"), v), kick: base.time,
-      txt: `${um(Z[p.s === "G" ? "G" : "todos"], "txt")}${jaMarcou} ${meu ? "Escolha quem entra no lugar dele." : semTroca ? preenche(um(Z.semTroca, "s"), {...v, n: nCampo}) : um(Z.sai, "s")}${seg ? ` ${preenche(um(Z.prev, "pv"), {n: seg + (seg > 1 ? " semanas" : " semana")})}` : ""}`};
+      txt: `${um(frasesDoCaso(G, P, i), "txt")}${jaMarcou} ${meu ? "Escolha quem entra no lugar dele." : semTroca ? preenche(um(Z.semTroca, "s"), {...v, n: nCampo}) : um(Z.sai, "s")}${seg ? ` ${preenche(um(Z.prev, "pv"), {n: seg + (seg > 1 ? " semanas" : " semana")})}` : ""}`};
   }
   if (t === "gk") {
     const K = NARRA.gk, pos = p.pos === "DEF" ? "o defensor " : p.pos === "ATA" ? "o atacante " : "o meio-campista ";

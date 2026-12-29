@@ -182,15 +182,17 @@ finalizações até ali e onde cada um fica com e sem a bola (`quadroVivo`); a c
 (`jogadas.ts`): quem tem a bola conduz, passa, lança, cruza ou chuta, os companheiros se oferecem, e quem defende aperta,
 cobre e marca. Ela só encena: não decide nada da partida, a posse acompanha a do motor pelo total e só aparecem os chutes que
 ele contou (nem todos cabem no tempo da cena). O campinho, a deixa e a cena de um lance andam no mesmo ritmo, que acompanha a
-velocidade do jogo (`RITMO_CAMPO`, em `aovivo.ts`): 1,4 segundo de bola rolando por segundo de tela em 1x, 2,2 em 2x e 2,8 em 4x. Na saída de bola e na volta de um replay
+velocidade do jogo (`RITMO_CAMPO`, em `aovivo.ts`): 1,2 segundo de bola rolando por segundo de tela em 1x, 2 em 2x e 2,8 em 4x. O minuto do
+relógio é `MIN_MS`, no mesmo arquivo: 0,6 s em 1x (0,3 em 2x e 0,15 em 4x). Para o jogo todo andar mais depressa ou mais devagar, é
+só mudar esse número. Na saída de bola e na volta de um replay
 (`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
 Antes da cena de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ela começa: é a deixa. O
-relógio espera até `DEIXA_MS` (2,4 s na tela em 1x e 1,5 s em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
+relógio espera até `DEIXA_MS` (2,8 s na tela em 1x e 1,7 s em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
 quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
 parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". O escanteio nasce de um ataque, e por isso pode levar até
-`DEIXA_ESC_MS` (3,2 s em 1x e 2 s em 2x): o time que vai cobrar recupera a bola, chega perto do gol pelo lado da cobrança, e ela sai num desvio de quem
+`DEIXA_ESC_MS` (3,7 s em 1x e 2,2 s em 2x): o time que vai cobrar recupera a bola, chega perto do gol pelo lado da cobrança, e ela sai num desvio de quem
 defende (cruzamento ou chute travado, cabeçada da zaga, defesa do goleiro, ou o corte de um zagueiro apertado perto do gol). Ninguém
 manda a bola de longe contra o próprio gol. Quando ela está longe, o campinho apressa um pouco o ritmo para dar tempo. No lateral é igual, no tempo das outras. No campo visto de cima são duas etapas: o ataque e a
 saída (`quadrosDaDeixa`). Até a jogada se resolver, a tela conta a partida como ela estava
@@ -203,6 +205,22 @@ nomes; um toque pula. A parada é do motor (`vv.parada` em `aovivo.ts`: `TROCA_M
 cada outra na mesma parada, mais curtas em 2x). As trocas que o técnico faz com o jogo parado aparecem juntas quando ele
 continua, e as do minuto de um gol, depois da comemoração. Não há parada nas trocas do intervalo, em 4x, com o campinho
 desligado, com a preferência por menos movimento nem numa tela que não a pede (`vv.trocas`). A partida é a mesma com ou sem ela.
+
+Os cartões e as lesões do seu jogo, dos dois times, acontecem no campinho. O relógio para, a jogada vai até a falta (`ocorre`, em
+`campo.ts`), quem a sofre cai, o árbitro chega e mostra o cartão, e a bola volta a rolar com quem sofreu a falta. O campinho encena a
+frase do narrador (`jeitoDoCaso`, em `narrador.ts`): carrinho, chegada atrasada ou tranco; reclamação, cera ou simulação, sem falta em
+ninguém; na lesão, uma dividida ou a queda sozinho. O motor diz quanto dura cada parte (`CASO_MS`), a tela avisa quando a falta
+aconteceu (`houveCaso`), e só com o cartão na mão do árbitro o narrador, os lances e a escalação o contam (`partidaNaTela`). Um toque
+pula. Na lesão do seu time, o painel da troca obrigatória abre depois da cena. No campo visto de cima, os dois e a bola se encontram
+(`quadroDoCaso`). Não há parada em 4x, com o campinho desligado, com a preferência por menos movimento, numa tela que não a pede
+(`vv.casos`) nem no minuto de um gol que fecha um tempo. A partida é a mesma com ou sem ela.
+
+No começo de cada tempo e depois de cada gol, o minuto só anda quando a bola sai do círculo central: o campinho diz em `vv.noMeio` se
+ela ainda está lá, e o relógio espera até `SAIDA_MAX_MS`. No campo visto de cima, espera `SAIDA_MS`. Vale nas mesmas condições
+(`vv.saidas`), e também em 4x.
+
+Uma frase nova de cartão ou de lesão é encenada pelas palavras dela (`JEITOS`, em `narrador.ts`); sem nenhuma conhecida, é uma chegada
+atrasada. O teste `caso.test.js` confere.
 
 Uma frase nova de gol no narrador pede a sua jogada em `JOGADAS`, na mesma posição: o teste `replay.test.js` confere
 que as duas listas têm o mesmo tamanho, que a jogada combina com a frase (cabeçada, escanteio, lado do campo, saída do

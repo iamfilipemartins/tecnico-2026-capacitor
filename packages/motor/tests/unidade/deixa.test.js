@@ -21,12 +21,12 @@ function partida(semente, {deixas = true, mexe = () => {}, faz = () => {}} = {})
 }
 
 describe("a deixa", () => {
-  test("todo lance com cena tem a sua: até 2,4 s (3,2 s antes de um escanteio), menos em 2x, com o time e quem começa a cena, no campo", () => {
+  test("todo lance com cena tem a sua: até 2,8 s (3,8 s antes de um escanteio), menos em 2x, com o time e quem começa a cena, no campo", () => {
     let total = 0, paradas = 0;
     for (const s of [3, 8, 21, 40]) {
       const {G, P, cenas} = partida(s);
       for (const {g, t, antes} of cenas) {
-        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: Math.round((i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / A.RITMO_CAMPO[1])}); expect(d.dur).toBeLessThanOrEqual(i.parada === "esc" ? 3200 : 2400); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
+        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: Math.round((i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / A.RITMO_CAMPO[1])}); expect(d.dur).toBeLessThanOrEqual(i.parada === "esc" ? 3800 : 2800); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
         expect(i.bola[0]).toBeGreaterThanOrEqual(0); expect(i.bola[0]).toBeLessThanOrEqual(100); expect(i.bola[1]).toBeGreaterThanOrEqual(0); expect(i.bola[1]).toBeLessThanOrEqual(64);
         // no campo de ataque de quem faz a jogada
         expect(rep.rot.l === "h" ? i.bola[0] : 100 - i.bola[0]).toBeGreaterThanOrEqual(50); expect(["h", "a"]).toContain(i.l);
@@ -44,7 +44,7 @@ describe("a deixa", () => {
       const {G, cenas} = partida(8, {mexe: G => { G.vel = vel; }}), ritmo = A.ritmoDoCampo(G); expect(ritmo).toBe(A.RITMO_CAMPO[vel]); expect(cenas.length).toBeGreaterThan(0);
       for (const {g} of cenas) { expect(g.deixa.dur).toBe(Math.round((g.deixa.inicio.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / ritmo)); expect(g.rep.dur).toBe(Math.round(g.rep.rot.dur / ritmo)); }
     }
-    const [um, dois, quatro] = [1, 2, 4].map(vel => A.ritmoDoCampo({vel})); expect(um).toBeGreaterThanOrEqual(1.3); expect(dois / um).toBeGreaterThan(1.5); expect(quatro).toBeGreaterThan(dois); expect(A.ritmoDoCampo({})).toBe(um);
+    const [um, dois, quatro] = [1, 2, 4].map(vel => A.ritmoDoCampo({vel})); expect(um).toBeGreaterThanOrEqual(1); expect(dois / um).toBeGreaterThan(1.5); expect(quatro).toBeGreaterThan(dois); expect(A.ritmoDoCampo({})).toBe(um);
   });
   test("a partida é a mesma com e sem ela; não existe com o campinho ou o replay desligado, em 4x, sem animação ou numa tela que não a mostra", () => {
     const com = partida(8); expect(com.cenas.length).toBeGreaterThan(0);

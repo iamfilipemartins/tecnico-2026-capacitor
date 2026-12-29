@@ -4,7 +4,7 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {abrirAoVivo, abrirCena, abrirTrocas, continuar as continuarNoMotor, deixa, emSuspense, festa, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, continuar as continuarNoMotor, deixa, etapaDaFesta, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
 import type {Jogo, Lado} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
@@ -37,7 +37,7 @@ export function tick() {
   const r = passo(G, vv, performance.now());
   if (r.gol || r.lance) golNoPainel(r.gol);
   if (r.troca) esperaTroca();
-  if (r.o === "nada") { if (r.troca) avisar(); return; }
+  if (r.o === "nada") { if (r.troca || r.lance) avisar(); return; }
   if (r.o === "fim") { fimNaTela(); return; }
   if (r.salvar) salvar();
   avisar();
@@ -47,19 +47,21 @@ export function tick() {
 // resolve e quando ela acaba
 let porContar: Lado | null = null;
 function conta(vibra: boolean) { const l = porContar; porContar = null; if (!l || !G?.partida) return; if (vibra) plataforma.vibrar(); anunciarGol(G, l); }
-function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!vv.gol.rep) conta(true); esperaFim(); }
+function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!vv.gol.rep && !vv.gol.caso) conta(true); esperaFim(); }
 /** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já */
 export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return; abrirCena(vv, agora); avisar(); esperaFim(); }
-// a próxima mudança da tela. A cena pode esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
-const fase = (agora: number) => deixa(vv, agora) ? "deixa" : emSuspense(vv, agora) ? "cena" : festa(vv, agora) ? "festa" : "";
+/** a falta (ou a queda) de um cartão ou de uma lesão acabou de acontecer no campinho: o resto vem na hora certa */
+export function casoHouve() { if (houveCaso(vv, performance.now())) { avisar(); esperaFim(); } }
+/** toque no campinho durante um cartão ou uma lesão: pula o resto */
+export function pularCaso() { if (casoNaTela(vv, performance.now())) pularReplay(); }
+// a próxima mudança da tela (etapaDaFesta). A cena pode esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo
 function esperaFim() {
-  const agora = performance.now(), era = fase(agora), r = vv.gol?.rep, ate = r && era === "deixa" ? r.t0 : r && era === "cena" ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : vv.gol?.ate ?? 0;
-  clearTimeout(golT);
+  const agora = performance.now(), era = etapaDaFesta(vv, agora); clearTimeout(golT); if (!era) return;
   golT = setTimeout(() => {
-    const f = fase(performance.now()); if (!G?.partida) return;
-    if (f !== "deixa" && f !== "cena") conta(true);
-    if (f !== era) avisar(); if (f) esperaFim();
-  }, Math.max(0, ate - agora) + (era === "festa" ? 30 : 4));
+    const f = etapaDaFesta(vv, performance.now()); if (!G?.partida) return;
+    if (!f || f.e === "festa") conta(true);
+    if (f?.e !== era.e) avisar(); if (f) esperaFim();
+  }, Math.max(0, era.ate - agora) + (era.e === "festa" ? 30 : 4));
 }
 /** toque na cena (do gol ou da chance): pula o resto dela */
 export function pularReplay() { pularFesta(vv, performance.now()); clearTimeout(golT); conta(false); avisar(); }

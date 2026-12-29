@@ -32,7 +32,7 @@ beforeAll(async () => {
       // no tiro de meta, a que saiu fica lá fora e outra aparece na pequena área: não é um salto
       if (era0 && !(era0.fase === "fora" && jogo.fase === "saida")) { const s = Math.hypot(x - era0.p[0], z - era0.p[2]) / passo / M.corpo; if (s > 43) saltos.push([s, jogo.fase]); }
       for (const g of jogo.gente.values()) {
-        const c = campo.corpo(g.id), a = antes.get(g.id); v.set(g.x, 1, g.z).project(campo.camera); const naTela = Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+        const c = campo.corpo(g.id), a = antes.get(g.id); v.set(g.x, 1, g.z).project(campo.camera); const naTela = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95;
         if (a && naTela && a.naTela && !g.acao?.plano && !a.salto) { corre = Math.max(corre, Math.hypot(g.vx, g.vz) / g.e); const k = Math.abs(g.dir - a.dir) % (2 * Math.PI); giro = Math.max(giro, Math.min(k, 2 * Math.PI - k) / passo * 180 / Math.PI); }
         if (a && g.toque && g.toque !== a.toque && jogo.tempo - g.toque.t < 1 / 50) { let f = 9; const q = g.toque; for (let k = -0.08; k <= 0.19; k += 0.03) { c.ossos[q.pe ? "peD" : "peE"].localToWorld(v.set(0, -0.03, k)); f = Math.min(f, Math.hypot(v.x - q.x, v.y - q.y, v.z - q.z)); } tocou.push([Math.max(0, (f - M.bola) / M.corpo - 0.04), g.acao?.tipo ?? "conduz"]); }
         antes.set(g.id, {toque: g.toque, dir: g.dir, naTela, salto: !!g.acao?.plano});

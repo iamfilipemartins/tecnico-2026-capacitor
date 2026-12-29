@@ -40,8 +40,9 @@ export function Narrador({n, h, a}: {n: Narrado | null; h?: Sigla; a?: Sigla}) {
 }
 
 /** as estratégias embaixo do painel: o nome de cada time; no seu lado, a escolha; no do adversário, a estratégia dele. No
- *  ataque total e na retranca, o fôlego de quem duela (seus atacantes × defensores deles, ou o contrário) */
-export function EstVivo({G, P}: {G: Jogo; P: Partida}) {
+ *  ataque total e na retranca, o fôlego de quem duela (seus atacantes × defensores deles, ou o contrário). T: a partida como a tela a
+ *  conta (o adversário pode mudar de estratégia por causa de um lance que ainda não apareceu) */
+export function EstVivo({G, P, T}: {G: Jogo; P: Partida; T: Partida}) {
   const c = useCores(), t = useTinta(), meu = ladoDe(P, G.clube), adv: Lado = meu === "h" ? "a" : "h";
   const k = estDe(P.L[meu]), at = k === "ataque", fa = folegoSetor(G, P.L[meu], at ? "A" : "D"), fb = folegoSetor(G, P.L[adv], at ? "D" : "A");
   const fol = (at || k === "retranca") && fa != null && fb != null ? `Fôlego: ${at ? "seu ataque" : "sua defesa"} ${Math.round(fa)}% × ${at ? "defesa" : "ataque"} deles ${Math.round(fb)}%` : "";
@@ -61,9 +62,9 @@ export function EstVivo({G, P}: {G: Jogo; P: Partida}) {
             opcoes={(Object.keys(EST) as Estrategia[]).map(e => ({v: e, rot: EST[e].n}))} />
         </View>
       ) : (
-        <View accessible accessibilityLabel={`Estratégia ${l === "h" ? "do mandante" : "do visitante"}: ${EST[estDe(P.L[l])].n}`}
+        <View accessible accessibilityLabel={`Estratégia ${l === "h" ? "do mandante" : "do visitante"}: ${EST[estDe(T.L[l])].n}`}
           style={[estilos.ea, {borderColor: c.line, backgroundColor: comAlfa(c.line, 0.6)}, l === "a" && {justifyContent: "flex-end"}]}>
-          <Text numberOfLines={1} style={[estilos.eaTxt, {color: c.ink}]}>{EST[estDe(P.L[l])].n}</Text>
+          <Text numberOfLines={1} style={[estilos.eaTxt, {color: c.ink}]}>{EST[estDe(T.L[l])].n}</Text>
         </View>
       )}
     </View>

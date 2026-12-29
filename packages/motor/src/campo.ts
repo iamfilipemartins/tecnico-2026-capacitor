@@ -5,7 +5,7 @@
 import type {Id, Jogo, Lado, Partida, Setor} from "./tipos.ts";
 import {papel} from "./engine/partida.ts";
 import {estDe} from "./engine/estrategia.ts";
-import {semente} from "./narrador.ts";
+import {semente, type JeitoDoCaso} from "./narrador.ts";
 import type {Inicio} from "./replay.ts";
 
 /** medidas do campinho: o campo inteiro, deitado; o mandante defende a esquerda (x = 0) e ataca para a direita */
@@ -252,6 +252,18 @@ export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; part
   const cobra = i.id != null ? onde.get(i.id) : undefined; if (cobra) onde.set(i.id!, [x, y]);
   const ataca = {q: faz(x + f * 1.4, y + 0.6, i.id, "deixa"), parte: 0.6}; if (cobra) onde.set(i.id!, cobra);
   return [ataca, {q: faz(esc ? 50 + f * 51.2 : x + f * 5, esc ? y + lado * 4 : meio + lado * (meio + 1.2), null, "deixa fora"), parte: 0.25}];
+}
+/** quanto dura, no campo visto de cima, a jogada até a falta de um caso (ms de bola rolando) */
+export const CASO_DE_CIMA = 1700;
+/** um cartão ou uma lesão no campo visto de cima: quem faz a falta e a bola vão até quem a sofre, no meio do caminho dos dois (o goleiro
+ *  não sai da área dele); sem falta, a bola vai até quem é o dono do caso */
+export function quadroDoCaso(q: QuadroCampo, c: {id: Id; jeito: JeitoDoCaso}): QuadroCampo {
+  const o = q.jog.find(j => j.id === c.id); if (!o) return q;
+  const f = o.l === "h" ? 1 : -1, longe = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y), dois = c.jeito !== "sozinho" && c.jeito !== "reclama" && c.jeito !== "cera" && c.jeito !== "simula";
+  const v = dois ? q.jog.filter(j => j.l !== o.l && j.s !== "G" && j.marca !== "vm").sort((a, b) => longe(a, o) + longe(a, q.bola) * 0.5 - longe(b, o) - longe(b, q.bola) * 0.5)[0] : null;
+  if (!v) return {...q, bola: {x: arred(entre(o.x + f * 1.4, 1, 99)), y: arred(entre(o.y + 0.6, 1, 63)), dono: o.id}, lance: `${q.lance} caso`};
+  const area = CAMPINHO.area[0], m = entre((o.x + v.x) / 2, 3, 97), x = o.s !== "G" ? m : o.l === "h" ? Math.min(m, area - 2) : Math.max(m, 100 - area + 2), y = entre((o.y + v.y) / 2, 3, 61);
+  return {...q, jog: q.jog.map(j => j === o ? {...j, x: arred(x - f * 1.3), y: arred(y)} : j === v ? {...j, x: arred(x + f * 1.3), y: arred(y + 0.4)} : j), bola: {x: arred(x + f * 0.4), y: arred(entre(y + 1.6, 1, 63)), dono: c.jeito === "dividida" ? o.id : v.id}, lance: `${q.lance} caso`};
 }
 /** quando a tarja da bola parada aparece, no campo visto de cima (que parte da deixa já passou): na que sai do campo, já fora */
 export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;

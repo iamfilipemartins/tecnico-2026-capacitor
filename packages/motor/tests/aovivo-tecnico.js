@@ -170,7 +170,7 @@ export function temporada({semente, clube, mais = null, pularCopa = true}) {
         // uma disputa vai até o fim, a seguinte é pulada no meio, e assim por diante
         const r = dec(); conta("disputa"); if (!P.penT) conta("disputas");
         if (vv.pausa) { T.clicar({id: "vivoSeguir"}); return; }
-        if ((cont.disputas + semente) % 2 === 0 && r < 0.05) { T.clicar({id: "vivoDisp"}); conta("pular disputa"); } else if (r < 0.06) { voltar(); conta("pausa disputa"); } else if (r < 0.08) T.clicar({id: "vivoVel"});
+        if ((cont.disputas + semente) % 2 === 0 && r < 0.1) { T.clicar({id: "vivoDisp"}); conta("pular disputa"); } else if (r < 0.12) { voltar(); conta("pausa disputa"); } else if (r < 0.16) T.clicar({id: "vivoVel"});
         return;
       }
       if (vv.pausa === "lesao") { conta("lesão"); if (dec() < 0.2) voltar(); resolverPainel(); if (G.partida && T.vv.pausa) T.clicar({id: "vivoSeguir"}); return; }
