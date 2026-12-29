@@ -64,6 +64,8 @@ export interface Campo3D {
   /** um cartão ou uma lesão acontece no campo: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e mostra o cartão, e a
    *  bola volta a rolar. null: acaba já o que está em curso */
   ocorre(c: CasoNoCampo | null, tempos?: TemposDoCaso): void;
+  /** depois de um cartão: a falta já pode ser cobrada, em até dur segundos de bola rolando (assim que ela é batida, caso volta a null) */
+  cobra(dur: number): void;
   /** o caso em curso: o jogo já parou? (null: nenhum) */
   readonly caso: {parou: boolean} | null;
   /** a bola ainda está no círculo central, à espera da saída */
@@ -150,6 +152,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     }
     ponhaCorpo(c.j, g.x, g.z, g.dir, postura, undefined, k > 0 ? {E: [[b.x, b.y, b.z], k], D: [[b.x, b.y, b.z], k], bola: 1} : undefined, alt); sinal(c, g, g.x, g.z);
   };
+  /** a falta vai ser cobrada: 0, o cartão ainda está na tela; 1, já é a cobrança */
+  const naBola = () => { const c = jogo.caso; return c?.bola && c.parou != null ? suave((jogo.tempo - c.parou - c.cartao - 0.75) / 0.3) : 0; };
   /** o quanto g abre os braços para o árbitro: quem reclama e, depois do cartão, quem o levou */
   const protesta = (g: Atleta) => { const c = jogo.caso; if (!c || c.o !== g || c.parou == null || c.tipo === "les" || c.jeito === "simula") return 0; const u = jogo.tempo - c.parou, d = u - c.cartao; return c.jeito === "reclama" ? suave(u / 0.4) * (1 - 0.5 * suave(d / 0.4)) : Math.max(suave((u - 1.5) / 0.4) * (1 - suave((u - 2.1) / 0.4)), suave((d - 0.25) / 0.35) * (1 - suave((d - 1.1) / 0.4))); };
   // o cartão, a cruz ou a seta em cima da cabeça
@@ -161,15 +165,16 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   // o árbitro corre atrás da jogada, por dentro, sem entrar no caminho da bola
   const apita = (dt: number) => {
     // num cartão ou numa lesão, ele corre até quem é o dono do caso, a tempo; longe da tela, um pouco mais depressa
-    const c = jogo.caso, parou = c?.parou != null, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou, ax = parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 6 : lim(b.x - f * 8, 12, W - 12), az = parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) : perto ? lim(c.z + (c.z > MEIO ? -3 : 3), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
-      vm = parou ? c!.jeito === "reclama" && d < 9 && jogo.tempo < c!.parou! + c!.cartao - 1 ? 0 : Math.min(d * 2.2, Math.max(5.6, d / falta) * (1 + 0.8 * fora(arb.x, arb.z)), 7.5 + 16 * fora(arb.x, arb.z)) : d < 2 ? 0 : Math.min(perto ? 7 * (1 + 0.6 * fora(arb.x, arb.z)) : 5.4, d - 1.6), k = 1 - Math.exp(-dt * 4);
+    // na cobrança, ele fica ao lado da bola, longe da câmera
+    const c = jogo.caso, cobra = naBola() > 0.5, parou = c?.parou != null && !cobra, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou && !cobra, ax = cobra ? lim(c!.bola![0] - f * 2, 3, W - 3) :  parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 6 : lim(b.x - f * 8, 12, W - 12), az = cobra ? c!.bola![1] + (c!.bola![1] > 9 ? -6.5 : 6.5) : parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) : perto ? lim(c.z + (c.z > MEIO ? -3 : 3), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
+      vm = cobra ? Math.min(d * 2, 4.8) : parou ? c!.jeito === "reclama" && d < 9 && jogo.tempo < c!.parou! + c!.cartao - 1 ? 0 : Math.min(d * 2.2, Math.max(5.6, d / falta) * (1 + 0.8 * fora(arb.x, arb.z)), 7.5 + 16 * fora(arb.x, arb.z)) : d < 2 ? 0 : Math.min(perto ? 7 * (1 + 0.6 * fora(arb.x, arb.z)) : 5.4, d - 1.6), k = 1 - Math.exp(-dt * 4);
     arb.vx += ((d ? dx / d * vm : 0) - arb.vx) * k; arb.vz += ((d ? dz / d * vm : 0) - arb.vz) * k;
     for (const g of jogo.gente.values()) { const ex = arb.x - g.x, ez = arb.z - g.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > 0.01) { arb.x += ex / e * (1.5 - e) * 4 * dt; arb.z += ez / e * (1.5 - e) * 4 * dt; } }
     arb.x += arb.vx * dt; arb.z += arb.vz * dt; const w = Math.hypot(arb.vx, arb.vz) / E, olha = Math.atan2(b.x - arb.x, b.z - arb.z); vira(arb, olha + giro(Math.atan2(arb.vx, arb.vz) - olha) * suave((w - 0.9) / 1.2), dt); anda(arb, dt); jogo.juiz.x = arb.x; jogo.juiz.z = arb.z;
   };
   /** o corpo do árbitro: apita quando o jogo para, ergue o cartão (no segundo amarelo, um e depois o outro) ou chama o atendimento */
   const doJuiz = (): [((p: Postura) => Postura) | undefined, number, keyof typeof CORES] => {
-    const c = jogo.caso; if (!c || c.parou == null) return [undefined, 0, "am"]; const u = jogo.tempo - c.parou, s = u - c.cartao, les = c.tipo === "les", ini = c.seg ? -1.25 : -0.42, ergue = suave((s - ini) / 0.36) * (1 - suave((s - 1) / 0.4)), troca = c.seg ? suave((s + 0.5) / 0.14) * (1 - suave((s + 0.3) / 0.22)) : 0, sopra = suave(u / 0.18) * (1 - suave((u - 0.65) / 0.3));
+    const c = jogo.caso; if (!c || c.parou == null) return [undefined, 0, "am"]; const u = jogo.tempo - c.parou, s = u - c.cartao, les = c.tipo === "les", ini = c.seg ? -1.25 : -0.42, ergue = suave((s - ini) / 0.36) * (1 - suave((s - 1) / 0.4)), troca = c.seg ? suave((s + 0.5) / 0.14) * (1 - suave((s + 0.3) / 0.22)) : 0, v = c.apito == null ? -1 : jogo.tempo - c.apito, sopra = Math.max(suave(u / 0.18) * (1 - suave((u - 0.65) / 0.3)), suave(v / 0.18) * (1 - suave((v - 0.6) / 0.3)));
     return [p => deCima(deCima(p, APITA, sopra), les ? CHAMA : MOSTRA, ergue * (1 - 0.35 * troca)), les ? 0 : ergue, c.tipo === "vm" && (!c.seg || s > -0.38) ? "vm" : "am"];
   };
   // vira no ritmo de uma pessoa; e os passos de quem não é do jogo, em pedaços curtos
@@ -185,12 +190,15 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   // a mola da câmera: chega sem solavanco, na velocidade em que a bola vai
   const mola = (x: number, vx: number, alvo: number, dt: number, w: number) => { const a = w * w * (alvo - x) - 2 * w * vx, n = vx + a * dt; return [x + n * dt, n] as const; };
   const segue = (dt: number, corte: boolean) => {
-    const c = jogo.caso, parou = c?.parou != null, b = parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : jogo.bola, f = jogo.posse === "h" ? 1 : -1, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), dentro = (x: number) => lim(x, l - 3, W - l + 3), ax = dentro(b.x + (parou ? 0 : f * (jogo.perigo ? 3.5 : 2)));
+    // na cobrança, ela abre para mostrar quem bate e para onde: perto do gol, a barreira também
+    const c = jogo.caso, cobra = naBola() > 0, parou = c?.parou != null && !cobra, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, b = cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * (jogo.posse === "h" ? 1 : -1), z: c!.bola![1]} : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : jogo.bola, f = jogo.posse === "h" ? 1 : -1, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), dentro = (x: number) => lim(x, l - 3, W - l + 3), ax = dentro(b.x + (parou || cobra ? 0 : f * (jogo.perigo ? 3.5 : 2)));
     if (corte) { foco = ax; focoZ = b.z; vf = vz = 0; perto = ap; abre = zoom = 0; return; }
-    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, ax, h, 3.2); [focoZ, vz] = mola(focoZ, vz, b.z, h, 2.6); perto += (ap - perto) * (1 - Math.exp(-h * 1.6)); abre += (aa - abre) * (1 - Math.exp(-h * (aa > abre ? 4 : 1.2))); zoom += ((parou ? 1 : 0) - zoom) * (1 - Math.exp(-h * (parou ? 2.6 : 2))); }
+    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, ax, h, 3.2); [focoZ, vz] = mola(focoZ, vz, b.z, h, 2.6); perto += (ap - perto) * (1 - Math.exp(-h * 1.6)); abre += (aa - abre) * (1 - Math.exp(-h * (aa > abre ? 4 : 1.2))); zoom += ((parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : 0) - zoom) * (1 - Math.exp(-h * (parou ? 2.6 : 2))); }
     // num lançamento, a bola não sai da tela
     const beira = meia() * 0.7, x = dentro(lim(foco, b.x - beira, b.x + beira)); if (!c && zoom < 0.05 && x !== foco) { foco = x; vf *= 0.6; }
   };
+  /** de quem é o nome embaixo dos pés: quem levou o cartão e, depois, quem vai bater a falta; senão, quem está com a bola */
+  const emFoco = () => { const c = jogo.caso; return c?.parou == null ? jogo.dono : naBola() > 0.5 ? c.bate : c.o; };
   const pontos: NoRadar[] = [];
   const desenha = () => {
     if (troca) return desenhaTroca(troca.c);
@@ -204,7 +212,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     pisa(arb); const [gesto, mostra, cor] = doJuiz(), pa = emPe(arb.passos, arb.mem, arb, arb.e, jogo.tempo, null, null, null, gesto); naMao.visible = mostra > 0.35; naMao.material.color.copy(CORES[cor]); ponhaCorpo(arb.j, arb.x, arb.z, arb.dir, pa.postura, undefined, undefined, pa.alt);
     // o cartão fica de frente para a câmera
     if (naMao.visible) { arb.j.raiz.updateMatrixWorld(true); arb.j.ossos.punhoD.localToWorld(naMao.position.set(0, -0.2, 0)); naMao.quaternion.copy(camera.quaternion); }
-    const d = jogo.caso?.parou != null ? jogo.caso.o : jogo.dono; anel.visible = !!d; if (d) anel.position.set(d.x, 0.03, d.z);
+    const d = emFoco(); anel.visible = !!d; if (d) anel.position.set(d.x, 0.03, d.z);
     pontos.length = 0; for (const g of jogo.gente.values()) if (g.marca !== "vm") pontos.push({x: g.x, z: g.z, cor: corDe.aro, raio: 2.9}, {x: g.x, z: g.z, cor: corDe[g.l], raio: 2.25}); pontos.push({x: b.x, z: b.z, cor: corDe.aro, raio: 2.7}, {x: b.x, z: b.z, cor: corDe.bola, raio: 1.9}); radar.mostra(pontos);
   };
   // ---------- a substituição ----------
@@ -238,6 +246,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     levaAte(i, dur) { fimDaTroca(); jogo.levaAte(i, dur); },
     get deixa() { return jogo.deixa; },
     ocorre(c, tempos) { fimDaTroca(); jogo.ocorre(c, tempos); },
+    cobra(dur) { jogo.cobra(dur); },
     get caso() { return jogo.caso && {parou: jogo.caso.parou != null}; },
     get noMeio() { return jogo.noMeio; },
     passo(dt) {
@@ -246,7 +255,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       dt *= jogo.pressa; jogo.passo(dt); apita(dt); embora(dt); segue(dt, false); desenha();
     },
     nome() {
-      const g = troca ? null : jogo.caso?.parou != null ? jogo.caso.o : jogo.dono; if (!g) return null;
+      const g = troca ? null : emFoco(); if (!g) return null;
       v.set(g.x, 0, g.z + 0.75).project(camera); return Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.98 ? null : {id: g.id, x: v.x / 2 + 0.5, y: 0.5 - v.y / 2};
     },
     livrar() { for (const c of [...corpos.values()]) c.solta(); for (const g of indo) g.c.solta(); indo.length = 0; for (const t of numeros) t.dispose(); for (const l of livres) l.dispose(); sol.shadow.map?.dispose(); }

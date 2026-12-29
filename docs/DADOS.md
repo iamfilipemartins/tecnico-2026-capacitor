@@ -207,13 +207,20 @@ continua, e as do minuto de um gol, depois da comemoração. Não há parada nas
 desligado, com a preferência por menos movimento nem numa tela que não a pede (`vv.trocas`). A partida é a mesma com ou sem ela.
 
 Os cartões e as lesões do seu jogo, dos dois times, acontecem no campinho. O relógio para, a jogada vai até a falta (`ocorre`, em
-`campo.ts`), quem a sofre cai, o árbitro chega e mostra o cartão, e a bola volta a rolar com quem sofreu a falta. O campinho encena a
+`campo.ts`), quem a sofre cai, o árbitro chega e mostra o cartão, e o jogo recomeça com a cobrança. O campinho encena a
 frase do narrador (`jeitoDoCaso`, em `narrador.ts`): carrinho, chegada atrasada ou tranco; reclamação, cera ou simulação, sem falta em
 ninguém; na lesão, uma dividida ou a queda sozinho. O motor diz quanto dura cada parte (`CASO_MS`), a tela avisa quando a falta
 aconteceu (`houveCaso`), e só com o cartão na mão do árbitro o narrador, os lances e a escalação o contam (`partidaNaTela`). Um toque
 pula. Na lesão do seu time, o painel da troca obrigatória abre depois da cena. No campo visto de cima, os dois e a bola se encontram
 (`quadroDoCaso`). Não há parada em 4x, com o campinho desligado, com a preferência por menos movimento, numa tela que não a pede
 (`vv.casos`) nem no minuto de um gol que fecha um tempo. A partida é a mesma com ou sem ela.
+
+Depois do cartão, o minuto só volta a andar quando a falta é batida (`vv.cobrar`). `Volta`, em `aovivo.ts`, diz como: `fal`, a falta;
+`livre`, o tiro livre depois de reclamação, cera ou simulação; `meta`, o tiro de meta depois da cera do goleiro. Antes dela vêm os outros
+casos do minuto e as trocas, como a do goleiro expulso. A bola fica fora da área de quem fez a falta (dentro, seria pênalti), os
+adversários ficam a 9,15 m, com barreira se o gol está perto, e o árbitro autoriza quando todos estão no lugar, ou perto do fim do prazo
+(`CASO_MS.cobranca`). O campinho em 3D começa a preparação em `cobra`, a tela avisa quando a bola sai do pé (`cobrouCaso`), e no campo
+visto de cima os jogadores vão para o lugar (`quadroDaCobranca`) e o relógio volta depois de `COBRA_DE_CIMA`. Uma lesão não tem cobrança.
 
 No começo de cada tempo e depois de cada gol, o minuto só anda quando a bola sai do círculo central: o campinho diz em `vv.noMeio` se
 ela ainda está lá, e o relógio espera até `SAIDA_MAX_MS`. No campo visto de cima, espera `SAIDA_MS`. Vale nas mesmas condições

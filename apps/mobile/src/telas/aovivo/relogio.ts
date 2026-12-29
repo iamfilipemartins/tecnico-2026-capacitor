@@ -4,7 +4,7 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
-import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, continuar as continuarNoMotor, deixa, etapaDaFesta, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, cobrouCaso, continuar as continuarNoMotor, deixa, etapaDaFesta, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
 import type {Jogo, Lado} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
 import {plataforma} from "../../plataforma";
@@ -52,6 +52,8 @@ function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!
 export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return; abrirCena(vv, agora); avisar(); esperaFim(); }
 /** a falta (ou a queda) de um cartão ou de uma lesão acabou de acontecer no campinho: o resto vem na hora certa */
 export function casoHouve() { if (houveCaso(vv, performance.now())) { avisar(); esperaFim(); } }
+/** a falta acabou de ser batida no campinho: o relógio volta a andar */
+export function casoCobrou() { if (cobrouCaso(vv, performance.now())) { clearTimeout(golT); avisar(); } }
 /** toque no campinho durante um cartão ou uma lesão: pula o resto */
 export function pularCaso() { if (casoNaTela(vv, performance.now())) pularReplay(); }
 // a próxima mudança da tela (etapaDaFesta). A cena pode esperar pelo aparelho (atrasarFesta): na hora marcada, confere de novo

@@ -62,7 +62,7 @@ export const DEIXA_MS = 3360;
 /** antes de um escanteio, até isto: o time ataca, e a bola sai num desvio de quem defende */
 export const DEIXA_ESC_MS = 4480;
 /** um cartão ou uma lesão do seu jogo, como acontece no campinho: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e
- *  mostra o cartão (ou chama o atendimento), e a bola volta a rolar */
+ *  mostra o cartão (ou chama o atendimento), e a bola volta a rolar: depois de um cartão, com a cobrança da falta */
 export interface Caso {
   tipo: "am" | "vm" | "les";
   id: Id;
@@ -76,10 +76,18 @@ export interface Caso {
   cartao: number;
   /** a tela já disse quando foi (houveCaso) */
   houve?: boolean;
+  /** como o jogo recomeça: a cobrança da falta, um tiro livre (reclamação, simulação, cera) ou o tiro de meta (a cera do goleiro);
+   *  null: numa lesão, a bola só volta a rolar */
+  volta: Volta | null;
+  /** quando a cobrança começou a ser preparada (null: ainda não); o relógio só anda quando ela é batida (cobrouCaso) */
+  cobra: number | null;
 }
+export type Volta = "fal" | "livre" | "meta";
+/** o nome da cobrança, na tarja do campinho */
+export const COBRANCAS: Record<Volta, string> = {fal: "Cobrança de falta", livre: "Tiro livre", meta: "Tiro de meta"};
 /** quanto dura cada parte (ms de bola rolando): até a falta, no máximo (a bola pode estar longe do goleiro); dela até o cartão (ou até o árbitro chamar o atendimento); e daí
- *  até a bola voltar a rolar */
-export const CASO_MS = {falta: 3800, doGoleiro: 5200, cartao: 2600, fim: 1500} as const;
+ *  até a bola voltar a rolar (fim, numa lesão) ou até a cobrança começar a ser preparada (ler); e, no máximo, até ela ser batida */
+export const CASO_MS = {falta: 3800, doGoleiro: 5200, cartao: 2600, fim: 1500, ler: 900, cobranca: 5200} as const;
 /** a saída de bola: numa tela que não diz quando a bola saiu do meio, o relógio espera isto (ms de bola rolando); nas outras, espera a
  *  bola, até SAIDA_MAX_MS */
 export const SAIDA_MS = 1000, SAIDA_MAX_MS = 5000;
@@ -124,6 +132,8 @@ export interface AoVivo {
   saida?: {P: Partida; m: number; t0: number} | null;
   /** os cartões e as lesões do último minuto que o campinho ainda não mostrou */
   porVer?: PorVer | null;
+  /** depois de um cartão: a cobrança que falta, com o jogo parado (antes dela vêm as trocas obrigatórias) */
+  cobrar?: {P: Partida; caso: Caso} | null;
   /** uma lesão do seu time espera a cena dela para o jogo parar na troca obrigatória */
   lesPend?: boolean;
   /** as substituições na tela */
@@ -165,27 +175,30 @@ export function partidaNaTela(G: Jogo, vv: AoVivo, agora: number): Partida | nul
   return emSuspense(vv, agora) ? vv.gol!.antes! : v && v.P === P && v.n === P.ev.length ? v.T : P;
 }
 /** o cartão ou a lesão que o campinho está mostrando (null: nenhum) */
-export const casoNaTela = (vv: AoVivo, agora: number): Caso | null => festa(vv, agora)?.caso ?? null;
+export const casoNaTela = (vv: AoVivo, agora: number): Caso | null => festa(vv, agora)?.caso ?? vv.cobrar?.caso ?? null;
 /** a falta (ou a queda) do caso acabou de acontecer no campinho: o resto dele vem mais cedo (ou um pouco mais tarde). true: mudou */
 export function houveCaso(vv: AoVivo, agora: number): boolean {
   const g = vv.gol, c = casoNaTela(vv, agora); if (!g || !c || c.houve || agora >= c.cartao) return false;
   const d = agora - c.falta; c.houve = true; c.falta = agora; c.cartao += d; g.ate += d; return true;
 }
+/** a cobrança acabou de ser batida no campinho: o relógio volta a andar no próximo disparo. false: não havia nenhuma */
+export function cobrouCaso(vv: AoVivo, agora: number): boolean { const g = festa(vv, agora); if (g?.caso?.cobra == null) return false; g.ate = agora; return true; }
 /** o caso foi uma falta (e não reclamação, cera, simulação ou alguém que se machucou sozinho) */
 export const foiFalta = (c: Pick<Caso, "tipo" | "jeito">): boolean => c.tipo !== "les" && (c.jeito === "carrinho" || c.jeito === "chegada" || c.jeito === "tranco");
 /** o nome do caso, na tarja do campinho */
 export const nomeDoCaso = (c: Pick<Caso, "tipo" | "seg">): string => c.tipo === "les" ? "Lesão" : c.tipo === "am" ? "Cartão amarelo" : c.seg ? "Segundo amarelo: expulso" : "Cartão vermelho";
 /** em que pé está a cena (ou a comemoração) que segura o relógio, e quando ela muda: a bola vai até o começo dela (deixa) ou até a falta
- *  (falta), a jogada ainda não se resolveu (cena), ou já (festa); null: nada na tela */
-export function etapaDaFesta(vv: AoVivo, agora: number): {e: "deixa" | "falta" | "cena" | "festa"; ate: number} | null {
+ *  (falta), a jogada ainda não se resolveu (cena), ou já (festa), ou a falta vai ser cobrada (cobranca); null: nada na tela */
+export function etapaDaFesta(vv: AoVivo, agora: number): {e: "deixa" | "falta" | "cena" | "festa" | "cobranca"; ate: number} | null {
   const g = festa(vv, agora), r = g?.rep, c = g?.caso; if (!g) return null;
   if (r && deixa(vv, agora)) return {e: "deixa", ate: r.t0};
+  if (c?.cobra != null) return {e: "cobranca", ate: g.ate};
   if (c && agora < c.falta) return {e: "falta", ate: c.falta};
   if (emSuspense(vv, agora)) return {e: "cena", ate: r ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : c!.cartao};
   return {e: "festa", ate: g.ate};
 }
-/** pula o resto da comemoração (toque no replay do gol): o relógio volta a andar no próximo disparo */
-export function pularFesta(vv: AoVivo, agora: number) { if (vv.gol && vv.gol.ate > agora) vv.gol.ate = agora; }
+/** pula o resto da comemoração (toque no replay do gol), ou de um cartão, com a cobrança: o relógio volta a andar no próximo disparo */
+export function pularFesta(vv: AoVivo, agora: number) { vv.cobrar = null; if (vv.gol && vv.gol.ate > agora) vv.gol.ate = agora; }
 /** a cena esperou ms pelo aparelho (preparar o 3D, um engasgo): ela segue de onde estava, em vez de pular um pedaço, e a
  *  comemoração acaba mais tarde. ms negativo devolve o que não foi preciso; com a cena já acabada (ou pulada), nada */
 export function atrasarFesta(vv: AoVivo, rep: CenaNaTela, ms: number, agora: number) {
@@ -267,11 +280,20 @@ export function passo(G: Jogo, vv: AoVivo, agora: number, festaMs = GOL_MS): Pas
   if (!G.partida || vv.pausa || festa(vv, agora) || parada(vv, agora)) return NADA;
   const Pm = minhaPartida(G);
   if (Pm && Pm.penK != null) return passoDisputa(G, vv, Pm, agora);
+  const obrigatoria = (): Passo | null => { if (!vv.lesPend) return null; vv.lesPend = false; const Pp = pendente(G); return Pp ? paraNaLesao(vv, Pp, NADA) : null; };
+  // depois de um cartão, a cobrança: a bola só volta a rolar com ela. Antes, as trocas (a do goleiro expulso, por exemplo)
+  if (vv.cobrar) {
+    const {caso, P} = vv.cobrar; if (P !== Pm || !temCasos(G, vv)) vv.cobrar = null;
+    else {
+      if (!vv.porVer?.is.length) { vv.porVer = null; const o = obrigatoria(); if (o) return o; if (trocaNoPainel(G, vv, Pm, agora)) return {...NADA, troca: true}; }
+      vv.cobrar = null; caso.cobra = agora; vv.gol = {ate: agora + naTela(G, CASO_MS.cobranca), l: caso.l, caso}; return {...NADA, lance: true};
+    }
+  }
   // os cartões e as lesões do minuto, um de cada vez (no minuto de um gol, depois da saída de bola)
   if (vv.porVer?.is.length) { if (esperaSaida(G, vv, Pm, agora)) return NADA; if (casoNoPainel(G, vv, Pm, agora)) return {...NADA, lance: true}; }
   vv.porVer = null;
   // a cena da lesão do seu time acabou: o jogo para na troca obrigatória
-  if (vv.lesPend) { vv.lesPend = false; const Pp = pendente(G); if (Pp) return paraNaLesao(vv, Pp, NADA); }
+  const o = obrigatoria(); if (o) return o;
   // as trocas feitas com o jogo parado (as do técnico), ou no minuto de um gol, têm a cena quando a bola voltaria a rolar
   if (trocaNoPainel(G, vv, Pm, agora)) return {...NADA, troca: true};
   // gol aos 45': o intervalo espera a comemoração e o comentário do gol
@@ -324,8 +346,9 @@ function casoNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora:
   const v = vv.porVer; if (!v?.is.length) return false;
   // o jogo mudou no meio (uma troca do técnico), ou a tela deixou de mostrá-los (4x)
   if (v.P !== P || v.n !== P.ev.length || !temCasos(G, vv)) { vv.porVer = null; return false; }
-  const i = v.is.shift()!, [, tipo, id, l, x] = P.ev[i], falta = agora + naTela(G, G.P[id].s === "G" ? CASO_MS.doGoleiro : CASO_MS.falta), cartao = falta + naTela(G, CASO_MS.cartao), antes = vistaAte(v, i);
-  vv.gol = {ate: cartao + naTela(G, CASO_MS.fim), l, antes, caso: {tipo: tipo as Caso["tipo"], id, l, seg: tipo === "vm" && x === 1, jeito: jeitoDoCaso(G, P, i), t0: agora, falta, cartao}};
+  const i = v.is.shift()!, [, tipo, id, l, x] = P.ev[i], goleiro = G.P[id].s === "G", falta = agora + naTela(G, goleiro ? CASO_MS.doGoleiro : CASO_MS.falta), cartao = falta + naTela(G, CASO_MS.cartao), antes = vistaAte(v, i), jeito = jeitoDoCaso(G, P, i);
+  const volta: Volta | null = tipo === "les" ? null : foiFalta({tipo: tipo as Caso["tipo"], jeito}) ? "fal" : goleiro && jeito === "cera" ? "meta" : "livre", caso: Caso = {tipo: tipo as Caso["tipo"], id, l, seg: tipo === "vm" && x === 1, jeito, t0: agora, falta, cartao, volta, cobra: null};
+  vv.gol = {ate: cartao + naTela(G, volta ? CASO_MS.ler : CASO_MS.fim), l, antes, caso}; vv.cobrar = volta ? {P, caso} : null;
   // depois dele, a tela conta até o seguinte, ou até a troca de quem se machucou, que tem a cena dela
   const troca = temParada(G, vv) ? P.ev.findIndex((e, j) => j > i && e[1] === "sub") : -1; v.T = vistaAte(v, v.is[0] ?? (troca < 0 ? v.n : troca));
   return true;
@@ -390,7 +413,7 @@ function fimDoTempo(G: Jogo, vv: AoVivo, gol: Lado | null): Passo {
 /** apito final: o seu jogo da Copa empatado no agregado (ou na final) vai para os pênaltis, se ainda não foi; a narração do
  *  seu jogo se completa e os jogos do dia são fechados (G.partida vira null) */
 export function apitoFinal(G: Jogo, vv: AoVivo) {
-  vv.gol = null; vv.intPend = false; vv.parada = null; vv.saida = vv.porVer = null; vv.lesPend = false;
+  vv.gol = null; vv.intPend = false; vv.parada = null; vv.saida = vv.porVer = vv.cobrar = null; vv.lesPend = false;
   const P0 = decidirPenaltis(G);
   registrarNarracao(G, P0, true);
   fecharJogos(G);

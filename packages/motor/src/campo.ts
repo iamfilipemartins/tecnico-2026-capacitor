@@ -7,6 +7,7 @@ import {papel} from "./engine/partida.ts";
 import {estDe} from "./engine/estrategia.ts";
 import {semente, type JeitoDoCaso} from "./narrador.ts";
 import type {Inicio} from "./replay.ts";
+import type {Volta} from "./aovivo.ts";
 
 /** medidas do campinho: o campo inteiro, deitado; o mandante defende a esquerda (x = 0) e ataca para a direita */
 export const CAMPINHO = {larg: 100, alt: 64, area: [16.5, 40.3] as const, pequena: [5.5, 18.3] as const, gol: 7.3, marca: 11, raio: 9.15} as const;
@@ -255,15 +256,37 @@ export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; part
 }
 /** quanto dura, no campo visto de cima, a jogada até a falta de um caso (ms de bola rolando) */
 export const CASO_DE_CIMA = 1700;
-/** um cartão ou uma lesão no campo visto de cima: quem faz a falta e a bola vão até quem a sofre, no meio do caminho dos dois (o goleiro
- *  não sai da área dele); sem falta, a bola vai até quem é o dono do caso */
+/** e a preparação da cobrança, até ela ser batida */
+export const COBRA_DE_CIMA = 1900;
+/** o ponto mais perto de (x, y) fora da área do gol que o time l defende: dentro dela, a falta dele seria pênalti */
+export function foraDaArea(l: Lado, x: number, y: number, folga = 1.2): [number, number] {
+  const [fundo, larg] = CAMPINHO.area, u = l === "h" ? x : 100 - x, v = y - 32, du = fundo + folga - u, dv = larg / 2 + folga - Math.abs(v); if (du <= 0 || dv <= 0) return [x, y];
+  return du <= dv ? [l === "h" ? x + du : x - du, y] : [x, 32 + (v < 0 ? -1 : 1) * (larg / 2 + folga)];
+}
+/** um cartão ou uma lesão no campo visto de cima: quem faz a falta e a bola vão até quem a sofre, no meio do caminho dos dois, fora
+ *  da área de quem a faz; sem falta, a bola vai até quem é o dono do caso */
 export function quadroDoCaso(q: QuadroCampo, c: {id: Id; jeito: JeitoDoCaso}): QuadroCampo {
   const o = q.jog.find(j => j.id === c.id); if (!o) return q;
   const f = o.l === "h" ? 1 : -1, longe = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y), dois = c.jeito !== "sozinho" && c.jeito !== "reclama" && c.jeito !== "cera" && c.jeito !== "simula";
   const v = dois ? q.jog.filter(j => j.l !== o.l && j.s !== "G" && j.marca !== "vm").sort((a, b) => longe(a, o) + longe(a, q.bola) * 0.5 - longe(b, o) - longe(b, q.bola) * 0.5)[0] : null;
   if (!v) return {...q, bola: {x: arred(entre(o.x + f * 1.4, 1, 99)), y: arred(entre(o.y + 0.6, 1, 63)), dono: o.id}, lance: `${q.lance} caso`};
-  const area = CAMPINHO.area[0], m = entre((o.x + v.x) / 2, 3, 97), x = o.s !== "G" ? m : o.l === "h" ? Math.min(m, area - 2) : Math.max(m, 100 - area + 2), y = entre((o.y + v.y) / 2, 3, 61);
+  // o goleiro sai do gol, mas não vai longe
+  const m = entre((o.x + v.x) / 2, 3, 97), perto = o.s !== "G" ? m : o.l === "h" ? Math.min(m, 18) : Math.max(m, 82), y0 = entre((o.y + v.y) / 2, 3, 61), [x, y] = c.jeito === "dividida" ? [perto, y0] : foraDaArea(o.l, perto, o.s === "G" ? entre(y0, 18, 46) : y0, 2);
   return {...q, jog: q.jog.map(j => j === o ? {...j, x: arred(x - f * 1.3), y: arred(y)} : j === v ? {...j, x: arred(x + f * 1.3), y: arred(y + 0.4)} : j), bola: {x: arred(x + f * 0.4), y: arred(entre(y + 1.6, 1, 63)), dono: c.jeito === "dividida" ? o.id : v.id}, lance: `${q.lance} caso`};
+}
+/** a cobrança de depois do cartão, no campo visto de cima (q: o quadro do caso): a bola parada, quem vai bater atrás dela e os
+ *  adversários a 9,15 m, na barreira se o gol está perto */
+export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null}): QuadroCampo {
+  const o = q.jog.find(j => j.id === c.id); if (!o || !c.volta) return q;
+  const l: Lado = c.volta === "meta" ? o.l : o.l === "h" ? "a" : "h", f = l === "h" ? 1 : -1, gol = l === "h" ? 100 : 0, longe = (a: {x: number; y: number}, x: number, y: number) => Math.hypot(a.x - x, a.y - y);
+  const [bx, by] = c.volta === "meta" ? [l === "h" ? 5 : 95, 32 + (o.y < 32 ? -5 : 5)] : foraDaArea(o.l, entre(q.bola.x, 2, 98), entre(q.bola.y, 2, 62)), raio = CAMPINHO.raio + 0.4, D = longe({x: gol, y: 32}, bx, by) || 1, ux = (gol - bx) / D, uy = (32 - by) / D;
+  const vivos = q.jog.filter(j => j.marca !== "vm"), deles = vivos.filter(j => j.l !== l && j.s !== "G"), bate = c.volta === "meta" && o.marca !== "vm" ? o : vivos.filter(j => j.l === l && j.s !== "G").sort((a, b) => longe(a, bx, by) + (a.s === "D" ? 3 : 0) - longe(b, bx, by) - (b.s === "D" ? 3 : 0))[0];
+  const barreira = c.volta !== "meta" && D < 34 ? deles.sort((a, b) => longe(a, bx + ux * raio, by + uy * raio) - longe(b, bx + ux * raio, by + uy * raio)).slice(0, D < 26 ? 4 : 3) : [];
+  const lugar = (j: NoCampo): [number, number] => {
+    const i = barreira.indexOf(j); if (j === bate) return [bx - f * 1.7, by]; if (i >= 0) { const k = (i - (barreira.length - 1) / 2) * 2.3; return [bx + ux * raio - uy * k, by + uy * raio + ux * k]; }
+    const d = longe(j, bx, by) || 1, pede = j.l === l ? 4 : raio; return d >= pede || j.s === "G" ? [j.x, j.y] : [bx + (j.x - bx) / d * pede, by + (j.y - by) / d * pede];
+  };
+  return {...q, jog: q.jog.map(j => { if (j.marca === "vm") return j; const [x, y] = lugar(j); return {...j, x: arred(entre(x, 1, 99)), y: arred(entre(y, 1, 63))}; }), bola: {x: arred(bx), y: arred(by), dono: bate?.id ?? null}, lance: `${q.lance} cobranca`};
 }
 /** quando a tarja da bola parada aparece, no campo visto de cima (que parte da deixa já passou): na que sai do campo, já fora */
 export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;

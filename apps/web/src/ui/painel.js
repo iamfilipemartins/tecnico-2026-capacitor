@@ -16,7 +16,7 @@ import {inicioDaCena} from "@jogo/motor/replay";
 import {$, SETORES, camisa, camisaGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, deixa, emSuspense, etapaDaFesta, houveCaso, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
+import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, cobrouCaso, deixa, emSuspense, etapaDaFesta, houveCaso, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
 import {PARADAS} from "./campinho.js";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
@@ -57,6 +57,8 @@ export function golNoPainel() {
 }
 /** a falta (ou a queda) de um caso acabou de acontecer no campinho: o cartão vem na hora certa */
 export function casoHouve() { if (houveCaso(vv, performance.now())) { atualizarVivo(); esperaFim(); } }
+/** a falta acabou de ser batida no campinho: o relógio volta a andar */
+export function casoCobrou() { if (cobrouCaso(vv, performance.now())) { clearTimeout(vv.golT); atualizarVivo(); } }
 /** toque no campinho durante um cartão ou uma lesão: pula o resto; false se não há nenhum */
 export function pularCaso() { if (!casoNaTela(vv, performance.now())) return false; pularReplay(); return true; }
 // substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha

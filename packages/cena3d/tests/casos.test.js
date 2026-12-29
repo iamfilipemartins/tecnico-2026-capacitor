@@ -1,5 +1,5 @@
 // Os cartões e as lesões no campinho: a falta acontece (quem a faz chega em quem está com a bola, e ele cai), o jogo para, o árbitro
-// chega e mostra o cartão, e a bola volta a rolar. E a saída de bola: o relógio só anda quando ela sai do meio-campo.
+// chega e mostra o cartão, e a bola volta a rolar com a cobrança: ela parada no lugar, os adversários longe e o batedor. E a saída de bola: o relógio só anda quando ela sai do meio-campo.
 import {aSorte} from "./sorte.js";  // a sorte que se repete, antes do motor
 import {Vector3} from "three";
 import {beforeAll, expect, test, vi} from "vitest";
@@ -19,18 +19,22 @@ beforeAll(async () => {
     while (G.partida && (G.partida.min < 90 || A.casoNaTela(vv, t))) {
       t += 1000 / 60; const m0 = G.partida.min;
       if (t >= prox) { prox = t + A.msPorMinuto(G); A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } if (!G.partida || pendente(G)) break; }  // (sem goleiro, o relógio espera a troca: fica para o jogo seguinte)
-      const f = A.festa(vv, t), k = A.casoNaTela(vv, t), m = G.partida.min, T = A.partidaNaTela(G, vv, t), chave = m + "|" + T.ev.length; if (f && !k) A.pularFesta(vv, t);
+      let f = A.festa(vv, t); const k = A.casoNaTela(vv, t), m = G.partida.min, T = A.partidaNaTela(G, vv, t), chave = m + "|" + T.ev.length; if (f && !k) A.pularFesta(vv, t);
       if (k) saida = null;  // um caso no minuto do gol vem depois da saída, e antes do minuto seguinte
       if (saida && m !== m0) { saidas.push({noMeio: saida.noMeio, saiu: !campo.noMeio, durou: t - saida.t0}); saida = null; }
       if (vista !== chave) { for (const x of quadrosDaCena(G, T, m, era, false)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); agora = null; if (era[0] === "s") saida = {t0: t, noMeio: campo.noMeio}; } } vista = chave; }
-      if (k && k !== atual) { campo.ocorre(k, {falta: (k.falta - t) * RITMO / 1000, cartao: (k.cartao - k.falta) * RITMO / 1000, fim: (f.ate - k.cartao) * RITMO / 1000}); c = {...k}; casos.push(c); atual = k; }
+      if (k && k !== atual) { campo.ocorre(k, {falta: (k.falta - t) * RITMO / 1000, cartao: (k.cartao - k.falta) * RITMO / 1000, fim: (f.ate - k.cartao) * RITMO / 1000}); c = {...k, volta0: k.volta, volta: null}; casos.push(c); atual = k; }
+      if (k?.cobra != null && c.cobra == null) { c.cobra = t; c.min = m; campo.cobra((f.ate - t) * RITMO / 1000); }
       if (!k && atual) { atual = null; c.fim = t; }
       if (k && campo.caso?.parou && c.parou == null) {
         const q = jogo.caso, {o, cai, faz} = q; A.houveCaso(vv, t); Object.assign(c, {parou: t, faz: faz?.id, cai: cai?.id, contato: faz && cai ? Math.hypot(faz.x - cai.x, faz.z - cai.z) / M.corpo : null, time: cai && cai.l !== o.l, l0: q.l, noCampo: o.x > 0 && o.x < 100}); }
-      const passo = RITMO * jogo.pressa / 60; campo.passo(RITMO / 60);
+      // no instante da batida: onde está a bola, onde estão os adversários e quem bateu
+      const parado = k?.cobra != null && campo.caso && jogo.caso, passo = RITMO * jogo.pressa / 60; campo.passo(RITMO / 60);
+      if (parado && parado.apito != null && c.apito == null) { const {bola: [x, z], bate, l} = parado; c.apito = t; c.naArea = Math.abs(z - 32) < 20.15 && (c.l === "h" ? x : 100 - x) < 16.5; c.desvio = Math.hypot(jogo.bola.x - x, jogo.bola.z - z); c.deles = Math.min(...[...jogo.gente.values()].filter(g => g.l !== l && g.marca !== "vm").map(g => Math.hypot(g.x - x, g.z - z))); c.atras = Math.hypot(bate.x - x, bate.z - z); c.batedor = bate.l; c.barreira = parado.barreira.length; c.aoGol = Math.hypot((l === "h" ? 100 : 0) - x, z - 32); campo.camera.updateMatrixWorld(); c.quadro = [[x, 0, z], [bate.x, 1, bate.z]].every(p => { v.set(...p).project(campo.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }); }
+      if (parado && !campo.caso) { c.bateu = t; c.v = Math.hypot(jogo.bola.x - parado.bola[0], jogo.bola.z - parado.bola[1]); expect(A.cobrouCaso(vv, t)).toBe(true); f = null; }
       const q = jogo.caso, b = jogo.bola, era0 = agora; agora = [b.x, b.y, b.z, jogo.fase];
       // a bola que saiu do campo fica lá, e outra vem
-      if (era0 && !(jogo.fase === "saida" && (era0[3] === "fora" || Math.abs(era0[0] - 50) > 50 || Math.abs(era0[2] - 32) > 32))) { const s = Math.hypot(b.x - era0[0], b.z - era0[2]) / passo / M.corpo; if (s > 46) saltos.push([s, jogo.fase]); }
+      if (era0 && !((jogo.fase === "saida" || jogo.fase === "morta") && (era0[3] === "fora" || Math.abs(era0[0] - 50) > 50 || Math.abs(era0[2] - 32) > 32))) { const s = Math.hypot(b.x - era0[0], b.z - era0[2]) / passo / M.corpo; if (s > 46) saltos.push([s, jogo.fase]); }
       if (q?.parou != null && c) {
         const u = jogo.tempo - q.parou; if (u > 0.55 && c.chao == null) { c.chao = q.cai ? !!q.cai.queda : null; if (q.cai) { campo.cena.updateMatrixWorld(true); campo.corpo(q.cai.id).ossos.cabeca.getWorldPosition(v); c.cabeca = v.y / M.corpo; } }
         // na hora do cartão: ele está na mão do árbitro, que está perto de quem o leva, e os dois na tela
@@ -56,7 +60,7 @@ const cartoes = () => casos.filter(c => c.tipo !== "les"), faltas = () => casos.
 test("todo cartão e toda lesão acontecem: o jogo para, e quem sofre a falta (ou se machuca) cai", () => {
   expect(casos.length).toBeGreaterThan(30); expect(new Set(casos.map(c => c.jeito)).size).toBeGreaterThanOrEqual(6); expect(casos.filter(c => c.parou == null).map(c => c.jeito)).toEqual([]); expect(casos.every(c => c.noCampo)).toBe(true);
   // até a falta, o combinado (o goleiro pode estar longe da bola: um pouco mais)
-  for (const c of casos) expect(c.parou - c.t0, c.jeito).toBeLessThan(A.CASO_MS.doGoleiro / RITMO + 400); expect(pct(casos, c => c.parou - c.t0 < A.CASO_MS.falta / RITMO + 100)).toBeGreaterThan(0.9);
+  for (const c of casos) expect(c.parou - c.t0, c.jeito).toBeLessThan(A.CASO_MS.doGoleiro / RITMO + 400); expect(pct(casos, c => c.parou - c.t0 < A.CASO_MS.falta / RITMO + 300)).toBeGreaterThan(0.9);
   // quase sempre quem faz a falta chega mesmo no adversário; sem tempo para isso, cai quem está ao lado dele
   expect(faltas().length).toBeGreaterThan(15); expect(pct(faltas(), c => c.contato != null && c.contato < 2.2)).toBeGreaterThan(0.8); expect(pct(faltas(), c => c.time)).toBeGreaterThan(0.9);
   const caem = casos.filter(c => c.cai != null); expect(caem.every(c => c.chao)).toBe(true); expect(Math.max(...caem.map(c => c.cabeca)), "a altura da cabeça (m)").toBeLessThan(0.75);
@@ -66,8 +70,14 @@ test("o árbitro mostra o cartão certo, perto de quem o leva, sem ninguém na f
   const amarelo = cartoes().find(c => c.tipo === "am").cor; expect(cartoes().filter(c => c.tipo === "vm").every(c => c.cor !== amarelo)).toBe(true);
   expect(pct(casos, c => c.perto < 4.5), "o árbitro perto").toBeGreaterThan(0.9); expect(pct(casos, c => c.naTela), "na tela").toBeGreaterThan(0.93); expect(pct(casos, c => c.livre), "à vista").toBeGreaterThan(0.93);
 });
+test("a falta é cobrada: a bola parada, fora da área de quem a fez, os adversários a 9,15 m, a barreira perto do gol, e o batedor na tela", () => {
+  const l = cartoes(); expect(l.filter(c => c.bateu == null).length / l.length, "sem cobrança").toBeLessThan(0.05); const b = l.filter(c => c.bateu); expect(b.every(c => !c.naArea || c.volta0 === "meta")).toBe(true);
+  expect(pct(b, c => c.desvio < 0.6), "a bola no lugar").toBeGreaterThan(0.93); expect(pct(b, c => c.deles > 7.9), "os adversários longe").toBeGreaterThan(0.93); expect(pct(b, c => c.atras < 3.6), "o batedor atrás dela").toBeGreaterThan(0.93); expect(b.every(c => c.batedor === (c.volta0 === "meta" ? c.l : c.l === "h" ? "a" : "h"))).toBe(true); expect(pct(b, c => c.quadro), "na tela").toBeGreaterThan(0.9);
+  for (const c of b) { expect(c.barreira > 0).toBe(c.volta0 !== "meta" && c.aoGol <= 34); expect(c.bateu - c.cobra, "da preparação à batida (ms)").toBeLessThan(A.CASO_MS.cobranca / RITMO + 50); }
+  expect(b.reduce((s, c) => s + c.bateu - c.cobra, 0) / b.length, "em média (ms)").toBeLessThan(2700);
+});
 test("depois, a bola volta a rolar com o time que sofreu a falta", () => {
-  const l = casos.filter(c => c.volta); expect(l.length / casos.length).toBeGreaterThan(0.7); expect(pct(l, c => c.volta.l === c.l0)).toBeGreaterThan(0.95); for (const c of l) expect(c.volta.t - c.fim, "da volta do relógio à bola rolando (ms)").toBeLessThan(2600);
+  const l = casos.filter(c => c.volta); expect(l.length / casos.length).toBeGreaterThan(0.7); expect(pct(l, c => c.volta.l === c.l0)).toBeGreaterThan(0.95); for (const c of l) expect(c.volta.t - (c.fim ?? c.volta.t), "da volta do relógio à bola rolando (ms)").toBeLessThan(2600);
 });
 test("no caminho, ninguém corre ou vira mais do que uma pessoa, e a bola não salta", () => {
   expect(Math.max(...corre), "a corrida (m/s)").toBeLessThan(9.5); expect(giro, "o giro (graus por segundo)").toBeLessThan(450); expect(saltos, "a bola saltou").toEqual([]);

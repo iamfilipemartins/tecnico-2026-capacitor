@@ -12,7 +12,7 @@ import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {abreJa, casoHouve, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
+import {abreJa, casoCobrou, casoHouve, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {preparaPartida} from "./replay3d.js";
 import {noMeio, ondeEstao, soltaCampo3D} from "./campinho3d.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
@@ -145,7 +145,7 @@ export function atualizarVivo(ja = false) {
   poe($("vivoPen"), disp ? disputaHTML(P) : "");
   replayNaTela(P);
   const troca = parada(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
-  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, caso: caso && {...vv.gol, agora}, houve: casoHouve, rola: !!troca || !!leva || !!caso || (!vv.pausa && !festa(vv, agora))});
+  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, caso: caso && {...vv.gol, agora}, houve: casoHouve, cobrou: casoCobrou, rola: !!troca || !!leva || !!caso || (!vv.pausa && !festa(vv, agora))});
   narrarVivo(cartaoNarrador(G, vv, agora), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)
