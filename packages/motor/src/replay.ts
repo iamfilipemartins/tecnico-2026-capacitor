@@ -1100,6 +1100,20 @@ function escalar(G: Jogo, P: Partida, cena: Espelhada & Pick<Roteiro, "jogada">,
     l2.forEach((id, j) => { const k = de(id, d ? o : l, x, y) + (d ? extra[G.P[id].s] : 0); if (k < n) { n = k; m = j; } }); at.id = m < 0 ? null : l2.splice(m, 1)[0];
   }
 }
+// ---------- o replay curto ----------
+/** o fim de uma jogada de gol: de onde (de) até onde (ate) da cena, quanto dura (ms, em 1x) e em que ponto da cena está cada instante dele */
+export interface Trecho {de: number; ate: number; dur: number; em(ms: number): number}
+/** no replay curto: o quanto antes do último passe ele começa, e entre o quê antes da finalização; o quanto depois do gol acaba (s); a câmera
+ *  lenta, o quanto antes da finalização e até quanto depois do gol ela vai, e o ritmo dela */
+const CURTO = {passe: 0.3, min: 0.8, max: 1.5, penalti: 1.25, depois: 0.6, lenta: 0.12, solta: 0.1, ritmo: 0.45} as const;
+/** o replay curto de um gol: do último passe até a bola na rede, com a finalização em câmera lenta */
+export function trechoDoGol(rot: Pick<Roteiro, "dur" | "tGol" | "toques">): Trecho {
+  const S = rot.dur / 1000, gol = rot.tGol * S, l = rot.toques.filter(q => q < rot.tGol - 1e-3).sort((a, b) => a - b).map(q => q * S), chute = l[l.length - 1] ?? Math.max(0, gol - 0.6), passe = l[l.length - 2];
+  const de = Math.max(0, passe == null ? chute - CURTO.penalti : chute - Math.min(CURTO.max, Math.max(CURTO.min, chute - passe + CURTO.passe))), ate = Math.min(S, gol + CURTO.depois), macio = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), H = 0.01, l0: number[] = [0];
+  // quanto do replay já passou a cada centésimo de segundo da cena
+  const ritmo = (s: number) => 1 - (1 - CURTO.ritmo) * macio((s - chute + CURTO.lenta + 0.1) / 0.1) * (1 - macio((s - gol - CURTO.solta) / 0.15)); for (let s = de; s < ate; s += H) l0.push(l0[l0.length - 1] + H * 1000 / ritmo(s + H / 2));
+  return {de: de / S, ate: ate / S, dur: Math.round(l0[l0.length - 1]), em(ms) { let a = 0, b = l0.length - 1; if (ms >= l0[b]) return ate / S; while (b - a > 1) { const m = (a + b) >> 1; if (l0[m] <= ms) a = m; else b = m; } return Math.min(ate, de + (a + Math.max(0, ms - l0[a]) / (l0[b] - l0[a] || 1)) * H) / S; }};
+}
 /** bola parada: escanteio, falta, lateral ou pênalti */
 export type BolaParada = "esc" | "fal" | "lat" | "pen";
 /** como uma cena começa, nas medidas do campinho: o time que tem a bola e quem está com ela (null: ninguém do elenco), onde ela

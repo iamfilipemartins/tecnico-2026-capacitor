@@ -305,8 +305,10 @@ export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null
 export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;
 /** o que a cena em 3D do campinho recebe no minuto m, na ordem (ela tem o ritmo dela e faz o caminho entre os quadros). era: a
  *  jogada que já está nela (null: nenhuma); voltou: a cena estava escondida por um replay. corte: todos aparecem no lugar, em
- *  vez de correr até ele (no começo, na saída de bola e na volta) */
-export function quadrosDaCena(G: Jogo, P: Partida, m: number, era: string | null, voltou: boolean): {q: QuadroVivo; corte: boolean}[] {
+ *  vez de correr até ele (no começo, na saída de bola e na volta). seguiu: a chance perdida aconteceu nela mesma, e o jogo segue de onde
+ *  todos estão */
+export function quadrosDaCena(G: Jogo, P: Partida, m: number, era: string | null, voltou: boolean, seguiu = false): {q: QuadroVivo; corte: boolean}[] {
+  if (seguiu && !voltou) return [{q: quadroVivo(G, P, quadroDepois(G, P, m)), corte: false}];
   const q = voltou ? quadroDepois(G, P, m) : quadroDoCampo(G, P, m);
   // a jogada que sai do meio começa na saída, mesmo se ela não chegou a ser desenhada
   const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
