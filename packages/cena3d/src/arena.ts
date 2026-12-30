@@ -104,9 +104,9 @@ export function criarArena(torcida: {h: readonly string[]; a: readonly string[]}
   const grupo = new Group(), livres: {dispose(): void}[] = [], guarda = <T extends {dispose(): void}>(v: T) => { livres.push(v); return v; };
   const cor = guarda(new MeshLambertMaterial({vertexColors: true})), chao = new Mesh(guarda(gramado()), guarda(new MeshLambertMaterial({vertexColors: true, map: guarda(pintarGrama())}))), volta = new Mesh(guarda(pecas(torcida.h, torcida.a)), cor);
   chao.receiveShadow = true; volta.castShadow = volta.receiveShadow = true; grupo.add(chao, volta, new Mesh(guarda(escadas()), cor));
-  // a torcida: a do mandante em quase tudo, a do visitante num canto
+  // a torcida: a do mandante em quase tudo, a do visitante num canto. A do lado de cá só aparece no replay, visto de trás do gol
   const deCasa = guarda(new MeshLambertMaterial({vertexColors: true, map: guarda(pintarTorcida(torcida.h))})), deFora = guarda(new MeshLambertMaterial({vertexColors: true, map: guarda(pintarTorcida(torcida.a))}));
-  for (const [g, m] of [[arquibancada(-12, MURO, 76, MURO, 0, -1), deCasa], [arquibancada(76, MURO, W + 12, MURO, 0, -1), deFora], [arquibancada(-9.5, H + 6, -9.5, MURO, -1, 0), deCasa], [arquibancada(W + 9.5, MURO, W + 9.5, H + 6, 1, 0), deFora]] as const) grupo.add(new Mesh(guarda(g), m));
+  for (const [g, m] of [[arquibancada(-12, MURO, 76, MURO, 0, -1), deCasa], [arquibancada(76, MURO, W + 12, MURO, 0, -1), deFora], [arquibancada(-9.5, H + 6, -9.5, MURO, -1, 0), deCasa], [arquibancada(W + 9.5, MURO, W + 9.5, H + 6, 1, 0), deFora], [arquibancada(W + 12, H + 8.5, -12, H + 8.5, 0, 1), deCasa]] as const) grupo.add(new Mesh(guarda(g), m));
   return {grupo, livrar() { for (const l of livres) l.dispose(); }};
 }
 

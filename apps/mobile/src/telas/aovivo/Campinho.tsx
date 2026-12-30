@@ -5,8 +5,8 @@
 // recebe, nesse mesmo tempo (no driver nativo). Em 4x e com movimento reduzido, eles pulam de um quadro para o outro.
 // Onde há 3D, a cena é a de Campo3D.tsx, e este desenho fica para quem não consegue. Numa substituição, o jogo para, uma
 // tarja diz quem entra e quem sai, e um toque pula. Num cartão ou numa lesão, a falta acontece, o jogo para, a tarja diz de quem é, e um
-// toque pula. Antes da cena de um lance, a bola vai até quem a começa (a deixa), a bola
-// parada é avisada, e um toque abre a cena já. Versão web: campinho.js e .cpv, .cptr e .cpav em 07-jogo.css
+// toque pula. Em 3D, os gols e as grandes chances acontecem nele mesmo, e um toque leva à etapa seguinte. Visto de cima, eles têm uma cena à
+// parte: antes dela, a bola vai até quem a começa (a deixa), a bola parada é avisada, e um toque abre a cena já. Versão web: campinho.js e .cpv, .cptr e .cpav em 07-jogo.css
 import {memo, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
@@ -25,7 +25,7 @@ import {Quadro3DCampo} from "./Campo3D";
 import {BolaDesenho, TRACO} from "./Replay";
 import {tem3D} from "./Replay3D";
 import {PARADAS} from "@jogo/motor/rotulos";
-import {abreJa, casoCobrou, casoHouve, casoSaiu, mudaPerigo, pularCaso, pularTroca, somDoJogo} from "./relogio";
+import {casoCobrou, casoHouve, casoSaiu, largaLance, mudaPerigo, pulaLance, pularCaso, pularTroca, somDoJogo} from "./relogio";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
 /** o campinho aparece na versão com replay, se o técnico não o desligou */
@@ -120,15 +120,16 @@ function Aviso({txt, baixo}: {txt: string; baixo?: boolean}) {
   return <Animated.View testID="avisoParada" style={[estilos.aviso, baixo && {top: "auto", bottom: 10}, {opacity: sobe, transform: [{translateY: sobe.interpolate({inputRange: [0, 1], outputRange: [12, 0]})}]}]}><Text maxFontSizeMultiplier={1} style={estilos.avisoTxt}>{txt}</Text></Animated.View>;
 }
 /** T: a partida como a tela a conta (até a cena de um lance se resolver, ainda sem ele); rola: o jogo está andando; parada: a
- *  substituição que está na tela (a do motor), ou null; deixa: a bola vai até o começo da cena de um lance (a do motor), ou null; caso: o cartão ou a lesão
+ *  substituição que está na tela (a do motor), ou null; segura: há uma a caminho, que a transição ainda não abriu; lance: um gol ou uma
+ *  chance está acontecendo no próprio campinho, ou o replay dele; deixa: a bola vai até o começo da cena de um lance (a do motor), ou null; caso: o cartão ou a lesão
  *  em curso, ou null; agora: a hora deste desenho */
-interface PropsCampinho {G: Jogo; P: Partida; T: Partida; m: number; esconder: boolean; rola: boolean; parada: Parada | null; deixa: Deixa | null; caso: Caso | null; agora: number}
+interface PropsCampinho {G: Jogo; P: Partida; T: Partida; m: number; esconder: boolean; rola: boolean; parada: Parada | null; segura: boolean; lance: boolean; deixa: Deixa | null; caso: Caso | null; agora: number}
 /** o cartão já foi mostrado, e o expulso está deixando o campo */
 const saindo = (c: Caso | null, agora: number) => !!c && c.cobra == null && c.sai != null && (!!c.saiu || agora >= c.sai);
 interface PropsCampo extends PropsCampinho {aoAvisar: (d: Deixa, qual: BolaParada) => void}
 let falhou = false;  // o campinho em 3D não deu neste aparelho
 /** o campinho no minuto m, com a tarja da substituição ou o aviso da bola parada por cima (o toque pula o resto da substituição,
- *  do cartão ou da lesão, ou abre já a cena do lance) */
+ *  do cartão ou da lesão, ou leva o lance à etapa seguinte) */
 export function Campinho(p: PropsCampinho) {
   const troca = p.esconder ? null : p.parada, deixa = p.esconder ? null : p.deixa, caso = p.esconder ? null : p.caso, [aviso, setAviso] = useState<{d: Deixa; qual: BolaParada} | null>(null), [aoAvisar] = useState(() => (d: Deixa, qual: BolaParada) => setAviso({d, qual}));
   return (
@@ -142,7 +143,7 @@ export function Campinho(p: PropsCampinho) {
             {saindo(caso, p.agora) ? <Aviso key={"s" + caso.t0} txt={EXPULSO} baixo={!tem3D() || falhou} /> : null}
             {p.agora >= caso.cartao && caso.cobra == null && !saindo(caso, p.agora) ? <Tarja key={"c" + caso.t0} G={p.G} P={p.P} caso={caso} alto={(!tem3D() || falhou) && quadroNoCaso(p.G, p.T, p.m, caso).jog.some(j => j.id === caso.id && j.y > 40)} /> : null}
           </Pressable>)
-        : deixa ? <Pressable testID="abreCena" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={abreJa} style={estilos.sobre}>{aviso?.d === deixa ? <Aviso txt={PARADAS[aviso.qual]} /> : null}</Pressable> : null}
+        : (deixa || p.lance) && !p.esconder ? <Pressable testID="pulaLance" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pulaLance} style={estilos.sobre}>{deixa && aviso?.d === deixa ? <Aviso txt={PARADAS[aviso.qual]} /> : null}</Pressable> : null}
     </View>
   );
 }
@@ -155,13 +156,13 @@ function Campo(p: PropsCampo) {
     <View testID="vivoCampo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden pointerEvents="none"
       onLayout={ev => { const w = Math.round(ev.nativeEvent.layout.width); if (w && !p.esconder && w !== larg) setLarg(w); }}
       style={[estilos.campo, {aspectRatio: LW / LH}, p.esconder && {position: "absolute", left: 0, top: 0, width: larg || 1, opacity: 0}]}>
-      {larg ? <Quadro3DCampo key={larg} {...p} larg={larg} alt={larg * LH / LW} aoFalhar={() => { falhou = true; setEm3D(false); }} /> : null}
+      {larg ? <Quadro3DCampo key={larg} {...p} larg={larg} alt={larg * LH / LW} aoFalhar={() => { falhou = true; setEm3D(false); largaLance(); }} /> : null}
     </View>
   );
 }
 const TOQUE = [{som: "toque", vol: 0.2}] as const;
 /** o campo visto de cima (escondido na cena de um lance e na disputa de pênaltis, sem perder onde cada um estava) */
-const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parada, deixa, caso, cobra, indo, aoAvisar}: Omit<PropsCampo, "rola" | "agora"> & {/** quando a cobrança começou (null: ainda não) */ cobra: number | null; /** o expulso está deixando o campo */ indo: boolean}) {
+const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parada, deixa, caso, cobra, indo, aoAvisar}: Omit<PropsCampo, "rola" | "agora" | "segura" | "lance"> & {/** quando a cobrança começou (null: ainda não) */ cobra: number | null; /** o expulso está deixando o campo */ indo: boolean}) {
   const [larg, setLarg] = useState(0), u = larg / LW;
   // o que já está desenhado: o minuto, a jogada, a escala, se ficou escondido desde então, a posição de cada um e da bola
   const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, cobra: null as number | null, indo: false, etapa: 0}).current;

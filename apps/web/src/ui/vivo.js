@@ -5,16 +5,17 @@ import {MINIMO, SUB, intervalo, papel} from "@jogo/motor/engine/partida";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe, minhaPartida} from "@jogo/motor/engine/rodada";
 import {jogosTemp} from "@jogo/motor/engine/financas";
-import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, casoNaTela, cenaNaTela, continuar as continuarNoMotor, deixa, efeitoTroca, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo} from "@jogo/motor/aovivo";
+import {abrirAoVivo, apitoFinal as apitoNoMotor, cartaoNarrador, casoNaTela, cenaNaTela, continuar as continuarNoMotor, deixa, efeitoTroca, encenando, festa, iniciarAoVivo, msPorMinuto, novoAoVivo, painelTrocas, parada, partidaNaTela, passo, trocaNaTela} from "@jogo/motor/aovivo";
 import {placarDisputa} from "@jogo/motor/narrador";
 import {$, NOMES_POS, qtd, swJogo} from "./base.js";
 import {esc, nomeC} from "@jogo/motor/texto";
 import {eventos, psHTML, render, topo} from "./render.js";
 import {narrarVivo} from "./narrador.js";
 import {escalacoesHTML, estatHTML, faixaNota, listaRes, mediaNota, virg} from "./resumos.js";
-import {abreJa, casoCobrou, casoHouve, casoSaiu, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
+import {casoCobrou, casoHouve, casoSaiu, estVivoHTML, golNoPainel, painelVivo, paradaNoPainel, pararReplay, replayNaTela} from "./painel.js";
 import {preparaPartida} from "./replay3d.js";
-import {noMeio, ondeEstao, perigoNoCampo, soltaCampo3D} from "./campinho3d.js";
+import {encenaNoCampo, noMeio, ondeEstao, perigoNoCampo, soltaCampo3D} from "./campinho3d.js";
+import {lanceNoCampinho} from "@jogo/cena3d/palco";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
 import {salvar} from "../save/persistencia.js";
 import {campinhoHTML, campinhoNaTela} from "./campinho.js";
@@ -27,8 +28,9 @@ import {acordaSom, cala, fundo, somLigado, temSom, toca} from "./som.js";
 // estado da tela: o do motor (pausa, painel de trocas, selecionado, festa do gol, intervalo pendente) e o que é só desta
 // tela: o relógio (timer) e o dedo na barra de controles (toque)
 // chances: esta tela mostra as cenas das grandes chances (com a opção de replay que as inclui); onde: os lugares de todos no
-// campinho, para a cena de um lance sair de quem está mais perto; noMeio: a bola ainda não saiu do meio-campo
-export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao, noMeio});
+// campinho, para a cena de um lance sair de quem está mais perto; noMeio: a bola ainda não saiu do meio-campo; encena: os lances podem
+// acontecer no próprio campinho
+export const vv = Object.assign(novoAoVivo(), {timer: 0, chances: true, onde: ondeEstao, noMeio, encena: encenaNoCampo});
 export function iniciarRelogio() { pararRelogio(); telaLigada(true); iniciarAoVivo(vv); vv.timer = setInterval(tick, msPorMinuto(G)); if (minhaPartida(G)) { acordaSom(); if (!G.partida.min) somDoJogo(APITA); } }
 export function pararRelogio() { clearInterval(vv.timer); vv.timer = 0; telaLigada(false); fundo(0); }
 // ---------- o som: o que toca e em que volume está em @jogo/cena3d/trilha; aqui, quando se ouve ----------
@@ -38,7 +40,7 @@ export function somDoJogo(l) { if (l.length && G && S.aba === "jogo" && vv.pausa
  *  lance, quem cuida dela é a cena (painel.js) */
 export function ajustaFundo() {
   const P = G?.partida ? minhaPartida(G) : null; if (S.aba !== "jogo" || vv.pausa === "manual") return cala(); if (!P || !vv.timer || vv.pausa) return fundo(0);
-  const agora = performance.now(); if (!cenaNaTela(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +(perigoNoCampo() ?? $("vivoCampo")?.classList.contains("ataque") ?? false)));
+  const agora = performance.now(); if (!cenaNaTela(vv, agora) && !encenando(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +(perigoNoCampo() ?? $("vivoCampo")?.classList.contains("ataque") ?? false)));
 }
 export function continuar() { const era = vv.pausa; if (!continuarNoMotor(G, vv)) return; acordaSom(); if (era === "intervalo" || !G.partida.min) somDoJogo(APITA); if (!vv.timer) { vv.timer = setInterval(tick, msPorMinuto(G)); telaLigada(true); } atualizarVivo(); topo(G.clube); scrollTo(0, 0); }  // volta ao placar
 // apito final: o motor fecha os jogos do dia; a tela para o relógio e mostra o resultado
@@ -158,8 +160,8 @@ export function atualizarVivo(ja = false) {
   poe($("vivoPl"), painelVivo(T, `${V.rot}${V.tipo === "copa" ? (P.pi ? ` · agregado ${P.pi[0] + T.gh} × ${P.pi[1] + T.ga}` : "") : V.tipo === "playoff" ? agPo : ` · Série ${d}`}${P.cl ? ` · ${P.cl}` : ""}`, disp, m));
   poe($("vivoPen"), disp ? disputaHTML(P) : "");
   replayNaTela(P);
-  const troca = parada(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
-  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, deixa: leva, chegou: abreJa, caso: caso && {...vv.gol, agora}, houve: casoHouve, saiu: casoSaiu, cobrou: casoCobrou, rola: !!troca || !!leva || !!caso || (!vv.pausa && !festa(vv, agora))});
+  const vem = parada(vv, agora), troca = trocaNaTela(vv, agora), leva = deixa(vv, agora), caso = casoNaTela(vv, agora);
+  campinhoNaTela(P, T, m, {esconder: disp, replay: $("vivoBox").classList.contains("emrep"), parada: troca, segura: !!vem && !troca, deixa: leva, caso: caso && {...vv.gol, agora}, houve: casoHouve, saiu: casoSaiu, cobrou: casoCobrou, rola: !!vem || !!leva || !!caso || lanceNoCampinho(vv, agora) || (!vv.pausa && !festa(vv, agora))});
   narrarVivo(cartaoNarrador(G, vv, agora), P);
   const adv = l === "h" ? "a" : "h";
   { // ataque total e retranca: o fôlego de quem duela (seus atacantes × defensores deles, ou seus defensores × atacantes deles)

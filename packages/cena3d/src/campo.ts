@@ -12,7 +12,7 @@ import {aparenciaDe, type Aparencia} from "./aparencia.ts";
 import {criarArena, criarRadar, type NoRadar} from "./arena.ts";
 import {pintarBola, pintarCamisa, pintarPlaca} from "./camisa.ts";
 import {criarJogador, type Jogador} from "./corpo.ts";
-import {criarGol, mix, type Gol} from "./estadio.ts";
+import {criarGol, mix, type Gol, type P3} from "./estadio.ts";
 import type {Maos} from "./goleiro.ts";
 import {noChao} from "./chao.ts";
 import {criarJogo, type Atleta, type CasoNoCampo, type JogoDoCampo, type TemposDoCaso} from "./jogadas.ts";
@@ -72,6 +72,9 @@ export interface Campo3D {
   readonly lance: {s: number | null; tGol: number; acabou: boolean} | null;
   /** a chance perdida acaba já, e o jogo segue */
   pulaLance(): void;
+  /** o replay: o gol que acabou de acontecer aqui, no instante s do roteiro dele, visto de trás do gol, só com quem estava na jogada. null: volta a
+   *  mostrar o jogo */
+  repete(s: number | null): void;
   /** a deixa em curso: se a cena já pode abrir e, na bola parada, o que houve (null: nenhuma) */
   readonly deixa: JogoDoCampo["deixa"];
   /** um cartão ou uma lesão acontece no campo: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e mostra o cartão, e a
@@ -188,8 +191,25 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   /** no lance: a bola entrou, e há quanto tempo; quem marcou */
   const doGol = () => { const p = jogo.noLance; if (!p?.foi || (p.rot.fim && p.rot.fim !== "gol")) return null; const a = p.rot.atores.find(a => a.papel === "a")?.id; return {p, u: p.s - p.tGol, autor: (a != null && jogo.gente.get(a)) || null}; };
   /** a rede balança com a bola do lance; sem lance, ela volta ao lugar */
-  const balanca = () => {
-    const p = jogo.noLance; if (rede && rede.de !== p) { rede.gol.pano.volta(); rede.gol.mostra(); rede = null; }
+  // ---------- o replay do gol ----------
+  let repetindo = false; const dentro = (p: Lance, [a, h, b]: P3): P3 => p.l === "h" ? [W - b, h, MEIO + a] : [b, h, MEIO - a];
+  /** a câmera atrás do gol, por cima das placas: olha para a bola e, quando ela chega, para o gol. Fica do lado contrário ao da bola, para a trave não
+   *  passar na frente dela */
+  const deTras = (p: Lance, s: number) => {
+    let a = 0, b = 0; for (let k = -4; k <= 4; k++) { const q = p.noGol(s + k * 0.05); a += q[0] / 9; b += Math.max(0, q[2]) / 9; }
+    const g = p.noGol(p.tGol)[0], l = g >= 0 ? -1 : 1, perto = suave(1 - b / 14), de = dentro(p, [l * 3.4 + a * 0.12, mix(7.4, 5.8, perto), -19]), mira = [mix(a * 0.5, g * 0.4, perto), mix(0.9, 1.35, perto), mix(b * 0.8, 1, perto)] as P3, para = dentro(p, mira), de0 = [l * 3.4 + a * 0.12, -19], abre = Math.abs(giro(Math.atan2(a - de0[0], b - de0[1]) - Math.atan2(mira[0] - de0[0], mira[2] - de0[1])));
+    // e abre até a bola caber, quando ela vem da ponta
+    lente(lim(Math.atan(Math.tan(abre) / 0.8 / op.proporcao) * 360 / Math.PI, 20, 34), 1); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld(); sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 34, 72, para[2] + 40);
+  };
+  const lente = (graus: number, perto: number) => { camera.fov = graus; camera.near = perto; camera.updateProjectionMatrix(); };
+  const desenhaReplay = (p: Lance) => {
+    for (const o of corpos.values()) { o.j.raiz.visible = false; if (o.sinal) o.sinal.visible = false; } for (const g of indo) esconde(g.c); arb.j.raiz.visible = quarto.raiz.visible = placa.visible = anel.visible = naMao.visible = radar.grupo.visible = false;
+    for (const g of jogo.gente.values()) { const i = p.ator(g.id); if (i < 0) continue; const m = p.corpo(i); ponhaCorpo(corpo(g.id, g.l, g.s === "G").j, m.x, m.z, m.dir, m.postura, m.quadril, m.maos, m.alt, m.solo); }
+    const [x, y, z] = p.bola(), ax = x - antes.x, az = z - antes.z, n = Math.hypot(ax, az); if (n > 1e-4 && n < 2.5) bola.quaternion.premultiply(q1.setFromAxisAngle(eixo.set(az / n, 0, -ax / n), Math.min(0.9, n / RB))); antes.x = x; antes.z = z; bola.visible = true; bola.position.set(x, Math.max(RB, y), z);
+    balanca(p); deTras(p, p.s);
+  };
+  const balanca = (p = jogo.noLance) => {
+    if (rede && rede.de !== p) { rede.gol.pano.volta(); rede.gol.mostra(); rede = null; }
     if (p && !rede) { const gol = gols[p.l === "h" ? 1 : 0]; rede = {gol, ir: p.naRede == null ? null : filmar(gol.pano, p.noGol, p.naRede - 0.02, p.dura), de: p}; } if (rede?.ir?.(rede.de.s)) rede.gol.mostra();
   };
   /** quem volta ao jogo depois de um lance traz a última postura dele */
@@ -249,7 +269,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   /** onde o ponto de cada um está no radar: ele não salta, nem quando quem está fora da tela já aparece perto dela */
   const noRadar = new Map<Id, {x: number; z: number}>(), segueNoRadar = (g: Atleta) => { const p = noRadar.get(g.id), dx = p ? g.x - p.x : 0, dz = p ? g.z - p.z : 0, d = Math.hypot(dx, dz); if (!p) noRadar.set(g.id, {x: g.x, z: g.z}); else { const k = d > 0.7 ? 0.7 / d + 0.02 : 1; p.x += dx * k; p.z += dz * k; } return noRadar.get(g.id)!; };
   const desenha = () => {
-    if (troca) return desenhaTroca(troca.c);
+    if (troca) return desenhaTroca(troca.c); if (repetindo && jogo.peca) return desenhaReplay(jogo.peca);
     const dist = recuo(), alt = inclina(), z = olhaZ();
     camera.position.set(mix(W / 2, foco, mix(0.8, 0.97, zoom)), Math.sin(alt) * dist, z + Math.cos(alt) * dist); camera.lookAt(foco, 0.5, z); camera.updateMatrixWorld();
     sol.target.position.set(foco, 0, z); sol.position.set(foco - 34, 72, z + 40);
@@ -278,10 +298,14 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     if (!troca) return; const {pares} = troca.c; troca = null; for (const p of pares) if (!jogo.gente.has(p.sai.id)) corpos.get(p.sai.id)?.solta();
     for (const t of numeros) t.dispose(); numeros = []; segue(0, true);
   };
-  return {cena, camera, jogo, corpo: id => corpos.get(id)?.j ?? null,
+  const repete = (s: number | null) => {
+    const p = jogo.peca, vai = s != null && !!p?.rolando; if (vai !== repetindo) { repetindo = vai; if (!vai) { lente(VISAO, 4); if (p) p.ir(p.dura); } }
+    if (vai) p!.ir(s!); desenha();
+  };
+  return {cena, camera, jogo, repete, corpo: id => corpos.get(id)?.j ?? null,
     get trocando() { return !!troca; },
     jogada(q, corte) {
-      fimDaTroca(); const c = corte || !jogo.lance, {foram} = jogo.quadro(q, c);
+      fimDaTroca(); if (repetindo) repete(null); const c = corte || !jogo.lance, {foram} = jogo.quadro(q, c);
       // quem não está mais no jogo: no corte, some; senão, sai andando
       for (const g of foram) { const b = corpos.get(g.id); if (!b || jogo.gente.has(g.id)) continue; if (c) b.solta(); else { semSinal(b); indo.push({c: b, x: g.x, z: g.z, dir: g.dir, vx: g.vx, vz: g.vz, e: g.e, passos: g.passos}); } }
       if (c) { noRadar.clear(); while (indo.length) indo.pop()!.c.solta(); for (const m of [arb.mem, ...[...corpos.values()].map(b => b.mem)]) Object.assign(m, criarMemoria());  // e ninguém traz o gesto de antes
@@ -301,12 +325,12 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     ouvir() { return jogo.barulhos.splice(0); },
     get noMeio() { return jogo.noMeio; },
     passo(dt) {
-      if (!(dt > 0)) return desenha();
+      if (!(dt > 0) || repetindo) return desenha();
       if (troca) { const {c, ritmo} = troca; for (let r = dt * ritmo; r > 0; r -= 0.02) c.passo(Math.min(0.02, r)); if (c.tempo >= c.dur) fimDaTroca(); desenha(); return; }
       dt *= jogo.pressa; jogo.passo(dt); apita(dt); embora(dt); segue(dt, false); desenha();
     },
     nome() {
-      const g = troca ? null : emFoco(); if (!g) return null;
+      const g = troca || repetindo ? null : emFoco(); if (!g) return null;
       v.set(g.x, 0, g.z + 0.75).project(camera); return Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.98 ? null : {id: g.id, x: v.x / 2 + 0.5, y: 0.5 - v.y / 2};
     },
     livrar() { for (const c of [...corpos.values()]) c.solta(); for (const g of indo) g.c.solta(); indo.length = 0; for (const t of numeros) t.dispose(); for (const l of livres) l.dispose(); sol.shadow.map?.dispose(); }

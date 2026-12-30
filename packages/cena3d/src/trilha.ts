@@ -76,7 +76,7 @@ export interface Era {cartoes: number; penK: number}
 const cartoes = (P: Partida) => { let n = 0; for (const e of P.ev) if (e[1] === "am" || e[1] === "vm") n++; return n; };
 export const eraDe = (P: Partida | null | undefined): Era | null => P ? {cartoes: cartoes(P), penK: P.penK ?? 0} : null;
 /** os sons do que o relógio acaba de contar no seu jogo P (r: a volta de passo): os apitos do intervalo e do fim, o gol e a cobrança
- *  que não têm cena, e o cartão que não passa no campinho */
+ *  que não têm cena (nem acontecem no campinho), e o cartão que não passa no campinho */
 export function doPasso(G: Jogo, vv: AoVivo, P: Partida, era: Era, r: Passo): Toca[] {
   if (r.o === "fim") return apitos(3);
   if (r.o === "intervalo") return apitos(2);
@@ -84,7 +84,7 @@ export function doPasso(G: Jogo, vv: AoVivo, P: Partida, era: Era, r: Passo): To
     const c = (P.penK ?? 0) > era.penK && !vv.penLer ? P.pen?.seq?.[era.penK] : null;
     return c ? [{som: "chute", vol: 0.5}, c[2] ? gol(P, c[0], 380) : uuh(P, c[0], 1, 380)] : [];
   }
-  const o: Toca[] = []; if (r.gol && !vv.gol?.rep) o.push(gol(P, r.gol));
+  const o: Toca[] = []; if (r.gol && !vv.gol?.rep && !vv.gol?.campo) o.push(gol(P, r.gol));
   if (cartoes(P) > era.cartoes && !temCasos(G, vv)) o.push({som: "apito", vol: 0.24});
   return o;
 }

@@ -16,7 +16,7 @@ import {rotulosDaCena} from "@jogo/motor/rotulos";
 import {$, SETORES, camisa, camisaGoleiro, faltaTxt, formacaoDe, selo, sw, swJogo} from "./base.js";
 import {esc, lum, nomeC} from "@jogo/motor/texto";
 import {placar, previa, psHTML} from "./render.js";
-import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, cobrouCaso, deixa, emSuspense, etapaDaFesta, expulsoSaiu, houveCaso, parada, pularFesta, pularParada, tempoDaCena} from "@jogo/motor/aovivo";
+import {abrirCena, atrasarFesta, casoNaTela, cenaNaTela, cobrouCaso, deixa, emSuspense, etapaDaFesta, expulsoSaiu, houveCaso, parada, pularFesta, pularParada, tempoDaCena, trocaNaTela} from "@jogo/motor/aovivo";
 import {animarCena, cenaSVG} from "./replay.js";
 import {cena3D, chegando3D, espera3D, tem3D} from "./replay3d.js";
 import {placarDisputa} from "@jogo/motor/narrador";
@@ -49,13 +49,15 @@ export function painelVivo(P, rot, disp, m) {
   else estado = m === 0 ? "vai começar" : `${vv.pausa === "intervalo" ? "intervalo" : vv.pausa ? "pausado" : m <= 45 ? "1º tempo" : "2º tempo"} · ${m}'`;
   return placar(P.h, P.a, rot, P.gh, P.ga, estado) + estadioVivo(P);
 }
-// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera); a tela vibra (com replay, só
-// quando a bola entra) e redesenha o painel quando a cena abre, quando a jogada se resolve e quando ela acaba
+// gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera); a tela vibra (com a cena dele, ou
+// com ele no campinho, só quando a bola entra) e redesenha o painel quando a cena abre, quando a jogada se resolve e quando ela acaba
 export function golNoPainel() {
   const g = vv.gol; if (!g) return;
-  if (!g.rep && !g.caso) vibrar();
+  if (!g.rep && !g.caso && !g.campo) vibrar();
   esperaFim();
 }
+/** o lance que está no campinho mudou de etapa */
+export function lanceMudou() { atualizarVivo(); esperaFim(); }
 /** a falta (ou a queda) de um caso acabou de acontecer no campinho: o cartão vem na hora certa */
 export function casoHouve() { if (houveCaso(vv, performance.now())) { atualizarVivo(); esperaFim(); } }
 /** o expulso acabou de deixar o campo: a cobrança já pode ser preparada */
@@ -66,10 +68,11 @@ export function casoCobrou() { if (cobrouCaso(vv, performance.now())) { clearTim
 export function pularCaso() { if (!casoNaTela(vv, performance.now())) return false; pularReplay(); return true; }
 // substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
 export function paradaNoPainel() {
-  clearTimeout(vv.parT); vv.parT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30);
+  const agora = performance.now(), p = parada(vv, agora), abre = p && !trocaNaTela(vv, agora); clearTimeout(vv.parT); if (!p) return;
+  vv.parT = setTimeout(() => { if (G && G.partida && S.aba === "jogo" && $("vivoBox")) atualizarVivo(); paradaNoPainel(); }, Math.max(0, (abre ? p.t0 + p.vin : p.ate) - agora) + (abre ? 4 : 30));
 }
 /** toque no campinho durante uma substituição: pula o resto dela; false se não há nenhuma */
-export function pularTroca() { if (!parada(vv, performance.now())) return false; pularParada(vv, performance.now()); clearTimeout(vv.parT); atualizarVivo(); return true; }
+export function pularTroca() { if (!parada(vv, performance.now())) return false; pularParada(vv, performance.now()); atualizarVivo(); paradaNoPainel(); return true; }
 /** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já; false se não era hora */
 export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return false; abrirCena(vv, agora); atualizarVivo(); esperaFim(); return true; }
 // a próxima mudança da tela (etapaDaFesta): a cena abre, a falta acontece, a jogada se resolve (é quando o placar conta o gol, e a tela,
@@ -86,7 +89,7 @@ const ESPERA_3D = 2500;  // ms: quanto o primeiro lance espera, no máximo, pelo
 export function pararReplay() { if (cenaViva) cenaViva.parar(); cenaViva = null; }
 export function replayNaTela(P) {
   const el = $("vivoRep"); if (!el) return;
-  const agora = performance.now(), r = cenaNaTela(vv, agora);
+  const agora = performance.now(), n = cenaNaTela(vv, agora), r = n?.trecho ? null : n;  // (o replay curto passa no campinho)
   if (!r) { $("vivoBox")?.classList.remove("emrep", "emdisp"); if (el.dataset.k) { pararReplay(); el.hidden = true; el.innerHTML = ""; el.dataset.k = ""; } return; }
   $("vivoBox")?.classList.add("emrep");
   $("vivoBox")?.classList.toggle("emdisp", r.rot.disp != null);

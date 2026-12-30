@@ -13,6 +13,7 @@ import {abaPadrao, render, topo} from "./render.js";
 import {abrirTrocas, fecharTrocas, ficarSemTroca, goleiroDoBanco, improvisarNoGol, mudarVelocidade, pausar, pularDisputa, pularParaOFim, seguirSemGoleiro, selecionar, substituir} from "@jogo/motor/aovivo";
 import {rodarNarrando} from "@jogo/motor/narrador";
 import {ajustaFundo, apitoFinal, atualizarVivo, continuar, fimNaTela, iniciarRelogio, tick, vv} from "./vivo.js";
+import {pulaLance} from "./campinho3d.js";
 import {mv} from "./mercado.js";
 import {buscaLista, negDe} from "./negociacoes.js";
 import {desenharFicha, fv} from "./ficha.js";
@@ -55,7 +56,7 @@ $("pickTudo").addEventListener("click", () => {
 $("painel").addEventListener("pointerdown", e => { if (e.target.closest("#vivoTools")) { vv.toque = true; clearTimeout(vv.tq); vv.tq = setTimeout(() => vv.toque = false, 1500); } });
 for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { if (vv.toque) setTimeout(() => vv.toque = false, 60); });
 $("painel").addEventListener("click", e => {
-  if (G && G.partida && e.target.closest("#vivoCampo")) { pularTroca() || pularCaso() || abreJa(); return; }  // um toque pula a substituição (ou o cartão, ou a lesão) que está na tela, ou abre já a cena do lance
+  if (G && G.partida && e.target.closest("#vivoCampo")) { pularTroca() || pularCaso() || pulaLance() || abreJa(); return; }  // um toque pula a substituição (ou o cartão, ou a lesão) que está na tela, ou leva o lance à etapa seguinte
   const t = e.target.closest("button"); if (!t) return;
   if (G && G.partida) {
     // jogo ao vivo: as regras estão no motor (@jogo/motor/aovivo); aqui, o relógio e o redesenho

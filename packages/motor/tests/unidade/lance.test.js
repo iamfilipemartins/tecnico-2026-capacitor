@@ -26,7 +26,7 @@ describe("o lance no campinho", () => {
     for (const s of SEMENTES) { const {G, l} = partida(s), ritmo = A.ritmoDoCampo(G); for (const {g, t} of l) {
       const {campo: c, rep, deixa: d} = g, na = ms => Math.round(ms / ritmo), entra = c.t0 + c.rot.tGol * c.dur; expect(d.t0).toBe(t); expect(c.t0).toBe(t + d.dur); expect(c.dur).toBe(na(c.rot.dur));
       if (g.chance) { chances++; expect(rep).toBeUndefined(); expect(g.ate - entra).toBeCloseTo(na(A.LANCE_MS.chance), -1); continue; }
-      gols++; expect(rep.rot).toBe(c.rot); expect(rep.trecho).toBeDefined(); expect(rep.t0 - entra).toBeCloseTo(na(A.LANCE_MS.festa), -1); expect(g.ate).toBe(rep.t0 + rep.dur); expect(rep.dur).toBe(na(rep.trecho.dur)); expect(rep.dur).toBeGreaterThan(1500); expect(rep.dur).toBeLessThan(4000);
+      gols++; expect(rep.rot).toBe(c.rot); expect(rep.trecho).toBeDefined(); expect(rep.t0 - entra).toBeCloseTo(na(A.LANCE_MS.festa), -1); expect(g.ate).toBe(rep.t0 + rep.dur); expect(rep.dur).toBe(na(rep.trecho.dur + 2 * A.VINHETA_MS)); expect(rep.dur).toBeGreaterThan(2000); expect(rep.dur).toBeLessThan(4800);
     } }
     expect(gols).toBeGreaterThan(4); expect(chances).toBeGreaterThan(4);
   });
@@ -71,8 +71,10 @@ describe("o lance no campinho", () => {
   });
   test("um toque pula para a etapa seguinte: o lance, o replay e o jogo", () => {
     const feitos = new Map(); for (const s of SEMENTES) partida(s, {faz(G, vv, rel) {
-      const g = vv.gol, l = feitos.get(g) ?? []; if (!g?.campo || !A.festa(vv, rel.t)) return; feitos.set(g, l); const era = A.etapaDaFesta(vv, rel.t).e, foi = A.pularEtapa(vv, rel.t); l.push([era, foi]);
-      if (foi === "lance") expect(A.encenando(vv, rel.t)).toBe(g.campo); if (foi === "replay") { expect(A.cenaNaTela(vv, rel.t)).toBe(g.rep); expect(A.tempoDaCena(g.rep, rel.t)).toBe(0); expect(g.ate).toBe(rel.t + g.rep.dur); } if (foi === "segue") expect(A.festa(vv, rel.t)).toBe(null);
+      const g = vv.gol, l = feitos.get(g) ?? []; if (!g?.campo || !A.festa(vv, rel.t) || A.vinheta(vv, rel.t)) return; feitos.set(g, l); const era = A.etapaDaFesta(vv, rel.t).e, foi = A.pularEtapa(vv, rel.t); l.push([era, foi]);
+      if (foi === "lance") expect(A.encenando(vv, rel.t)).toBe(g.campo); // o que vem depois começa com a tela coberta pela transição
+      const cobre = rel.t + g.vin, v = A.vinheta(vv, cobre); if (foi === "replay") { expect(A.cenaNaTela(vv, cobre)).toBe(g.rep); expect(A.tempoDaCena(g.rep, cobre)).toBe(0); expect(g.ate).toBe(cobre + g.rep.dur); expect(v).toEqual({l: g.l, k: 0.5}); }
+      if (foi === "segue") { const viu = g.chance && !g.pulou; expect(A.festa(vv, viu ? rel.t : cobre)).toBe(null); if (viu) expect(v).toBe(null); else expect(v).toEqual({l: g.l, k: 0.5}); }
     }});
     expect(feitos.size).toBeGreaterThan(10); for (const [g, l] of feitos) expect(l).toEqual(g.rep ? [["deixa", "lance"], ["cena", "replay"], ["replay", "segue"]] : [["deixa", "lance"], ["cena", "segue"]]);
   });
@@ -84,13 +86,23 @@ describe("o lance no campinho", () => {
     }}); expect(n).toBeGreaterThan(10);
   });
 });
+describe("a transição", () => {
+  test("cobre a tela quando o replay entra e quando ele sai; depois de uma chance que se viu inteira, não há", () => {
+    let n = 0; for (const s of SEMENTES) for (const {g} of partida(s).l) {
+      const vv = {gol: g}, k = t => A.vinheta(vv, t)?.k ?? null; if (g.chance) { expect(k(g.ate)).toBe(null); continue; } n++;
+      for (const t of [g.rep.t0, g.ate]) { expect(k(t)).toBe(0.5); expect(k(t - g.vin - 1)).toBe(null); expect(k(t + g.vin + 1)).toBe(null); expect(k(t - g.vin / 2)).toBeCloseTo(0.25, 5); expect(A.vinheta(vv, t).l).toBe(g.l); }
+      // o replay anda da entrada até a saída, sem voltar e sem parar no meio
+      let ant = -1; for (let t = g.rep.t0 + g.vin; t <= g.ate - g.vin; t += 20) { const i = A.instanteDoReplay(g.rep, t); expect(i).toBeGreaterThan(ant); ant = i; } expect(A.instanteDoReplay(g.rep, g.ate) - g.rep.trecho.ate * g.rep.rot.dur / 1000).toBeCloseTo(1.5 * A.VINHETA_MS / 1000, 1);
+    } expect(n).toBeGreaterThan(4);
+  });
+});
 describe("o replay curto de um gol", () => {
   test("vai do último passe até a bola na rede, com a finalização em câmera lenta", () => {
     let n = 0; for (const s of SEMENTES) for (const {g} of partida(s).l) {
       if (!g.rep) continue; n++; const {rot, trecho: t} = g.rep, S = rot.dur / 1000, chute = Math.max(...rot.toques.filter(q => q < rot.tGol - 1e-3)), v = ms => (t.em(ms + 20) - t.em(ms - 20)) * rot.dur / 40;
-      expect(t.em(0)).toBeCloseTo(t.de, 5); expect(t.em(t.dur)).toBeCloseTo(t.ate, 5); expect((chute - t.de) * S).toBeGreaterThan(0.7); expect((chute - t.de) * S).toBeLessThan(1.55); expect((t.ate - rot.tGol) * S).toBeCloseTo(0.6, 1);
+      expect(t.em(0)).toBeCloseTo(t.de, 5); expect(t.em(t.dur)).toBeCloseTo(t.ate, 5); expect((chute - t.de) * S).toBeGreaterThan(0.7); expect((chute - t.de) * S).toBeLessThan(1.25); expect((t.ate - rot.tGol) * S).toBeCloseTo(0.6, 1);
       let ant = -1; for (let ms = 0; ms <= t.dur; ms += 10) { const e = t.em(ms); expect(e).toBeGreaterThanOrEqual(ant); ant = e; }
-      const quando = e => { let a = 0, b = t.dur; while (b - a > 0.5) { const m = (a + b) / 2; if (t.em(m) < e) a = m; else b = m; } return a; }; expect(v(quando(chute))).toBeCloseTo(0.45, 1); expect(v(100)).toBeCloseTo(1, 1);
+      const quando = e => { let a = 0, b = t.dur; while (b - a > 0.5) { const m = (a + b) / 2; if (t.em(m) < e) a = m; else b = m; } return a; }; expect(v(quando(chute))).toBeCloseTo(0.5, 1); expect(v(100)).toBeCloseTo(1, 1);
     } expect(n).toBeGreaterThan(4);
   });
 });

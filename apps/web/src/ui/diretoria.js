@@ -3,7 +3,7 @@ import {JOGO} from "../marca.js";
 import {NOMES} from "@dados";
 import {BASE, EM, G, S} from "../estado.js";
 import {ANO0, CLUBES, REPLAY_GOL} from "@jogo/motor/data/base";
-import {ORDEM_REPLAYS, REPLAYS} from "@jogo/motor/comandos";
+import {ORDEM_REPLAYS, REPLAYS, SOBRE_REPLAY, replayDe} from "@jogo/motor/comandos";
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
 import {doC} from "@jogo/motor/engine/pretemporada";
@@ -57,9 +57,9 @@ export function pDem() {
     `<p>Estes clubes querem você como técnico. Escolha um para continuar${X.quando === "meio" ? " a temporada" : ""}:</p>${X.ofs.map(ofertaClube).join("")}<p class="muted">No clube novo, a diretoria define metas de acordo com o elenco e a posição de hoje, e a confiança recomeça em 60.</p></section>`;
 }
 
-// a cena do gol na partida ao vivo: em todos os gols, só nos do seu time ou em nenhum (a base diz se o jogo tem replay)
+// o replay do gol na partida ao vivo: de todos os gols, só dos do seu time ou de nenhum (a base diz se o jogo tem replay)
 const opcaoSom = () => temSom ? `<label class="orep"><span>Som</span><select id="somSel"><option value="1"${somLigado() ? " selected" : ""}>Ligado</option><option value="0"${somLigado() ? "" : " selected"}>Desligado</option></select></label><p class="muted" style="margin:0">A torcida, a bola e o apito durante a partida ao vivo. Vale para este aparelho; na partida, o botão do alto-falante faz o mesmo.</p>` : "";
-const opcaoReplay = () => REPLAY_GOL ? `<label class="orep"><span>Replay</span><select id="repSel">${ORDEM_REPLAYS.map(k => `<option value="${k}"${(G.rep || 0) === k ? " selected" : ""}>${REPLAYS[k]}</option>`).join("")}</select></label><p class="muted" style="margin:0">A jogada do gol, com as camisas no campinho, durante a partida ao vivo; com as grandes chances, também a defesa do goleiro, a bola na trave, a chance perdida e a bola tirada em cima da linha. Um toque na cena pula; na velocidade 4x ela não aparece.</p><label class="orep"><span>Campinho ao vivo</span><select id="campoSel"><option value="1"${G.semCampo ? "" : " selected"}>Ligado</option><option value="0"${G.semCampo ? " selected" : ""}>Desligado</option></select></label><p class="muted" style="margin:0">O campo inteiro abaixo do placar, com os 22 em campo, a bola e os cartões, lesões e trocas do momento. Mostra quem tem a posse e quem pressiona; os lances entre os gols são ilustrativos.</p>` : "";
+const opcaoReplay = () => REPLAY_GOL ? `<label class="orep"><span>Replay</span><select id="repSel">${ORDEM_REPLAYS.map(k => `<option value="${k}"${replayDe(G) === k ? " selected" : ""}>${REPLAYS[k]}</option>`).join("")}</select></label><p class="muted" style="margin:0">${SOBRE_REPLAY}</p><label class="orep"><span>Campinho ao vivo</span><select id="campoSel"><option value="1"${G.semCampo ? "" : " selected"}>Ligado</option><option value="0"${G.semCampo ? " selected" : ""}>Desligado</option></select></label><p class="muted" style="margin:0">O campo inteiro abaixo do placar, com os 22 em campo, a bola e os cartões, lesões e trocas do momento. Mostra quem tem a posse e quem pressiona; os lances entre os gols são ilustrativos.</p>` : "";
 
 export function pCar() {
   let h = `<section class="pn sec"><h2>Temporada ${temporadaTela(G)}</h2>${G.camp.some(c => c.r) ? `<div class="camp" aria-label="Resultados da temporada">${G.camp.filter(c => c.r).map(c => `<span class="${c.r}" title="${esc((c.casa ? "x " : "@ ") + nomeC(c.adv))} ${c.gp}-${c.gc}">${c.r}</span>`).join("")}</div><p class="muted">${conta(G.camp.filter(c => c.r === "V").length, "vitória", "vitórias")}, ${conta(G.camp.filter(c => c.r === "E").length, "empate", "empates")} e ${conta(G.camp.filter(c => c.r === "D").length, "derrota", "derrotas")}.</p>` : '<p class="muted">Nenhum jogo ainda.</p>'}${destaquesTime()}</section>`;

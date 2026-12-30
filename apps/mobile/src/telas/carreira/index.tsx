@@ -9,7 +9,7 @@ import Svg, {Path} from "react-native-svg";
 import {NOMES} from "@dados";
 import {ANO0, REPLAY_GOL} from "@jogo/motor/data/base";
 import {BASE, setBASE} from "@jogo/motor/estado";
-import {ORDEM_REPLAYS, REPLAYS, assumirClube, escolherCampinho, escolherReplay} from "@jogo/motor/comandos";
+import {ORDEM_REPLAYS, REPLAYS, SOBRE_REPLAY, assumirClube, escolherCampinho, escolherReplay, replayDe} from "@jogo/motor/comandos";
 // o app ainda não mostra as cenas das grandes chances: a opção "gols e grandes chances" aparece como "todos os gols"
 import {divDe, forcaTime} from "@jogo/motor/engine/temporada";
 import {reais, virg1} from "@jogo/motor/engine/propostas";
@@ -260,8 +260,8 @@ function Opcoes({G}: {G: Jogo}) {
       {REPLAY_GOL ? (
         <View style={{marginTop: 16, gap: 4}}>
           <T v="peq" tam={14} peso={600} muted>Replay</T>
-          <Seletor<number> testID="car-replay" rotulo="Replay" valor={G.rep || 0} opcoes={ORDEM_REPLAYS.map(v => ({v, rot: REPLAYS[v]}))} aoMudar={v => agir(G => escolherReplay(G, v))} />
-          <T muted style={{marginTop: 4}}>A jogada do gol, com as camisas no campinho, durante a partida ao vivo; com as grandes chances, também a defesa do goleiro, a bola na trave, a chance perdida e a bola tirada em cima da linha. Um toque na cena pula; na velocidade 4x ela não aparece.</T>
+          <Seletor<number> testID="car-replay" rotulo="Replay" valor={replayDe(G)} opcoes={ORDEM_REPLAYS.map(v => ({v, rot: REPLAYS[v]}))} aoMudar={v => agir(G => escolherReplay(G, v))} />
+          <T muted style={{marginTop: 4}}>{SOBRE_REPLAY}</T>
           <T v="peq" tam={14} peso={600} muted style={{marginTop: 12}}>Campinho ao vivo</T>
           <Seletor<number> testID="car-campo" rotulo="Campinho ao vivo" valor={G.semCampo ? 0 : 1} opcoes={[{v: 1, rot: "Ligado"}, {v: 0, rot: "Desligado"}]} aoMudar={v => agir(G => escolherCampinho(G, v === 1))} />
           <T muted style={{marginTop: 4}}>O campo inteiro abaixo do placar, com os 22 em campo, a bola e os cartões, lesões e trocas do momento. Mostra quem tem a posse e quem pressiona; os lances entre os gols são ilustrativos.</T>

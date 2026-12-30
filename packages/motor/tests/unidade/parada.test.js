@@ -40,6 +40,15 @@ describe("o jogo para nas substituições", () => {
     // em 2x, a cena anda mais depressa
     const dois = partida(8, {mexe: G => { G.vel = 2; }}); expect(dois.P.ev).toEqual(com.P.ev); expect(dois.paradas[0].dur).toBe(Math.round(com.paradas[0].dur * A.TROCA_2X));
   });
+  test("com o campinho em 3D no ar, a cena aparece e some com a tela coberta pela transição, e o relógio espera as duas", () => {
+    const G3 = (G, vv) => { vv.encena = () => true; }, {paradas, P} = partida(8, {mexe: G3}); expect(P.ev).toEqual(partida(8).P.ev); expect(paradas.length).toBeGreaterThan(0);
+    for (const p of paradas) {
+      const vv = {parada: p}, abre = p.t0 + p.vin; expect(p.vin).toBeGreaterThan(0); expect(p.dur).toBe(A.TROCA_MS + A.TROCA_MAIS_MS * (p.duplas.length - 1) + p.vin); expect(A.trocaNaTela(vv, abre - 1)).toBe(null); expect(A.trocaNaTela(vv, abre)).toBe(p);
+      for (const t of [abre, p.ate]) expect(A.vinheta(vv, t)).toEqual({l: p.duplas[0].l, k: 0.5}); expect(A.vinheta(vv, abre + p.vin + 1)).toBe(null);
+    }
+    // o toque: a cena sai também com a transição
+    let n = 0; partida(8, {mexe: G3, faz(G, vv, rel) { const p = A.trocaNaTela(vv, rel.t); if (!p || A.vinheta(vv, rel.t)) return; n++; A.pularParada(vv, rel.t); expect(p.ate).toBe(rel.t + p.vin); expect(A.vinheta(vv, p.ate).k).toBe(0.5); }}); expect(n).toBe(paradas.length);
+  });
   test("quem entra e sai na mesma parada não aparece na cena", () => {
     let visto = null; partida(8, {faz(G, vv, rel) {
       if (visto || G.partida.min !== 20 || A.parada(vv, rel.t)) return;

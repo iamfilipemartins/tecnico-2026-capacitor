@@ -4,8 +4,9 @@
 // pararRelogio, continuar, tick, fimNaTela e pAssistir em vivo.js, golNoPainel em painel.js e os toques de acoes.js.
 import {AccessibilityInfo, AppState} from "react-native";
 import {G} from "@jogo/motor/estado";
+import type {Palco} from "@jogo/cena3d/palco";
 import {APITA, cabe, doPasso, eraDe, fundo as fundoDe, type Toca} from "@jogo/cena3d/trilha";
-import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, cenaNaTela, cobrouCaso, continuar as continuarNoMotor, deixa, etapaDaFesta, expulsoSaiu, festa, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim} from "@jogo/motor/aovivo";
+import {abrirAoVivo, abrirCena, abrirTrocas, casoNaTela, cenaNaTela, cobrouCaso, continuar as continuarNoMotor, deixa, encenando, etapaDaFesta, expulsoSaiu, festa, houveCaso, iniciarAoVivo, msPorMinuto, mudarVelocidade, parada, passo, pausar, pularDisputa, pularFesta, pularParada, pularParaOFim, trocaNaTela} from "@jogo/motor/aovivo";
 import {minhaPartida} from "@jogo/motor/engine/rodada";
 import type {Jogo, Lado} from "@jogo/motor/tipos";
 import {avisar, salvar} from "../../jogo";
@@ -47,13 +48,26 @@ export function tick() {
   avisar();
 }
 // gol no seu jogo (ou a cena de uma grande chance): o motor começou a comemoração (o relógio espera). O gol vibra e é falado
-// pelo leitor de tela na hora em que a bola entra (sem replay, já); a tela se redesenha quando a cena abre, quando a jogada se
+// pelo leitor de tela na hora em que a bola entra (sem a cena dele, nem no campinho, já); a tela se redesenha quando a cena abre, quando a jogada se
 // resolve e quando ela acaba
 let porContar: Lado | null = null;
 function conta(vibra: boolean) { const l = porContar; porContar = null; if (!l || !G?.partida) return; if (vibra) plataforma.vibrar(); anunciarGol(G, l); }
-function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!vv.gol.rep && !vv.gol.caso) conta(true); esperaFim(); }
+function golNoPainel(l: Lado | null) { if (!vv.gol) return; porContar = l; if (!vv.gol.rep && !vv.gol.caso && !vv.gol.campo) conta(true); esperaFim(); }
 /** a bola chegou ao começo da cena do lance (ou um toque no campinho antes disso): a cena abre já */
 export function abreJa() { const agora = performance.now(); if (!deixa(vv, agora)) return; abrirCena(vv, agora); avisar(); esperaFim(); }
+// ---------- os lances no próprio campinho (@jogo/cena3d/palco, em Campo3D.tsx) ----------
+let palco: Palco | null = null;
+export const noPalco = (p: Palco | null) => { palco = p; };
+/** o lance que está no campinho mudou de etapa */
+export function lanceMudou() { if (!G?.partida) return; avisar(); esperaFim(); }
+/** a bola entrou, no campinho; visto: na tela, e não porque alguém pulou */
+export const golDoLance = (visto: boolean) => conta(visto);
+/** a torcida ao fundo durante um lance */
+export function fundoDoLance(v: number) { if (ouve && !vv.pausa) fundo(v); }
+/** toque no campinho durante um lance: vai para a etapa seguinte */
+export function pulaLance() { if (!palco?.pula(performance.now())) abreJa(); }
+/** o 3D falhou no meio de um lance: ele acaba já */
+export function largaLance() { if (festa(vv, performance.now())?.campo) pularReplay(); }
 /** a falta (ou a queda) de um cartão ou de uma lesão acabou de acontecer no campinho: o resto vem na hora certa */
 export function casoHouve() { if (houveCaso(vv, performance.now())) { avisar(); esperaFim(); } }
 /** o expulso acabou de deixar o campo: a cobrança já pode ser preparada */
@@ -73,10 +87,14 @@ function esperaFim() {
 }
 /** toque na cena (do gol ou da chance): pula o resto dela */
 export function pularReplay() { cenaViva?.pula(); pularFesta(vv, performance.now()); clearTimeout(golT); conta(false); avisar(); }
-// substituição no seu jogo: o relógio espera a cena dela; quando ela acaba (mesmo com o jogo pausado no meio), redesenha
-function esperaTroca() { clearTimeout(parT); parT = setTimeout(() => { if (G?.partida) avisar(); }, Math.max(0, (vv.parada?.ate ?? 0) - performance.now()) + 30); }
+// substituição no seu jogo: o relógio espera a cena dela; quando ela aparece (a transição cobriu a tela) e quando ela acaba (mesmo com o
+// jogo pausado no meio), redesenha
+function esperaTroca() {
+  const agora = performance.now(), p = parada(vv, agora), abre = p && !trocaNaTela(vv, agora); clearTimeout(parT); if (!p) return;
+  parT = setTimeout(() => { if (G?.partida) avisar(); esperaTroca(); }, Math.max(0, (abre ? p.t0 + p.vin! : p.ate) - agora) + (abre ? 4 : 30));
+}
 /** toque no campinho durante uma substituição: pula o resto dela */
-export function pularTroca() { if (!parada(vv, performance.now())) return; pularParada(vv, performance.now()); clearTimeout(parT); avisar(); }
+export function pularTroca() { if (!parada(vv, performance.now())) return; pularParada(vv, performance.now()); avisar(); esperaTroca(); }
 /** apito final: o motor já fechou os jogos do dia; a tela para o relógio, salva e mostra o resumo da rodada */
 export function fimNaTela() { pararRelogio(); clearTimeout(golT); clearTimeout(parT); porContar = null; salvar(); topo(); avisar(); }
 
@@ -123,7 +141,7 @@ export function mudaPerigo(v: boolean) { if (v === perigo) return; perigo = v; a
 export function ajustaFundo() {
   if (!ouve) return; if (vv.pausa === "manual") { cala(); return; }
   const P = G?.partida ? minhaPartida(G) : null; if (!P || !timer || vv.pausa) { fundo(0); return; }
-  const agora = performance.now(); if (!cenaNaTela(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +perigo));
+  const agora = performance.now(); if (!cenaNaTela(vv, agora) && !encenando(vv, agora)) fundo(fundoDe(P, vv.gol && !vv.gol.rep && !vv.gol.caso && festa(vv, agora) ? 1 : +perigo));
 }
 
 // ---------- a tela ----------

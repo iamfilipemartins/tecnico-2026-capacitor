@@ -49,8 +49,12 @@ export interface Festa {
   rep?: CenaNaTela;
   /** o lance acontece no próprio campinho, antes do replay (se houver um): o roteiro, quando começou e quanto dura inteiro (acertarLance) */
   campo?: CenaNaTela;
+  /** com o lance no campinho: quanto a transição (vinheta) leva para cobrir a tela, e depois para descobri-la (ms) */
+  vin?: number;
   /** não é gol: a cena de uma grande chance perdida (ou de um pênalti perdido) */
   chance?: boolean;
+  /** a chance foi pulada antes de se resolver: o jogo segue depois de uma transição */
+  pulou?: boolean;
   /** antes da cena, o campinho leva a bola até quem a começa */
   deixa?: Deixa;
   /** não é gol: um cartão ou uma lesão, no campinho */
@@ -68,6 +72,9 @@ export const DEIXA_ESC_MS = 4480;
 /** com o lance no próprio campinho, depois que a bola entra: a comemoração em campo, até o replay curto ou, sem ele, até a saída de bola; e,
  *  depois de uma chance perdida, até o relógio voltar a andar (o jogo já segue). Em ms de bola rolando */
 export const LANCE_MS = {festa: 2100, semReplay: 2450, chance: 1500} as const;
+/** a transição entre o campinho e o replay curto (e a substituição), nas cores do time: quanto ela leva para cobrir a tela, e o mesmo para
+ *  descobri-la. Em ms de bola rolando */
+export const VINHETA_MS = 380;
 /** o quanto o relógio espera, no máximo, o lance começar no campinho: isto vezes a deixa dele */
 const ESPERA_LANCE = 4;
 /** um cartão ou uma lesão do seu jogo, como acontece no campinho: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e
@@ -111,8 +118,9 @@ export const CASO_MS = {falta: 3800, doGoleiro: 5200, cartao: 2600, fim: 1500, l
 export const SAIDA_MS = 1000, SAIDA_MAX_MS = 5000;
 /** uma substituição: quem entra e quem sai, e se cada um é goleiro (a camisa é outra) */
 export interface DuplaTroca {l: Lado; entra: {id: Id; gol: boolean}; sai: {id: Id; gol: boolean}}
-/** o jogo parado para uma ou mais substituições: quando a cena começou, quanto dura (ms) e até quando o relógio espera */
-export interface Parada {t0: number; dur: number; ate: number; duplas: DuplaTroca[]}
+/** o jogo parado para uma ou mais substituições: quando a cena começou, quanto dura (ms) e até quando o relógio espera. vin: no campinho em
+ *  3D, a transição que a abre e a fecha (como em Festa): a cena aparece quando ela cobre a tela (trocaNaTela) */
+export interface Parada {t0: number; dur: number; ate: number; duplas: DuplaTroca[]; vin?: number}
 /** a cena de uma substituição dura isto (ms), e cada outra na mesma parada, mais isto */
 export const TROCA_MS = 3100, TROCA_MAIS_MS = 900;
 /** estado da tela do jogo ao vivo (não vai para o jogo salvo) */
@@ -201,8 +209,22 @@ export function acertarLance(vv: AoVivo, c: CenaNaTela, ms: number | null, agora
  *  replay curto ou nada (o jogo segue) */
 export function pularEtapa(vv: AoVivo, agora: number): "lance" | "replay" | "segue" {
   const g = festa(vv, agora); if (g && deixa(vv, agora)) { abrirCena(vv, agora); return "lance"; }
-  if (g?.campo && g.rep && agora < g.rep.t0) { g.ate -= g.rep.t0 - agora; g.rep.t0 = agora; return "replay"; }
+  // o que vem depois começa quando a transição cobre a tela
+  if (g?.campo && g.rep && agora < g.rep.t0) { const d = g.rep.t0 - Math.min(g.rep.t0, agora + (g.vin ?? 0)); g.ate -= d; g.rep.t0 -= d; return "replay"; }
+  if (g?.campo && g.vin && (!g.chance || emSuspense(vv, agora))) { g.pulou = true; g.ate = Math.min(g.ate, agora + g.vin); return "segue"; }
   pularFesta(vv, agora); return "segue";
+}
+/** a transição que está na tela: de que time são as cores, e em que ponto ela está (k, de 0 a 1: em 0,5, ela cobre tudo, e é aí que o que está
+ *  embaixo muda). null: nenhuma */
+export function vinheta(vv: AoVivo, agora: number): {l: Lado; k: number} | null {
+  const g = vv.gol, p = vv.parada, em = (x: number, v: number, l: Lado) => Math.abs(agora - x) < v ? {l, k: (agora - x + v) / (2 * v)} : null;
+  const a = p?.vin ? em(p.t0 + p.vin, p.vin, p.duplas[0].l) ?? em(p.ate, p.vin, p.duplas[0].l) : null; if (a) return a;
+  return !g?.campo || !g.vin || (g.chance && !g.pulou) ? null : (g.rep && em(g.rep.t0, g.vin, g.l)) || em(g.ate, g.vin, g.l);
+}
+/** em que instante do roteiro (s) está o replay curto r: ele começa a andar com a transição saindo da frente, e segue até ela cobrir a tela de novo */
+export function instanteDoReplay(r: CenaNaTela, agora: number): number {
+  const c = r.trecho!, S = r.rot.dur / 1000, ms = Math.max(0, (agora - r.t0) * (c.dur + 2 * VINHETA_MS) / r.dur - VINHETA_MS / 2);
+  return Math.min(S, c.em(ms) * S + Math.max(0, ms - c.dur) / 1000);
 }
 /** a jogada da cena ainda não se resolveu (a bola não entrou, ou a chance não se perdeu): a tela não conta o que houve */
 export const emSuspense = (vv: AoVivo, agora: number): boolean => { const g = festa(vv, agora), r = g?.campo ?? g?.rep; return !!g?.antes && !(g.campo && g.rep && agora >= g.rep.t0) && (r ? agora - r.t0 - (r.atraso || 0) < r.rot.tGol * r.dur : !!g.caso && agora < g.caso.cartao); };
@@ -238,7 +260,7 @@ export function etapaDaFesta(vv: AoVivo, agora: number): {e: "deixa" | "falta" |
   if (r && deixa(vv, agora)) return {e: "deixa", ate: r.t0};
   if (c?.cobra != null) return {e: "cobranca", ate: g.ate};
   if (c && agora < c.falta) return {e: "falta", ate: c.falta};
-  if (emSuspense(vv, agora)) return {e: "cena", ate: r ? r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur : c!.cartao};
+  if (emSuspense(vv, agora)) return {e: "cena", ate: r ? Math.min(g.campo && g.rep ? g.rep.t0 : g.ate, r.t0 + (r.atraso || 0) + r.rot.tGol * r.dur) : c!.cartao};
   if (g.campo && g.rep) return agora < g.rep.t0 ? {e: "festa", ate: g.rep.t0} : {e: "replay", ate: g.ate};
   if (c?.sai != null) return agora < c.sai ? {e: "festa", ate: c.sai} : {e: "saida", ate: g.ate};
   return {e: "festa", ate: g.ate};
@@ -255,8 +277,10 @@ export function atrasarFesta(vv: AoVivo, rep: CenaNaTela, ms: number, agora: num
 export const tempoDaCena = (rep: CenaNaTela, agora: number) => Math.max(0, Math.min(rep.dur, agora - rep.t0 - (rep.atraso || 0)));
 /** a cena das substituições em curso (null: nenhuma) */
 export const parada = (vv: AoVivo, agora: number): Parada | null => vv.parada && agora < vv.parada.ate ? vv.parada : null;
+/** a cena das substituições, já na tela (null: nenhuma, ou a transição ainda não a cobriu) */
+export const trocaNaTela = (vv: AoVivo, agora: number): Parada | null => { const p = parada(vv, agora); return p && agora >= p.t0 + (p.vin ?? 0) ? p : null; };
 /** pula o resto da cena das substituições (toque nela): o relógio volta a andar no próximo disparo */
-export function pularParada(vv: AoVivo, agora: number) { if (vv.parada && vv.parada.ate > agora) vv.parada.ate = agora; }
+export function pularParada(vv: AoVivo, agora: number) { const p = vv.parada; if (p && p.ate > agora) p.ate = p.vin && agora >= p.t0 + p.vin ? Math.min(p.ate, agora + p.vin) : agora; }
 /** o jogo para nas substituições? Nas bases com o campinho ao vivo, com ele ligado, em 1x e 2x, numa tela que sabe mostrá-las */
 export const temParada = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.trocas && !vv.semReplay && !G.semCampo && (G.vel || 1) < 4;
 /** os cartões e as lesões do seu jogo acontecem no campinho? Como nas substituições */
@@ -411,8 +435,8 @@ function comDeixa(G: Jogo, g: Festa, agora: number) {
 }
 // o lance no próprio campinho: a jogada, a comemoração nele e, num gol com replay, o fim da jogada de novo
 function noCampinho(G: Jogo, rot: Roteiro, agora: number, chance: boolean, replay: boolean): Festa {
-  const campo: CenaNaTela = {rot, t0: agora, dur: naTela(G, rot.dur)}, fim = agora + naTela(G, rot.tGol * rot.dur + (chance ? LANCE_MS.chance : replay ? LANCE_MS.festa : LANCE_MS.semReplay)); if (chance || !replay) return {ate: fim, l: rot.l, campo, ...(chance ? {chance} : {})};
-  const trecho = trechoDoGol(rot), dur = naTela(G, trecho.dur); return {ate: fim + dur, l: rot.l, campo, rep: {rot, t0: fim, dur, trecho}};
+  const campo: CenaNaTela = {rot, t0: agora, dur: naTela(G, rot.dur)}, fim = agora + naTela(G, rot.tGol * rot.dur + (chance ? LANCE_MS.chance : replay ? LANCE_MS.festa : LANCE_MS.semReplay)), vin = naTela(G, VINHETA_MS); if (chance || !replay) return {ate: fim, l: rot.l, campo, vin, ...(chance ? {chance} : {})};
+  const trecho = trechoDoGol(rot), dur = naTela(G, trecho.dur + 2 * VINHETA_MS); return {ate: fim + dur, l: rot.l, campo, vin, rep: {rot, t0: fim, dur, trecho}};
 }
 // substituições novas no seu jogo: o relógio para e o campinho mostra quem sai e quem entra. As do intervalo não param o jogo
 function trocaNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {
@@ -425,8 +449,8 @@ function trocaNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora
     // quem entrou e saiu na mesma parada não aparece: fica quem entrou por último no lugar do primeiro
     const l = e[3], entra = quem(l, e[2]), sai = quem(l, e[4] as Id), d = duplas.find(d => d.entra.id === sai.id); if (d) d.entra = entra; else duplas.push({l, entra, sai});
   }
-  const dur = Math.round((TROCA_MS + TROCA_MAIS_MS * (duplas.length - 1)) * (G.vel === 2 ? TROCA_2X : 1));
-  vv.parada = {t0: agora, dur, ate: agora + dur, duplas};
+  const vin = vv.encena?.() ? naTela(G, VINHETA_MS) : 0, dur = Math.round((TROCA_MS + TROCA_MAIS_MS * (duplas.length - 1)) * (G.vel === 2 ? TROCA_2X : 1)) + vin;
+  vv.parada = {t0: agora, dur, ate: agora + dur, duplas, ...(vin ? {vin} : {})};
   return true;
 }
 // gol no seu jogo: o painel comemora (o relógio espera); devolve o lado que marcou

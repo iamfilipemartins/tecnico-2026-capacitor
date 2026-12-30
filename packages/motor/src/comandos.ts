@@ -132,11 +132,16 @@ export function ordemPenaltis(G: Jogo, i: number, v: Id | null) {
 /** velocidade do jogo ao vivo: 1x, 2x e 4x (vale para os próximos jogos também) */
 export function proximaVelocidade(G: Jogo) { G.vel = ({1: 2, 2: 4, 4: 1} as Record<number, number>)[G.vel || 1]; return G.vel; }
 /** replay dos gols no jogo ao vivo: de quais gols (o nome de cada opção, na ordem de G.rep) */
-// o valor de G.rep (a posição em REPLAYS): os três primeiros são os de sempre, para o jogo salvo seguir com a mesma escolha
-export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado", "Gols e grandes chances"] as const;
+// o valor de G.rep (a posição em REPLAYS): os de sempre, para o jogo salvo seguir com a mesma escolha. O primeiro e o último são a mesma opção
+// na tela: a diferença é que, sem o campinho em 3D, o último passa também as grandes chances numa cena à parte
+export const REPLAYS = ["Todos os gols", "Só os do meu time", "Desligado", "Todos os gols"] as const;
 export const REPLAY_TODOS = 0, REPLAY_MEUS = 1, REPLAY_DESLIGADO = 2, REPLAY_CHANCES = 3;
 /** a ordem das opções na tela (valores de G.rep) */
-export const ORDEM_REPLAYS = [REPLAY_CHANCES, REPLAY_TODOS, REPLAY_MEUS, REPLAY_DESLIGADO] as const;
+export const ORDEM_REPLAYS = [REPLAY_CHANCES, REPLAY_MEUS, REPLAY_DESLIGADO] as const;
+/** a opção da tela que está valendo */
+export const replayDe = (G: Jogo): number => G.rep || REPLAY_CHANCES;
+/** o que a opção faz, embaixo dela */
+export const SOBRE_REPLAY = "Os gols acontecem no campinho e, depois, o fim da jogada passa de novo, visto de trás do gol, com o chute em câmera lenta. Um toque pula. Com o replay desligado, o gol ainda acontece no campinho. Sem o campinho em 3D, a jogada passa numa cena à parte; na velocidade 4x, ela não aparece.";
 export function escolherReplay(G: Jogo, k: number) { if (k > 0 && k < REPLAYS.length) G.rep = k; else delete G.rep; }
 /** liga ou desliga o campinho ao vivo (ligado é o normal e não fica no jogo salvo) */
 export function escolherCampinho(G: Jogo, liga: boolean) { if (liga) delete G.semCampo; else G.semCampo = true; }
@@ -147,7 +152,7 @@ export function escolherCampinho(G: Jogo, liga: boolean) { if (liga) delete G.se
 export function novaCarreira(base: JogadorBase[], clube: Sigla, custom: boolean): Jogo {
   const G = novoJogo(base, clube, custom);
   G.modo = "prep";
-  if (REPLAY_GOL) G.rep = REPLAY_CHANCES;  // carreira nova: gols e grandes chances
+  if (REPLAY_GOL) G.rep = REPLAY_CHANCES;  // carreira nova: todos os gols (e as grandes chances, sem o campinho em 3D)
   G.aviso = G.fase === "mercado"
     ? `Pré-temporada ${G.temp + 1}: a janela de transferências fica aberta por ${G.merc!.dias} dias. Reforce o elenco, promova ou libere os jovens da categoria de base e escolha o patrocínio na aba Mercado. Cada Próximo dia avança um dia (os outros clubes também negociam); Começar já vai direto para a rodada 1. As regras continuam na aba Carreira.`
     : "Monte o time aqui e toque em Jogar rodada 1. Antes, escolha o patrocínio na aba Mercado. As regras continuam na aba Carreira.";

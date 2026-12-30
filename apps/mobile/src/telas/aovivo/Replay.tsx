@@ -76,7 +76,7 @@ function faixaDe<V extends number | string>(t: Animated.Value, q: (readonly [num
 /** a cena entre o narrador e o placar, enquanto dura a comemoração com replay (senão, nada): do gol, de uma grande chance
  *  perdida, de um pênalti perdido no jogo ou de uma cobrança da disputa */
 export function Replay({G, P}: {G: Jogo; P: Partida}) {
-  const agora = performance.now(), rep = cenaNaTela(vv, agora);
+  const agora = performance.now(), n = cenaNaTela(vv, agora), rep = n?.trecho ? null : n;  // (o replay curto passa no campinho)
   // uma cobrança da disputa de pênaltis (rot.disp), uma chance de P.ch (rot.ch) ou um lance do jogo (o gol ou o pênalti perdido)
   const tem = rep && (rep.rot.disp != null ? !!P.pen?.seq?.[rep.rot.disp] : rep.rot.ch != null ? !!P.ch?.[rep.rot.ch] : !!P.ev[rep.rot.i]);
   return rep && tem ? <Cena key={`${rep.rot.disp ?? ""}|${rep.rot.ch ?? ""}|${rep.rot.i}|${rep.t0}`} G={G} P={P} rep={rep} suspense={emSuspense(vv, agora)} /> : null;

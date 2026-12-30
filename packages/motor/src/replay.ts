@@ -1105,7 +1105,7 @@ function escalar(G: Jogo, P: Partida, cena: Espelhada & Pick<Roteiro, "jogada">,
 export interface Trecho {de: number; ate: number; dur: number; em(ms: number): number}
 /** no replay curto: o quanto antes do último passe ele começa, e entre o quê antes da finalização; o quanto depois do gol acaba (s); a câmera
  *  lenta, o quanto antes da finalização e até quanto depois do gol ela vai, e o ritmo dela */
-const CURTO = {passe: 0.3, min: 0.8, max: 1.5, penalti: 1.25, depois: 0.6, lenta: 0.12, solta: 0.1, ritmo: 0.45} as const;
+const CURTO = {passe: 0.3, min: 0.8, max: 1.2, penalti: 1.1, depois: 0.6, lenta: 0.12, solta: 0.1, ritmo: 0.5} as const;
 /** o replay curto de um gol: do último passe até a bola na rede, com a finalização em câmera lenta */
 export function trechoDoGol(rot: Pick<Roteiro, "dur" | "tGol" | "toques">): Trecho {
   const S = rot.dur / 1000, gol = rot.tGol * S, l = rot.toques.filter(q => q < rot.tGol - 1e-3).sort((a, b) => a - b).map(q => q * S), chute = l[l.length - 1] ?? Math.max(0, gol - 0.6), passe = l[l.length - 2];

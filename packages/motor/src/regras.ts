@@ -29,7 +29,8 @@ export const REGRAS: [string, string[]][] = [
   ...(REPLAY_GOL ? [["Campinho e replays", [
     "O campinho embaixo do placar mostra os 22 em campo e quem tem a bola. As jogadas entre os lances são ilustrativas: quem decide o jogo é a força dos times.",
     "Em 1x e 2x, o relógio espera a saída de bola no começo de cada tempo e depois de cada gol, e para nas substituições, nos cartões e nas lesões. Depois de um cartão, o jogo recomeça com a cobrança; o expulso deixa o campo antes.",
-    "Os gols passam em replay, na hora em que acontecem; as grandes chances perdidas também, se você quiser. Um toque na cena pula. Em 4x as cenas não aparecem, e o jogo quase não para.",
+    "Os gols, os pênaltis e as grandes chances acontecem no próprio campinho, e o relógio espera. Depois de um gol, o fim da jogada passa de novo, visto de trás do gol. Um toque leva à etapa seguinte. Em 4x os lances não aparecem, e o jogo quase não para.",
+    "Com o campinho desligado, ou num aparelho sem 3D, a jogada do gol passa numa cena à parte.",
     "Na aba Carreira, em Replay e Campinho ao vivo, dá para escolher o que aparece.",
     "Depois do apito final, o botão Rever, embaixo do placar, mostra de novo os gols, os pênaltis perdidos e as cobranças da disputa do seu jogo, mesmo que você tenha pulado para o fim."]] as [string, string[]]] : []),
   ["Estratégia", [

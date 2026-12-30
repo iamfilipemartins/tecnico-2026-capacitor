@@ -174,8 +174,8 @@ details.mini[open] > summary::after{transform:rotate(225deg) translateY(-2px)}
 .vivobar:has(#vivoSom){grid-template-columns:1.2fr 1fr 1fr var(--vb) var(--vb)}
 .vivobar:has(#vivoVel):not(:has(#vivoTrocas)){grid-template-columns:1fr var(--vb)}
 .vivobar:has(#vivoSom):not(:has(#vivoTrocas)){grid-template-columns:1fr var(--vb) var(--vb)}
-.vivobar:has(#vivoVel):has(.dica){grid-template-columns:1fr auto var(--vb)}
-.vivobar:has(#vivoSom):has(.dica){grid-template-columns:1fr auto var(--vb) var(--vb)}
+.vivobar:has(#vivoVel):has(#vivoPular):has(.dica){grid-template-columns:1fr auto var(--vb)}
+.vivobar:has(#vivoSom):has(#vivoPular):has(.dica){grid-template-columns:1fr auto var(--vb) var(--vb)}
 @media (max-width:430px){.barra.vivobar:has(#vivoSom){--vb:44px;gap:6px}}
 .vivobar #vivoSom{display:grid;place-items:center;padding:0}
 .vivobar #vivoSom[aria-pressed=false]{color:var(--muted)}
@@ -748,8 +748,17 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .cpav.baixo{top:auto;bottom:10px}
 .cpav[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.cptr,.cpav{animation:none}}
-.cpv{position:relative}
+.cpv{position:relative;container-type:inline-size}
+/* o lance no próprio campinho: o grito, o rodapé do replay e a transição, uma faixa nas cores do time que cobre a tela e segue (campinho3d.js) */
+.cpgr{position:absolute;left:0;right:0;top:5%;text-align:center;font:800 clamp(38px,13cqw,84px)/1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.08em;color:#ffd400;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 22px rgba(0,0,0,.45);pointer-events:none;animation:cpgr .24s cubic-bezier(.2,1.4,.4,1) both}
+.cpgr.erro{color:#fff;font-size:clamp(28px,9cqw,56px)}
+@keyframes cpgr{from{transform:scale(.6);opacity:0}}
+.cprp{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:22px 12px 7px;background:linear-gradient(transparent,rgba(6,18,12,.82));font-size:12.5px;line-height:1.3;color:#cfe7d7;pointer-events:none}
+.cprp span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#fff}
+.cprp span:last-child{white-space:nowrap;opacity:.85}
+.cpvin{position:absolute;top:0;bottom:0;left:-30%;width:160%;z-index:3;pointer-events:none;will-change:transform;background:linear-gradient(90deg,var(--v2) 0 2.5%,transparent 2.5% 4%,var(--v1) 4% 7%,var(--v2) 7% 9%,var(--v1) 9% 91%,var(--v2) 91% 93%,var(--v1) 93% 96%,transparent 96% 97.5%,var(--v2) 97.5%)}
+.cpgr[hidden],.cprp[hidden],.cpvin[hidden]{display:none}
 .cpv.v3{aspect-ratio:106/70;background:#0d2a1c}
-.cpv.v3>svg,.cpv:not(.v3) :is(.cp3,.cp3n){display:none}
+.cpv.v3>svg,.cpv:not(.v3) :is(.cp3,.cp3n,.cpgr,.cprp,.cpvin){display:none}
 .cp3,.cp3 canvas{display:block;width:100%!important;height:100%!important}
 .cp3n{position:absolute;left:0;top:0;font:700 14px/1.1 "Big Shoulders Display",Archivo,sans-serif;letter-spacing:.02em;color:#fff;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px rgba(0,0,0,.85),0 1px 1px rgba(0,0,0,.6)}

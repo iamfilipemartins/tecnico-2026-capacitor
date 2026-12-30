@@ -40,6 +40,8 @@ export interface Lance {
   comeca(quem: (id: Id) => Posto | null, bola: P3, aparece: (x: number, z: number) => boolean): void;
   readonly rolando: boolean;
   anda(dt: number): void;
+  /** vai para o instante s, para mostrar de novo o que já aconteceu */
+  ir(s: number): void;
   /** o tempo do lance (s; 0: o começo do roteiro do motor), o do gol e o do fim da cena; e a bola já fez o que tinha de fazer (entrou, ou não) */
   readonly s: number; readonly tGol: number; readonly dura: number; readonly foi: boolean;
   /** a bola daqui a mais segundos (campinho; y: a altura) */
@@ -161,7 +163,7 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
       if (rot.fim && rot.fim !== "gol") for (const a of el!.atores) for (const q of a.quedas) q.ate = fimDe(q);
       rolando = true; s = 0;
     },
-    get rolando() { return rolando; }, anda(h) { if (rolando) s = Math.min(el!.dura, s + h); },
+    get rolando() { return rolando; }, anda(h) { if (rolando) s = Math.min(el!.dura, s + h); }, ir(q) { if (rolando) s = lim(q + antes, 0, el!.dura); },
     get s() { return s - antes; }, get tGol() { return rot.tGol * rot.dur / 1000 - antes; }, get dura() { return rot.dur / 1000 - antes; }, get foi() { return rolando && s >= rot.tGol * rot.dur / 1000; },
     bola(mais = 0) { const [a, h, b] = queda(s + mais); return [x(a, b), y(h), z(a)]; },
     lugar(i) {
