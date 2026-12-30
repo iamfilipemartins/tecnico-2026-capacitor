@@ -12,7 +12,7 @@ import {MEDIDAS_CAMPO, criarCampo} from "../src/campo.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
 
 const [h, a] = Object.keys(CLUBES), W = CAMPINHO.larg, H = CAMPINHO.alt, DT = 1 / 60;
-const abre = () => criarCampo(opcoesDoCampo({P: []}, {h, a}, {proporcao: 106 / 70, sombra: 64, numero: id => id % 99 + 1}));
+const abre = () => criarCampo(opcoesDoCampo({P: []}, {h, a}, {proporcao: 106 / 70, sombra: 64, todos: true, numero: id => id % 99 + 1}));
 // um sorteio que se repete
 const sorte = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 // um quadro com os 22, cada um numa posição da formação, mexida pelo sorteio
@@ -66,6 +66,26 @@ describe("o campinho em 3D", () => {
       }
     }
     expect(fora).toEqual([]); expect(nomes / quadros).toBeGreaterThan(0.55); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
+  });
+  test("só quem aparece na tela é desenhado, e quem volta a ela volta em pé, com os pés embaixo do corpo", () => {
+    const c = criarCampo(opcoesDoCampo({P: []}, {h, a}, {proporcao: 106 / 70, sombra: 64, numero: () => 9})), E = MEDIDAS_CAMPO.corpo, v = new Vector3(), sumidos = new Map(), errados = []; let n = 0, quadros = 0, voltas = 0; c.jogada(quadro(0, 7), true);
+    for (let k = 1; k <= 40; k++) {
+      c.jogada(quadro(k, [7, 9, 106, 3, 110, 5, 101, 11][k % 8]), false);
+      for (let q = 0; q < 30; q++) {
+        c.passo(DT); c.camera.updateMatrixWorld(); quadros++;
+        for (const g of c.jogo.gente.values()) {
+          const o = c.corpo(g.id).raiz; if (o.visible) n++; v.set(g.x, 0.9, g.z).project(c.camera); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) expect(o.visible, `${g.id} está na tela`).toBe(true);
+          if (o.visible && sumidos.get(g.id) > 30 && !g.acao) { voltas++; o.updateMatrixWorld(true); for (const p of ["peE", "peD"]) { o.getObjectByName(p).getWorldPosition(v); if (Math.hypot(v.x - g.x, v.z - g.z) / E > 0.75) errados.push(`${g.id} ${(Math.hypot(v.x - g.x, v.z - g.z) / E).toFixed(2)}`); } }
+          sumidos.set(g.id, o.visible ? 0 : (sumidos.get(g.id) ?? 0) + 1);
+        }
+      }
+    }
+    expect(n / quadros).toBeLessThan(15); expect(voltas).toBeGreaterThan(20); expect(errados).toEqual([]); c.livrar();
+  });
+  test("a câmera não dá trancos: nada muda de velocidade de um quadro para o outro", () => {
+    const c = abre(); let era = null, v0 = null; const trancos = []; c.jogada(quadro(0, 7), true);
+    for (let k = 1; k <= 60; k++) { c.jogada(quadro(k, [7, 9, 106, 3, 110, 5, 101, 11][k % 8]), false); for (let q = 0; q < 24; q++) { c.passo(DT); const p = c.camera.position.clone(), v = era && p.clone().sub(era).multiplyScalar(60); if (v && v0) trancos.push(v.distanceTo(v0)); era = p; v0 = v; } }
+    trancos.sort((a, b) => a - b); expect(trancos.at(-1), "o maior (unidades por segundo, num quadro)").toBeLessThan(2.5); expect(trancos[Math.floor(trancos.length * 0.99)]).toBeLessThan(1.5); c.livrar();
   });
   test("no corte, todos já aparecem no lugar; quem sai do jogo vai embora correndo", () => {
     const c = abre(), q = quadro(5, 9); c.jogada(quadro(4, 7), true); SEGUNDOS(c, 1); c.jogada(q, true);

@@ -6,7 +6,7 @@ import {useEffect, useRef, useState} from "react";
 import {Animated, PixelRatio, StyleSheet, Text, View} from "react-native";
 import {GLView, type ExpoWebGLRenderingContext} from "expo-gl";
 import {criarCampo, type Campo3D} from "@jogo/cena3d/campo";
-import {compasso} from "@jogo/cena3d/compasso";
+import {compasso, criarDegraus} from "@jogo/cena3d/compasso";
 import {opcoesDoCampo} from "@jogo/cena3d/opcoes";
 import {doCampo} from "@jogo/cena3d/trilha";
 import {quadrosDaCena} from "@jogo/motor/campo";
@@ -19,10 +19,10 @@ import {vv} from "./estado";
 import {abreJa, casoCobrou, casoHouve, casoSaiu, mudaPerigo, somDoJogo} from "./relogio";
 import {rendererDo} from "./Replay3D";
 
-// 60 quadros por segundo (SESSENTA pula um sim e outro não nas telas de 120); se o aparelho não acompanha (mais de FOLGA ms por quadro, na média), 30, um quadro sim e outro não; e com
-// mais do que LENTO (ms) por quadro, várias vezes seguidas, desiste do 3D
-const FOLGA = 24, SESSENTA = 12, TRINTA = 28, LENTO = 90;
-let quadro = SESSENTA;  // o intervalo mínimo entre dois quadros (ms), o mesmo em todos os jogos
+// 60 quadros por segundo (SESSENTA pula um sim e outro não nas telas de 120); se o aparelho não acompanha (mais de FOLGA ms por quadro, na média), 30, um quadro sim e outro não,
+// até ele se recuperar; e com mais do que LENTO (ms) por quadro, várias vezes seguidas, desiste do 3D
+const FOLGA = 24, FOLGA_30 = 38, LENTO = 90, QUADROS = [{minimo: 12, media: 1000 / 60}, {minimo: 28, media: 1000 / 30}];
+const degraus = criarDegraus(QUADROS.length);  // o mesmo em todos os jogos
 /** T: a partida como a tela a conta (partidaNaTela); rola: o jogo está andando; parada: a substituição que está na tela (a do
  *  motor), ou null; deixa: a bola vai até o começo da cena de um lance (a do motor), ou null; caso: o cartão ou a lesão em
  *  curso, ou null; aoAvisar: a bola para antes da cena, e em quê */
@@ -61,9 +61,10 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, de
   const desiste = () => { cancelAnimationFrame(s.laco); s.campo?.livrar(); s.campo = null; s.desenha = null; if (s.vivo) aoFalhar(); };
   const anda = (quando: number) => {
     if (!s.vivo || s.esconder || !s.rola || !s.campo || !s.desenha) return;
-    const foi = s.antes ? quando - s.antes : 0; if (foi && foi < quadro) { s.laco = requestAnimationFrame(anda); return; }
+    const foi = s.antes ? quando - s.antes : 0; if (foi && foi < QUADROS[degraus.degrau].minimo) { s.laco = requestAnimationFrame(anda); return; }
     s.antes = quando; s.lento = foi > LENTO ? s.lento + 1 : Math.max(0, s.lento - 1); if (s.lento > 40) { desiste(); return; }
-    s.media += (Math.min(100, foi || s.media) - s.media) * 0.03; if (s.media > FOLGA) quadro = TRINTA;
+    s.media += (Math.min(100, foi || s.media) - s.media) * 0.03;
+    if (degraus.degrau === 0 ? s.media > FOLGA && degraus.desce(quando) : degraus.anda(quando, s.media < FOLGA_30)) s.media = QUADROS[degraus.degrau].media;
     try {
       const d = s.campo.deixa; s.campo.passo(Math.min(0.08, s.passo(quando) / 1000) * (s.campo.trocando ? 1 : d ? s.ritmo : ritmoDoCampo(G))); s.desenha(); s.laco = requestAnimationFrame(anda);
       // os toques na bola, os chutes, as defesas e os apitos deste quadro

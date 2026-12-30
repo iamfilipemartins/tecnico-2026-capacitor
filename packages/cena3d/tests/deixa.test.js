@@ -15,7 +15,7 @@ beforeAll(async () => {
   aSorte(+(process.env.SEMENTE ?? 5)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
   for (let jogos = 0; jogos < 8;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
-    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
+    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
     let t = 0, prox = 0, era = null, vista = -1, saiu = false, agora = null, cena = null; const antes = new Map();
     while (G.partida && G.partida.min < 90) {
       t += 1000 / 60;
@@ -56,7 +56,7 @@ test("a deixa dura no máximo o combinado, e a cena abre antes quando a bola che
 test("um quadro sem tempo (o primeiro da tela) não estraga o corpo de ninguém", async () => {
   const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE} = await import("@jogo/motor/estado");
   const G = C.novaCarreira(BASE, "TEM", false); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, A.novoAoVivo());
-  const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo: j} = campo; for (const {q} of quadrosDaCena(G, P, 0, null)) campo.jogada(q, true);
+  const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), {jogo: j} = campo; for (const {q} of quadrosDaCena(G, P, 0, null)) campo.jogada(q, true);
   for (const dt of [0, 1 / 60, 0, 1 / 60, 1 / 60]) campo.passo(dt);
   campo.cena.updateMatrixWorld(true); for (const g of j.gente.values()) for (const o of ["cabeca", "peE", "peD"]) expect(campo.corpo(g.id).ossos[o].matrixWorld.elements.every(Number.isFinite), o).toBe(true); campo.livrar();
 });

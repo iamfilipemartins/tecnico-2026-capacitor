@@ -35,7 +35,7 @@ export const aparencias = (P: readonly Jogador[]) => (id: Id): Aparencia => apar
 export const opcoesDaCena = (G: {P: readonly Jogador[]}, rot: Roteiro, op: Pick<OpcoesCena, "dur" | "proporcao" | "numeros" | "sombra" | "leve">): OpcoesCena => ({...op, vestes: uniformes(rot.cores, rot.l === "h" ? "def" : "at"), aparencia: aparencias(G.P),
   nomes: Object.fromEntries(rot.atores.flatMap(a => a.id != null && G.P[a.id] ? [[a.k, nomeNaCamisa(G.P[a.id].n)]] : []))});
 /** as opções do campinho ao vivo: os uniformes dos dois times, com os dois goleiros, e as cores da torcida de cada um */
-export function opcoesDoCampo(G: {P: readonly Jogador[]}, P: Pick<Partida, "h" | "a">, op: Pick<OpcoesCampo, "proporcao" | "sombra" | "numero">): OpcoesCampo {
+export function opcoesDoCampo(G: {P: readonly Jogador[]}, P: Pick<Partida, "h" | "a">, op: Pick<OpcoesCampo, "proporcao" | "sombra" | "todos" | "numero">): OpcoesCampo {
   const c = coresDaCena(P, "h"), u = uniformes(c), v = uniformes(coresDaCena(P, "a"), "at");
   return {...op, vestes: {h: u.at, a: u.def, gh: v.gol, ga: u.gol}, torcida: {h: [...c.at], a: [...c.def]}, aparencia: aparencias(G.P)};
 }

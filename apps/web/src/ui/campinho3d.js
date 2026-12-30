@@ -2,13 +2,15 @@
 // não tem WebGL. Usa o mesmo renderer dos replays (replay3d.js): um só canvas, que muda de lugar na tela. A cena joga
 // sozinha entre um quadro do motor e outro; ela só anda com a bola rolando (ou numa substituição, ou levando a bola até o começo
 // da cena de um lance), e para na pausa, com o campinho escondido ou fora da tela.
-import {compasso} from "@jogo/cena3d/compasso";
+import {compasso, criarDegraus} from "@jogo/cena3d/compasso";
 import {doCampo} from "@jogo/cena3d/trilha";
 import {pecas3D, tem3D} from "./replay3d.js";
 import {ajustaFundo, somDoJogo} from "./vivo.js";
 
 const PROP = 106 / 70;
-let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, nitidez = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, cartao = null, conta = null, rapidez = 1, perigo = false, ouvidos = 0;
+let campo = null, partida = null, el = null, laco = 0, passo = null, larg = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, leva = null, cartao = null, conta = null, rapidez = 1, perigo = false, ouvidos = 0;
+// a nitidez: a da tela (até 2), 1 e 0,75; desce quando o aparelho não acompanha e volta quando ele se recupera
+const degraus = criarDegraus(3), nitidez = () => Math.min([2, 1, 0.75][degraus.degrau], window.devicePixelRatio || 1);
 /** há 3D e o aparelho acompanha o campinho */
 export const pode3D = () => tem3D() && !lerdo;
 /** o campinho em 3D já mostra esta partida em raiz */
@@ -48,7 +50,7 @@ export function campo3D(raiz, G, P, quadros, {rola, parada, deixa, caso, houve, 
 }
 function desenha() {
   const {ren} = pecas3D(), w = el.clientWidth, h = Math.round(w / PROP); if (!w) return;
-  if (w !== larg) { larg = w; nitidez ||= Math.min(2, window.devicePixelRatio || 1); ren.setPixelRatio(nitidez); ren.setSize(w, h); }
+  if (w !== larg) { larg = w; ren.setPixelRatio(nitidez()); ren.setSize(w, h); }
   ren.render(campo.cena, campo.camera);
   const n = campo.nome(), t = el.querySelector(".cp3n"), txt = n ? nomeDe(n.id) : ""; if (t.textContent !== txt) t.textContent = txt;
   // o nome fica embaixo dos pés, sem sair da tela
@@ -67,8 +69,8 @@ function anda(quando) {
   if (d && leva) { if (d.aviso && !leva.dito) leva.avisa?.(leva.dito = d.aviso); if (d.pronta && leva.chegou) { const f = leva.chegou; leva.chegou = null; f(); if (!campo) return; } }
   // aparelho que não acompanha por mais de um segundo: menos nitidez; e se nem assim, daí em diante, o desenho visto de cima
   const ms = Math.min(500, foi); lento = foi > 40 ? lento + ms : Math.max(0, lento - ms); arrasta = foi > 75 ? arrasta + ms : Math.max(0, arrasta - ms);
-  if (lento > 1200 && nitidez > 0.75) { nitidez = nitidez > 1 ? 1 : 0.75; larg = lento = arrasta = 0; }
-  else if (arrasta > 3000 && nitidez <= 0.75) { lerdo = true; soltaCampo3D(); return; }
+  const era = nitidez(); if (lento > 1200) { while (degraus.desce(agora) && nitidez() === era); if (nitidez() !== era) larg = lento = arrasta = 0; } else if (degraus.anda(agora, foi < 24)) larg = 0;
+  if (arrasta > 3000 && nitidez() <= 0.75) { lerdo = true; soltaCampo3D(); return; }
   laco ||= requestAnimationFrame(anda);
 }
 export function soltaCampo3D() { cancelAnimationFrame(laco); laco = 0; campo?.livrar(); campo = partida = el = vista = leva = cartao = null; }

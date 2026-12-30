@@ -88,7 +88,7 @@ describe("numa partida de verdade", () => {
   test("os barulhos do campinho: cada chute e cada defesa uma vez, toques no ritmo do jogo, e os movimentos são os mesmos se ninguém ouve", async () => {
     const {criarCampo, opcoesDoCampo, quadrosDaCena} = campoDe, joga = async ouve => {
       const {G, minhaPartida} = await carreira(5); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, A.novoAoVivo());
-      const vv = Object.assign(A.novoAoVivo(), {semReplay: true}), P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), RITMO = A.ritmoDoCampo({}); A.iniciarAoVivo(vv); let era = null, vista = "", t = 0, rastro = 0, quadros = 0; const ouvidos = [];
+      const vv = Object.assign(A.novoAoVivo(), {semReplay: true}), P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), RITMO = A.ritmoDoCampo({}); A.iniciarAoVivo(vv); let era = null, vista = "", t = 0, rastro = 0, quadros = 0; const ouvidos = [];
       for (let k = 0; k < 2400; k++) {
         if (k % 36 === 0) { t += 600; A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } if (vv.gol) A.pularFesta(vv, t); if (!G.partida) break; }
         const chave = G.partida.min + "|" + P.ev.length; if (chave !== vista) { for (const x of quadrosDaCena(G, P, G.partida.min, era, false)) { era = x.q.lance; campo.jogada(x.q, x.corte); } vista = chave; }

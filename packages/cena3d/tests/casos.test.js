@@ -14,7 +14,7 @@ beforeAll(async () => {
   aSorte(+(process.env.SEMENTE ?? 5)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {casos: true, saidas: true}), mot = {...MOT}; setG(G); Object.assign(MOT, {amarelo: MOT.amarelo * 2.2, vermelho: MOT.vermelho * 5, lesao: MOT.lesao * 5});
   for (let jogos = 0; jogos < 7;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
-    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.noMeio = () => campo.noMeio;
+    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), {jogo} = campo; vv.noMeio = () => campo.noMeio;
     let t = 0, prox = 0, era = null, vista = "", agora = null, atual = null, c = null, saida = null; const antes = new Map();
     while (G.partida && (G.partida.min < 90 || A.casoNaTela(vv, t))) {
       t += 1000 / 60; const m0 = G.partida.min;

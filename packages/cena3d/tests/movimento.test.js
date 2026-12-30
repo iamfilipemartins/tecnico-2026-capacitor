@@ -39,7 +39,7 @@ describe("o campinho", () => {
   beforeAll(() => {
     aSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G);
     while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (C.proximoPasso(G) === "jogo") A.pularParaOFim(G, vv);
-    A.iniciarAoVivo(vv); const Pt = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, Pt, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo, antes = new Map(); let t = 0, era = null, vista = -1, bola = null;
+    A.iniciarAoVivo(vv); const Pt = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, Pt, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), {jogo} = campo, antes = new Map(); let t = 0, era = null, vista = -1, bola = null;
     for (let k = 0; k < 150 && G.partida && G.partida.min < 90; k++) {
       if (vista !== G.partida.min) { vista = G.partida.min; for (const x of quadrosDaCena(G, Pt, vista, era, false)) { era = x.q.lance; campo.jogada(x.q, x.corte); if (x.corte) { antes.clear(); bola = null; } } }
       for (let s = 0; s < 15; s++) {
