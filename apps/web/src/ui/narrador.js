@@ -14,8 +14,11 @@ export function narrarVivo(n, P) {
   const el = $("narra"); if (!el) return;
   if (!n) { el.hidden = true; el.dataset.k = ""; return; }
   if (el.dataset.k === n.k) return;  // mesmo lance: não refaz (a animação só roda quando muda)
-  el.dataset.k = n.k; el.hidden = false; el.className = `narra ${n.cls}`; el.style.cssText = narraCor(n, P);
+  const antes = el.hidden || !el.dataset.k ? 0 : el.offsetHeight; el.dataset.k = n.k; el.hidden = false; el.className = `narra ${n.cls}`; el.style.cssText = narraCor(n, P);
   el.innerHTML = narraHTML(n);
+  // um comentário mais comprido (ou mais curto) muda o que está embaixo de lugar: o placar e o campinho deslizam até lá, em vez de pular
+  const d = antes && antes - el.offsetHeight; if (!d || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  for (let s = el.nextElementSibling; s; s = s.nextElementSibling) if (!s.classList.contains("barra")) s.animate?.([{transform: `translateY(${d}px)`}, {transform: "none"}], {duration: 320, easing: "cubic-bezier(.3,0,.2,1)"});
 }
 // eventos do jogo no fim da rodada: tudo o que o narrador comentou, em ordem, num accordion fechado
 export function eventosNarrados(j) {

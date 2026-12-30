@@ -1,7 +1,7 @@
 // Peças da tela do jogo ao vivo: o card do narrador, a estratégia ao vivo (a sua, que dá para trocar, e a do adversário,
 // com o fôlego no ataque total e na retranca), as bolinhas da disputa de pênaltis e a barra do relógio.
 // Versão web: narrarVivo em narrador.js, estVivoHTML em painel.js, disputaHTML em vivo.js; .narra/.lest/.disp/.relogio
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import {Animated, Easing, Platform, StyleSheet, Text, View} from "react-native";
 import {EST, estDe, folegoSetor} from "@jogo/motor/engine/estrategia";
 import {ladoDe} from "@jogo/motor/engine/rodada";
@@ -16,8 +16,9 @@ import {LinhaNarra} from "../rodada/Narrados";
 import {desEsc} from "../rodada/logica";
 import {anunciar} from "./anuncio";
 
-/** o último lance comentado, no alto do jogo (null: nenhum); o texto chega animado quando o lance muda */
-export function Narrador({n, h, a}: {n: Narrado | null; h?: Sigla; a?: Sigla}) {
+/** o último lance comentado, no alto do jogo (null: nenhum); o texto chega animado quando o lance muda, e o que está embaixo desliza quando ele
+ *  é mais comprido ou mais curto do que o outro (parado: sem movimento) */
+export function Narrador({n, h, a, parado}: {n: Narrado | null; h?: Sigla; a?: Sigla; parado?: boolean}) {
   const entra = useRef(new Animated.Value(1)).current, k = n?.k, ult = useRef<string | undefined>(undefined);
   if (k !== ult.current) { ult.current = k; if (k) entra.setValue(0); }
   // no iPhone, o card novo é anunciado (o primeiro, ao abrir a tela, o leitor de tela já lê sozinho); no Android, a região viva
@@ -31,11 +32,18 @@ export function Narrador({n, h, a}: {n: Narrado | null; h?: Sigla; a?: Sigla}) {
     if (!k) return;
     Animated.timing(entra, {toValue: 1, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== "web"}).start();
   }, [k, entra]);
+  const [alt, setAlt] = useState<Animated.Value | null>(null);
+  const mediu = (v: number) => {
+    if (!alt) setAlt(new Animated.Value(v)); else if (parado) alt.setValue(v);
+    else Animated.timing(alt, {toValue: v, duration: 320, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: false}).start();
+  };
   if (!n) return null;
   return (
-    <View accessibilityLiveRegion="polite" testID="narra">
-      <LinhaNarra n={[n.min, n.cls, n.ic, n.c1 ?? "", n.kick ?? "", n.tit, n.txt]} entra={entra} style={[estilos.narra, SOMBRA]} h={h} a={a} />
-    </View>
+    <Animated.View style={alt && {height: alt}}>
+      <View accessibilityLiveRegion="polite" testID="narra" style={alt && estilos.solto} onLayout={e => mediu(e.nativeEvent.layout.height)}>
+        <LinhaNarra n={[n.min, n.cls, n.ic, n.c1 ?? "", n.kick ?? "", n.tit, n.txt]} entra={entra} style={[estilos.narra, SOMBRA]} h={h} a={a} />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -113,6 +121,7 @@ export function Relogio({m, grama}: {m: number; grama?: boolean}) {
 }
 
 const estilos = StyleSheet.create({
+  solto: {position: "absolute", left: 0, right: 0, top: 0},
   narra: {borderTopWidth: 0, borderRadius: 18, overflow: "hidden", marginTop: 12, marginBottom: 16, paddingLeft: 8},
   lest: {paddingTop: 10, paddingHorizontal: 10, paddingBottom: 12, gap: 8},
   lados: {flexDirection: "row", gap: 10},
