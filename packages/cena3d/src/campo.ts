@@ -102,7 +102,7 @@ const APITO = ["#f1e13c", "#23262b", "#2fb7d6", "#ef7d3a"];
 // o quanto a câmera abre (graus), e a metade disso em tangente
 const VISAO = 24, TAN = Math.tan(VISAO * Math.PI / 360);
 // a força da mola que a leva atrás da bola, ao longo do campo e na largura (1/s), e o quanto a bola anda no quadro sem que ela saia do lugar
-const SEGUE = 3.2, SEGUE_Z = 2.6, FOLGA = 4.2, FOLGA_Z = 2.4;
+const SEGUE = 3.2, SEGUE_Z = 2.6, FOLGA = 5.8, FOLGA_Z = 2.4, ARRANQUE = 75;
 const longe = (a: string, b: string) => { const p = new Color(a), q = new Color(b); return Math.hypot(p.r - q.r, p.g - q.g, p.b - q.b); };
 
 export function criarCampo(op: OpcoesCampo): Campo3D {
@@ -146,7 +146,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const CORES = {am: new Color("#ffd23c"), vm: new Color("#e8312f")}, naMao = new Mesh(guarda(new BoxGeometry(0.17, 0.25, 0.012)), guarda(new MeshBasicMaterial({color: CORES.am}))); naMao.scale.setScalar(E); naMao.visible = false; naMao.name = "cartao"; cena.add(naMao);
 
   // ---------- o jogo ----------
-  const jogo = criarJogo(MEDIDAS_CAMPO, (x, z, exato) => exato ? +!aparece(x, z) : fora(x, z), id => cara(id).altura, !op.todos, id => { const m = corpos.get(id)?.mem; return m?.ultima && jogo.tempo - m.quando < 0.2 ? m : null; }), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, abre = 0, zoom = 0, vPerto = 0, vAbre = 0, vZoom = 0, /* para onde ela aponta, e o quanto mostra a mais do lado do ataque */ mira = W / 2, miraZ = MEIO, lado = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null, /* a rede em que a bola do lance bate */ rede: {gol: Gol; ir: ((s: number) => boolean) | null; de: Lance} | null = null;
+  const jogo = criarJogo(MEDIDAS_CAMPO, (x, z, exato) => exato === "dentro" ? +!enquadra(x, z) : exato ? +!aparece(x, z) : fora(x, z), id => cara(id).altura, !op.todos, id => { const m = corpos.get(id)?.mem; return m?.ultima && jogo.tempo - m.quando < 0.2 ? m : null; }), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, abre = 0, zoom = 0, vPerto = 0, vAbre = 0, vZoom = 0, /* para onde ela aponta, e o quanto mostra a mais do lado do ataque */ mira = W / 2, miraZ = MEIO, lado = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null, /* a rede em que a bola do lance bate */ rede: {gol: Gol; ir: ((s: number) => boolean) | null; de: Lance} | null = null;
   /** a que distância a câmera fica (perto do gol ela chega; num lançamento, abre), e meia largura do que ela mostra */
   const recuo = () => mix(mix(37, 31, perto) + 13 * abre, 13.5, zoom), meia = () => recuo() * TAN * op.proporcao;
   const olhaZ = () => mix(mix(MEIO - 3, focoZ, 0.68), mix(MEIO - 1, focoZ, 0.75), perto) * (1 - zoom) + (focoZ - 0.6) * zoom, inclina = () => mix(mix(24, 21, perto), 15, zoom) * Math.PI / 180;
@@ -154,6 +154,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const fora = (x: number, z: number) => { const a = inclina(), dz = olhaZ() - z, f = Math.max(4, recuo() + dz * Math.cos(a)) * TAN; return lim((Math.max(Math.abs(x - foco) - f * op.proporcao, (Math.abs(dz) * Math.sin(a) - f) / Math.sin(a)) - 5.5) / 6); };
   // e se quem está em (x, z) aparece, dos pés à cabeça
   const aparece = (x: number, z: number) => [0, 1.9 * E].some(y => { v.set(x, y, z).project(camera); return Math.abs(v.x) < 1.06 && Math.abs(v.y) < 1.02; });
+  // e se ele está bem enquadrado, longe das beiras
+  const enquadra = (x: number, z: number) => [0, 1.1 * E].every(y => { v.set(x, y, z).project(camera); return Math.abs(v.x) < 0.88 && Math.abs(v.y) < 0.88; });
   // quem não aparece não é desenhado (nem a sombra, que cai a menos de 1 m do pé), e o corpo dele não é calculado: os passos seguem em jogadas.ts
   const naTela = (x: number, z: number) => { if (op.todos) return true; v.set(x, 0.9 * E, z).applyMatrix4(camera.matrixWorldInverse); const alt = -v.z * TAN; return Math.abs(v.x) < alt * op.proporcao + 2.4 && Math.abs(v.y) < alt + 2.4; };
   const esconde = (c: Corpo) => { c.j.raiz.visible = false; if (c.sinal) c.sinal.visible = false; };
@@ -225,8 +227,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const apita = (dt: number) => {
     // num cartão ou numa lesão, ele corre até quem é o dono do caso, a tempo; longe da tela, um pouco mais depressa
     // na cobrança, ele fica ao lado da bola, longe da câmera
-    const c = jogo.caso, cobra = naBola() > 0.5, parou = c?.parou != null && !cobra, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou && !cobra, ax = cobra ? lim(c!.bola![0] - f * 2, 3, W - 3) :  parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 6 : lim(b.x - f * 8, 12, W - 12), az = cobra ? c!.bola![1] + (c!.bola![1] > 9 ? -6.5 : 6.5) : parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) : perto ? lim(c.z + (c.z > MEIO ? -3 : 3), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
-      vm = cobra ? Math.min(d * 2, 4.8) : parou ? c!.jeito === "reclama" && d < 9 && jogo.tempo < c!.parou! + c!.cartao - 1 ? 0 : Math.min(d * 2.2, Math.max(5.6, d / falta) * (1 + 0.8 * fora(arb.x, arb.z)), 7.5 + 16 * fora(arb.x, arb.z)) : d < 2 ? 0 : Math.min(perto ? 7 * (1 + 0.6 * fora(arb.x, arb.z)) : 5.4, d - 1.6), k = 1 - Math.exp(-dt * 4);
+    const c = jogo.caso, cobra = naBola() > 0.5, parou = c?.parou != null && !cobra, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou && !cobra, ax = cobra ? lim(c!.bola![0] - f * 2, 3, W - 3) :  parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 4.6 : lim(b.x - f * 8, 12, W - 12), az = cobra ? c!.bola![1] + (c!.bola![1] > 9 ? -6.5 : 6.5) : parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) : perto ? lim(c.z + (c.z > MEIO ? -2.4 : 2.4), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
+      vm = cobra ? Math.min(d * 2, 4.8) : parou ? c!.jeito === "reclama" && d < 9 && jogo.tempo < c!.parou! + c!.cartao - 1 ? 0 : Math.min(d * 2.4, Math.max(5.6, d / falta) * (1 + 0.8 * fora(arb.x, arb.z)), 8 + 16 * fora(arb.x, arb.z)) : d < 2 ? 0 : Math.min(perto ? 7.8 * (1 + fora(arb.x, arb.z)) : 5.4 + Math.min(1.6, d / 14), (d - 1.6) * (perto ? 1.6 : 1)), k = 1 - Math.exp(-dt * 4);
     arb.vx += ((d ? dx / d * vm : 0) - arb.vx) * k; arb.vz += ((d ? dz / d * vm : 0) - arb.vz) * k;
     for (const g of jogo.gente.values()) { const ex = arb.x - g.x, ez = arb.z - g.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > 0.01) { arb.x += ex / e * (1.5 - e) * 4 * dt; arb.z += ez / e * (1.5 - e) * 4 * dt; } }
     arb.x += arb.vx * dt; arb.z += arb.vz * dt; const w = Math.hypot(arb.vx, arb.vz) / E, olha = Math.atan2(b.x - arb.x, b.z - arb.z); vira(arb, olha + giro(Math.atan2(arb.vx, arb.vz) - olha) * suave((w - 0.9) / 1.2), dt); anda(arb, dt); jogo.juiz.x = arb.x; jogo.juiz.z = arb.z;
@@ -247,8 +249,9 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       g.vx += (dx / d * 4.6 - g.vx) * k; g.vz += (dz / d * 4.6 - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt; g.dir += lim(giro(Math.atan2(g.vx, g.vz) - g.dir) * (1 - Math.exp(-dt * 8)), -6 * dt, 6 * dt); anda(g, dt);
     }
   };
-  // a mola da câmera: chega sem solavanco, na velocidade em que a bola vai
-  const mola = (x: number, vx: number, alvo: number, dt: number, w: number) => { const a = w * w * (alvo - x) - 2 * w * vx, n = vx + a * dt; return [x + n * dt, n] as const; };
+  // a mola da câmera: chega sem solavanco, na velocidade em que a bola vai; e, por mais longe que ela esteja, a câmera sai devagar (max: o
+  // quanto a velocidade muda, no máximo, em um segundo)
+  const mola = (x: number, vx: number, alvo: number, dt: number, w: number, max = 1e9) => { const a = lim(w * w * (alvo - x) - 2 * w * vx, -max, max), n = vx + a * dt; return [x + n * dt, n] as const; };
   const puxa = (m: number, x: number, d: number) => x > m + d ? x - d : x < m - d ? x + d : m;
   /** a câmera vai atrás da bola: ela mira onde a bola estará quando a mola chegar lá (e já sai no movimento de quem vai lançar), não
    *  corre atrás de idas e voltas curtas, e tudo o que muda nela (o lugar, a distância) muda aos poucos */
@@ -261,7 +264,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     lado += (f * (jogo.perigo ? 3.2 : 2) - lado) * (1 - Math.exp(-dt * 0.8));
     if (fixo) { mira = fixo.x; miraZ = fixo.z; } else { mira = puxa(mira, jogo.preve(2 / SEGUE)[0] + lado, FOLGA); miraZ = puxa(miraZ, jogo.preve(2 / SEGUE_Z)[1], FOLGA_Z); }
     const az = vai ? 0.45 : parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : festa ? festa.u < 0.95 ? 0.3 : 0.52 : noLance && ap ? 0.16 : 0;
-    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, dentro(mira), h, SEGUE); [focoZ, vz] = mola(focoZ, vz, miraZ, h, SEGUE_Z); [perto, vPerto] = mola(perto, vPerto, ap, h, 2); [abre, vAbre] = mola(abre, vAbre, aa, h, aa > abre ? 2.2 : 1.6); [zoom, vZoom] = mola(zoom, vZoom, az, h, parou && !vai ? 3 : 2.6); }
+    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, dentro(mira), h, SEGUE, ARRANQUE); [focoZ, vz] = mola(focoZ, vz, miraZ, h, SEGUE_Z, ARRANQUE); [perto, vPerto] = mola(perto, vPerto, ap, h, 2); [abre, vAbre] = mola(abre, vAbre, aa, h, aa > abre ? 2.2 : 1.6); [zoom, vZoom] = mola(zoom, vZoom, az, h, parou && !vai ? 3 : 2.6); }
   };
   /** de quem é o nome embaixo dos pés: quem levou o cartão e, depois, quem vai bater a falta; senão, quem está com a bola */
   const emFoco = () => { const c = jogo.caso; return c?.parou == null ? jogo.dono ?? doGol()?.autor ?? null : naBola(true) > 0.5 ? c.bate : c.o; };
@@ -327,7 +330,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     passo(dt) {
       if (!(dt > 0) || repetindo) return desenha();
       if (troca) { const {c, ritmo} = troca; for (let r = dt * ritmo; r > 0; r -= 0.02) c.passo(Math.min(0.02, r)); if (c.tempo >= c.dur) fimDaTroca(); desenha(); return; }
-      dt *= jogo.pressa; jogo.passo(dt); apita(dt); embora(dt); segue(dt, false); desenha();
+      const na = dt * jogo.pressa; jogo.passo(na); apita(na); embora(na); segue(dt, false); desenha();
     },
     nome() {
       const g = troca || repetindo ? null : emFoco(); if (!g) return null;

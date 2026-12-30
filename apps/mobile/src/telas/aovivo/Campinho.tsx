@@ -128,6 +128,8 @@ interface PropsCampinho {G: Jogo; P: Partida; T: Partida; m: number; esconder: b
 const saindo = (c: Caso | null, agora: number) => !!c && c.cobra == null && c.sai != null && (!!c.saiu || agora >= c.sai);
 interface PropsCampo extends PropsCampinho {aoAvisar: (d: Deixa, qual: BolaParada) => void}
 let falhou = false;  // o campinho em 3D não deu neste aparelho
+/** visto de cima, com quem levou o cartão embaixo: a tarja dele vai para o alto (e fica até a cobrança) */
+const noAlto = ({G, T, m, caso}: PropsCampinho) => !!caso && (!tem3D() || falhou) && caso.sai == null && quadroNoCaso(G, T, m, caso).jog.some(j => j.id === caso.id && j.y > 40);
 /** o campinho no minuto m, com a tarja da substituição ou o aviso da bola parada por cima (o toque pula o resto da substituição,
  *  do cartão ou da lesão, ou leva o lance à etapa seguinte) */
 export function Campinho(p: PropsCampinho) {
@@ -139,9 +141,9 @@ export function Campinho(p: PropsCampinho) {
         : caso ? (
           <Pressable testID="pularCaso" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pularCaso} style={estilos.sobre}>
             {foiFalta(caso) && p.agora >= caso.falta && p.agora < caso.cartao ? <Aviso key={caso.t0} txt={PARADAS.fal} /> : null}
-            {caso.cobra != null && caso.volta ? <Aviso key={"b" + caso.t0} txt={COBRANCAS[caso.volta]} /> : null}
+            {caso.cobra != null && caso.volta ? <Aviso key={"b" + caso.t0} txt={COBRANCAS[caso.volta]} baixo={noAlto(p)} /> : null}
             {saindo(caso, p.agora) ? <Aviso key={"s" + caso.t0} txt={EXPULSO} baixo={!tem3D() || falhou} /> : null}
-            {p.agora >= caso.cartao && caso.cobra == null && !saindo(caso, p.agora) ? <Tarja key={"c" + caso.t0} G={p.G} P={p.P} caso={caso} alto={(!tem3D() || falhou) && quadroNoCaso(p.G, p.T, p.m, caso).jog.some(j => j.id === caso.id && j.y > 40)} /> : null}
+            {p.agora >= caso.cartao && !saindo(caso, p.agora) && (caso.cobra == null || caso.sai == null) ? <Tarja key={"c" + caso.t0} G={p.G} P={p.P} caso={caso} alto={noAlto(p)} /> : null}
           </Pressable>)
         : (deixa || p.lance) && !p.esconder ? <Pressable testID="pulaLance" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pulaLance} style={estilos.sobre}>{deixa && aviso?.d === deixa ? <Aviso txt={PARADAS[aviso.qual]} /> : null}</Pressable> : null}
     </View>

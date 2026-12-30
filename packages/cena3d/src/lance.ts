@@ -34,7 +34,7 @@ export interface Lance {
   readonly primeiro: Id | null; readonly rumo: [number, number];
   /** na bola parada, quem tem de estar no lugar antes: quem bate, o goleiro e a barreira */
   readonly firmes: Set<Id>;
-  /** a jogada daqui: quantos metros a bola sai do roteiro na finalização e, no pior toque, antes dela */
+  /** a jogada daqui: quantos metros a bola sai do roteiro na finalização e, no pior toque, antes dela (mais de 4, se o goleiro não chega a tempo) */
   custo(quem: (id: Id) => Posto | null, bola: P3, aparece: (x: number, z: number) => boolean): [number, number];
   /** começa, de onde cada um está. aparece: o ponto está na tela (quem não está, nem vai estar, começa no lugar dele) */
   comeca(quem: (id: Id) => Posto | null, bola: P3, aparece: (x: number, z: number) => boolean): void;
@@ -113,14 +113,16 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
     const g = rot.tGol * dura; if (l[l.length - 1][0] < g) l.push([Math.min(g, defende > l[l.length - 1][0] ? defende : g), 0, 0, 0]); return l;
   };
   const noNo = (l: No[], s: number): [number, number, number] => { let j = 0; while (j < l.length - 1 && l[j + 1][0] <= s) j++; const a = l[j], b = l[j + 1]; if (!b) return [a[1], a[2], a[3]]; const k = lim((s - a[0]) / (b[0] - a[0] || 1)); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; };
+  /** em que hora do lance (s) o goleiro já tem de estar no lugar, firme para o chute */
+  const firma = () => { const {dura, plano} = el!; return Math.max(0.3, Math.min(voo.chute * dura - 0.2, lanceDele(rot) * dura + ("ini" in plano ? plano.ini : 0) - 0.05)); };
   /** o ator i sai de onde está e entra no caminho dele: passa pelos toques (com o desvio da bola) e, no resto, volta ao roteiro sem correr mais do
    *  que uma pessoa. O corpo vira para onde ele corre, no ritmo de uma pessoa */
   const entra = (i: number, r: Real) => {
-    const {atores, n, dura, plano} = el!, o = atores[i], h = dt(), goleiro = rot.atores[i].papel === "g", [v0, w0] = vel0(i), D: [s: number, x: number, z: number, vx: number, vz: number][] = [[0, r.x - o.x[0], r.z - o.z[0], r.vx - v0, r.vz - w0]];
+    const {atores, n, dura} = el!, o = atores[i], h = dt(), goleiro = rot.atores[i].papel === "g", [v0, w0] = vel0(i), D: [s: number, x: number, z: number, vx: number, vz: number][] = [[0, r.x - o.x[0], r.z - o.z[0], r.vx - v0, r.vz - w0]];
     for (const q of el!.toques) if (q.i === i) { const p = nos.find(p => p[0] === q.s); if (p) D.push([p[0], p[1], p[2], 0, 0]); }
     for (let j = 1; j < D.length; j++) { const a = D[j - 1], b = D[j + 1], c = D[j], T = (b ? b[0] : c[0] + 0.8) - a[0]; let ux = ((b ? b[1] : 0) - a[1]) / T, uz = ((b ? b[2] : 0) - a[2]) / T; const m = Math.hypot(ux, uz), k = m > 2.5 * E ? 2.5 * E / m : 1; c[3] = ux * k; c[4] = uz * k; }
     // até onde vai o desvio de quem já não toca nela; o goleiro, até a hora em que ele se firma para o chute
-    const u = D[D.length - 1], gap = Math.hypot(u[1], u[2]) / E, solto = D.length === 1, salta = goleiro ? Math.max(0.3, Math.min(voo.chute * dura - 0.2, lanceDele(rot) * dura + ("ini" in plano ? plano.ini : 0) - 0.05)) : Infinity;
+    const u = D[D.length - 1], gap = Math.hypot(u[1], u[2]) / E, solto = D.length === 1, salta = goleiro ? firma() : Infinity;
     let T = Math.max(solto ? 0.6 : 0.5, 1.9 * gap / 3.2); const px = o.x.slice(), pz = o.z.slice(), tira: [number, number, number][] = [];
     for (let vez = 0; ; vez++) {
       const fim = Math.min(u[0] + T, Math.max(u[0] + 0.3, salta)), l = [...D, [fim, 0, 0, 0, 0] as typeof u]; let j = 0, pico = 0; tira.length = 0;
@@ -154,7 +156,10 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
     get primeiro() { const q = pronto().toques[0]; return q ? rot.atores[q.i].id : null; },
     get firmes() { return new Set(rot.atores.flatMap(a => a.id != null && (a.papel === "g" || rot.barreira?.includes(a.k)) ? [a.id] : []).concat(o.primeiro ?? [])); },
     get rumo(): [number, number] { const q = pronto().toques[0]; if (!q) return [casa ? 1 : -1, 0]; const [a, b] = vel0(q.i); return [vx(a, b), vz(a)]; },
-    custo(quem, b, aparece) { pronto(); const l = desvio(reaisDe(quem, aparece), [cx(b[2]), ch(b[1]), cz(b[0])]), m = l.slice(1).map(p => Math.hypot(p[1], p[2]) / E), c = l.findLastIndex(p => p[0] <= voo.chute * el!.dura + 0.01); return [c > 0 ? m[c - 1] : 0, Math.max(0, ...m.slice(0, Math.max(0, c - 1)))]; },
+    custo(quem, b, aparece) {
+      pronto(); const reais = reaisDe(quem, aparece), g = rot.atores.findIndex(a => a.papel === "g"), r = reais[g], o = el!.atores[g], longe = r ? Math.hypot(r.x - o.x[0], r.z - o.z[0]) / E - 5 * firma() : 0, l = desvio(reais, [cx(b[2]), ch(b[1]), cz(b[0])]), m = l.slice(1).map(p => Math.hypot(p[1], p[2]) / E), c = l.findLastIndex(p => p[0] <= voo.chute * el!.dura + 0.01); 
+      return [c > 0 ? m[c - 1] : 0, Math.max(0, longe > 0 ? 4 + longe : 0, ...m.slice(0, Math.max(0, c - 1)))];
+    },
     comeca(quem, b, aparece) {
       pronto(); const reais = reaisDe(quem, aparece);
       nos = desvio(reais, [cx(b[2]), ch(b[1]), cz(b[0])]); for (const q of el!.toques) muda(q); const ida = base; el!.bola = t => { const [a, b, h] = ida(t), [ox, oz, oy] = noNo(nos, t * el!.dura); return [a + ox, b + oz, Math.max(RB, h + oy)]; };

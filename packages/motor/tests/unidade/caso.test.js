@@ -35,7 +35,7 @@ describe("os cartões e as lesões", () => {
       expect(casos.map(c => c.i)).toEqual(l); total += l.length;
       for (const c of casos) {
         const [min, tipo, id, lado, x] = P.ev[c.i]; expect(c).toMatchObject({tipo, id, l: lado, seg: tipo === "vm" && x === 1, t0: c.t, min}); tipos.add(tipo);
-        const u = ms => Math.round(ms / A.RITMO_CAMPO[1]); expect(c.falta - c.t0).toBe(u(G.P[id].s === "G" ? A.CASO_MS.doGoleiro : A.CASO_MS.falta)); expect(c.cartao - c.falta).toBe(u(A.CASO_MS.cartao)); expect(c.sai).toBe(tipo === "vm" ? c.cartao + u(A.CASO_MS.ler) : null); expect(c.ate - (c.sai ?? c.cartao)).toBe(u(tipo === "les" ? A.CASO_MS.fim : tipo === "vm" ? A.CASO_MS.sair : A.CASO_MS.ler));
+        const u = ms => Math.round(ms / A.RITMO_CAMPO[1]); expect(c.falta - c.t0).toBe(u(G.P[id].s === "G" ? A.CASO_MS.doGoleiro : A.CASO_MS.falta)); expect(c.cartao - c.falta).toBe(u(tipo === "les" ? A.CASO_MS.atende : A.CASO_MS.cartao)); expect(c.sai).toBe(tipo === "vm" ? c.cartao + u(A.CASO_MS.ler) : null); expect(c.ate - (c.sai ?? c.cartao)).toBe(u(tipo === "les" ? A.CASO_MS.fim : tipo === "vm" ? A.CASO_MS.sair : A.CASO_MS.ler));
         expect(c.volta).toBe(tipo === "les" ? null : A.foiFalta(c) ? "fal" : c.jeito === "cera" && G.P[id].s === "G" ? "meta" : "livre");
       }
     }

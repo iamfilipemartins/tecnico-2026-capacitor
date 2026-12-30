@@ -109,10 +109,10 @@ export type Volta = "fal" | "livre" | "meta";
 export const COBRANCAS: Record<Volta, string> = {fal: "Cobrança de falta", livre: "Tiro livre", meta: "Tiro de meta"};
 /** o que a tarja diz enquanto o expulso sai */
 export const EXPULSO = "Expulso deixa o campo";
-/** quanto dura cada parte (ms de bola rolando): até a falta, no máximo (a bola pode estar longe do goleiro); dela até o cartão (ou até o árbitro chamar o atendimento); e daí
+/** quanto dura cada parte (ms de bola rolando): até a falta, no máximo (a bola pode estar longe do goleiro); dela até o cartão (ou, numa lesão, até o árbitro chegar e chamar o atendimento: atende); e daí
  *  até a bola voltar a rolar (fim, numa lesão) ou até a cobrança começar a ser preparada (ler). Numa expulsão, antes dela, até ele deixar
  *  o campo, no máximo (sair); e, no máximo, até ela ser batida */
-export const CASO_MS = {falta: 3800, doGoleiro: 5200, cartao: 2600, fim: 1500, ler: 900, sair: 7200, cobranca: 5200} as const;
+export const CASO_MS = {falta: 3600, doGoleiro: 4800, cartao: 1900, atende: 2600, fim: 1300, ler: 150, sair: 7200, cobranca: 4300} as const;
 /** a saída de bola: numa tela que não diz quando a bola saiu do meio, o relógio espera isto (ms de bola rolando); nas outras, espera a
  *  bola, até SAIDA_MAX_MS */
 export const SAIDA_MS = 1000, SAIDA_MAX_MS = 5000;
@@ -416,7 +416,7 @@ function casoNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora:
   const v = vv.porVer; if (!v?.is.length) return false;
   // o jogo mudou no meio (uma troca do técnico), ou a tela deixou de mostrá-los (4x)
   if (v.P !== P || v.n !== P.ev.length || !temCasos(G, vv)) { vv.porVer = null; return false; }
-  const i = v.is.shift()!, [, tipo, id, l, x] = P.ev[i], goleiro = G.P[id].s === "G", falta = agora + naTela(G, goleiro ? CASO_MS.doGoleiro : CASO_MS.falta), cartao = falta + naTela(G, CASO_MS.cartao), antes = vistaAte(v, i), jeito = jeitoDoCaso(G, P, i);
+  const i = v.is.shift()!, [, tipo, id, l, x] = P.ev[i], goleiro = G.P[id].s === "G", falta = agora + naTela(G, goleiro ? CASO_MS.doGoleiro : CASO_MS.falta), cartao = falta + naTela(G, tipo === "les" ? CASO_MS.atende : CASO_MS.cartao), antes = vistaAte(v, i), jeito = jeitoDoCaso(G, P, i);
   const volta: Volta | null = tipo === "les" ? null : foiFalta({tipo: tipo as Caso["tipo"], jeito}) ? "fal" : goleiro && jeito === "cera" ? "meta" : "livre", caso: Caso = {tipo: tipo as Caso["tipo"], id, l, seg: tipo === "vm" && x === 1, jeito, t0: agora, falta, cartao, sai: tipo === "vm" ? cartao + naTela(G, CASO_MS.ler) : null, volta, cobra: null, antes};
   vv.gol = {ate: caso.sai != null ? caso.sai + naTela(G, CASO_MS.sair) : cartao + naTela(G, volta ? CASO_MS.ler : CASO_MS.fim), l, antes, caso}; vv.cobrar = volta ? {P, caso} : null;
   // depois dele, a tela conta até o seguinte, ou até a troca de quem se machucou, que tem a cena dela

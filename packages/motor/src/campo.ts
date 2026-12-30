@@ -259,7 +259,7 @@ export const CASO_DE_CIMA = 1700;
 /** numa expulsão, até ele deixar o campo */
 export const SAI_DE_CIMA = 2400;
 /** e a preparação da cobrança, até ela ser batida */
-export const COBRA_DE_CIMA = 1900;
+export const COBRA_DE_CIMA = 1600;
 /** o ponto mais perto de (x, y) fora da área do gol que o time l defende: dentro dela, a falta dele seria pênalti */
 export function foraDaArea(l: Lado, x: number, y: number, folga = 1.2): [number, number] {
   const [fundo, larg] = CAMPINHO.area, u = l === "h" ? x : 100 - x, v = y - 32, du = fundo + folga - u, dv = larg / 2 + folga - Math.abs(v); if (du <= 0 || dv <= 0) return [x, y];

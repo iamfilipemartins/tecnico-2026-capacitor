@@ -80,9 +80,9 @@ function avisa(raiz, parada, depois = 0) { const el = raiz.querySelector(".cpav"
  *  até a cena se resolver ainda não tem o lance dela */
 export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, segura, deixa, caso, houve, saiu, cobrou}) {
   const raiz = $("vivoCampo"); if (!raiz) return;
-  const some = esconder || replay, c = caso?.caso, indo = !!c && c.cobra == null && c.sai != null && (c.saiu || caso.agora >= c.sai); raiz.hidden = !!esconder; tarja(raiz, P, some ? null : parada, !some && c && c.cobra == null && caso.agora >= c.cartao && !indo ? c : null);
+  const some = esconder || replay, c = caso?.caso, indo = !!c && c.cobra == null && c.sai != null && (c.saiu || caso.agora >= c.sai); raiz.hidden = !!esconder; tarja(raiz, P, some ? null : parada, !some && c && caso.agora >= c.cartao && !indo && (c.cobra == null || c.sai == null) ? c : null);  // (a do amarelo fica até a cobrança)
   if (!deixa) avisa(raiz, some || !c ? null : c.cobra != null ? COBRANCAS[c.volta] : indo ? EXPULSO : foiFalta(c) && caso.agora >= c.falta && caso.agora < c.cartao ? "fal" : null); if (some) { raiz.dataset.esc = "1"; return; }
-  raiz.querySelector(".cpav").classList.toggle("baixo", indo && !pode3D());  // (o expulso sai por cima)
+  raiz.querySelector(".cpav").classList.toggle("baixo", !pode3D() && (indo || (!!c && c.cobra != null && raiz.querySelector(".cptr").classList.contains("alto"))));  // (o expulso sai por cima)
   if (pode3D()) return em3D(raiz, P, T, m, {rola, parada, segura, caso, houve, saiu, cobrou});
   // o aparelho perdeu o 3D no meio do jogo, ou não acompanha: volta o desenho
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
