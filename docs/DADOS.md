@@ -131,18 +131,34 @@ são os da primeira temporada, e a tabela, a Copa e o calendário sorteados no c
 As telas mostram o ano da temporada que vai começar (`temporadaTela`). Sem `preTemporada`, o jogo começa na rodada 1,
 como no artefato original.
 
-### Replay do gol
+### Os lances em 3D e o replay do gol
 
-Com `NOMES.replayGol: true`, cada gol da partida ao vivo é mostrado em 3D, com os jogadores dos dois times refazendo a jogada que o narrador descreve e a bola indo para a rede. O motor
+Com `NOMES.replayGol: true`, os gols, as grandes chances e os pênaltis perdidos da partida ao vivo acontecem no campinho, embaixo do placar:
+quem está em campo faz a jogada que o narrador descreve. Depois do gol passa um replay curto, visto de trás do gol. O motor
 escreve o roteiro (`packages/motor/src/replay.ts`): cada frase de "como saiu o gol" tem a sua jogada em `JOGADAS`, na
 mesma ordem das listas do narrador, e `roteiroGol(G, P, i)` devolve, sempre igual para o mesmo lance, por onde andam
 quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bola (com a altura dela), quando ela cruza
-a linha, quanto tempo dura a cena e as cores das camisas (o visitante troca de camisa quando as duas se confundem; quem
-está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D é a de
+a linha, quanto tempo dura a jogada e as cores das camisas (o visitante troca de camisa quando as duas se confundem; quem
+está com a camisa 1 aparece com o desenho dela, de `UNIFORMES`). A cena em 3D do replay e de "Rever os gols" é a de
 `packages/cena3d` (three.js), a mesma na web (`apps/web/src/ui/replay3d.js`, com WebGL) e no app
 (`apps/mobile/src/telas/aovivo/Replay3D.tsx`, com expo-gl). A aparência de cada jogador é a de
 `APARENCIA` ou, sem ela, sorteada pelo id dele (não retrata ninguém). O calção e as meias da camisa 1 são os de `CALCOES`;
 sem eles, e com a camisa trocada, usam as duas cores da camisa. O nome e o número vão só nas costas.
+
+**O lance no campinho** (`packages/cena3d/src/lance.ts`). Quando a bola chega ao lugar, `encena` (em `campo.ts`) põe o roteiro para andar com os
+corpos que já estão ali. Cada um sai de onde está, na velocidade em que vem, e entra no caminho dele aos poucos, sem correr mais do que uma
+pessoa; a bola pode sair do roteiro antes da finalização, mas o gol, a defesa e o que vem depois são sempre no lugar deles. Se alguém está longe
+demais (o goleiro, também), a jogada espera por ele. As contas são feitas em pedaços enquanto a bola vai até lá, para não travar o quadro. Quem não
+participa sai do caminho e acompanha. No fim, `jogadas.ts` continua dali: a bola fica com o goleiro, sobra ou sai. O relógio espera por etapas
+(`etapaDaFesta`, em `aovivo.ts`): a bola chegando, o lance, a comemoração e o replay. Um toque passa à etapa seguinte (`pularEtapa`). Os testes
+`lance.test.js` (do motor e da cena) conferem.
+
+**O replay curto** (`trechoDoGol`, em `replay.ts`): do último passe até a bola na rede, com a finalização em câmera lenta, uns 3 s ao todo. Usa a
+cena inteira do gol, no mesmo lugar da tela, preparada durante a comemoração. Entra e sai com uma faixa nas cores do time que marcou (`vinheta`, em
+`VINHETA_MS`), e a troca acontece quando ela cobre tudo; a cena da substituição usa a mesma faixa. O campinho já volta na saída de bola.
+
+**Sem o campinho em 3D** (campinho desligado, aparelho sem WebGL ou que não acompanha), cada gol, chance e pênalti perdido abre uma cena separada
+e inteira, como descrito daqui em diante. É também a cena da disputa de pênaltis e a de "Rever os gols".
 
 O 3D é preparado antes do jogo começar (`prepara3D`: a biblioteca, as formas dos corpos e os programas da placa de vídeo).
 Os lances vão na velocidade de um jogo de verdade: uma unidade do campo são 0,68 m, e o tempo da cena em 1x são segundos.
@@ -171,9 +187,9 @@ Sem WebGL (ou só com o desenhado pelo processador), a cena é a metade do campo
 camisas, a bola e a câmera movidas pelo `Animated`, no driver nativo). A geometria do desenho e a câmera que acompanha a bola também são do motor
 (`DESENHO`, `pontoCena`, `cameraCena`), para as duas telas mostrarem a mesma cena.
 
-A comemoração do gol dura a cena (em 2x ela passa mais rápido; em 4x não há cena) e o relógio espera por ela; um toque
-na cena a encerra (`pularFesta`). Na cena vista de cima, o gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >
-Opções, o técnico escolhe entre todos os gols, só os do seu time ou nenhum (`G.rep`); com a preferência do aparelho por
+Na cena separada, a comemoração do gol dura a cena (em 2x ela passa mais rápido; em 4x não há lance nem cena) e o relógio espera por ela; um
+toque a encerra (`pularFesta`). Na cena vista de cima, o gol do adversário é mostrado ao contrário, com o ataque para baixo. Em Carreira >
+Opções, o técnico escolhe entre o replay de todos os gols, só o dos gols do seu time ou nenhum (`G.rep`); os lances no campinho não dependem disso; com a preferência do aparelho por
 menos movimento, a comemoração é a de sempre. Sem `replayGol`, o jogo ao vivo é o do artefato original.
 
 O campinho ao vivo, logo abaixo do placar, também é em 3D: `packages/cena3d/src/campo.ts`, mostrado por
@@ -184,12 +200,14 @@ cobre e marca. Ela só encena: não decide nada da partida, a posse acompanha a 
 ele contou (nem todos cabem no tempo da cena). O campinho, a deixa e a cena de um lance andam no mesmo ritmo, que acompanha a
 velocidade do jogo (`RITMO_CAMPO`, em `aovivo.ts`): 1,2 segundo de bola rolando por segundo de tela em 1x, 2 em 2x e 2,8 em 4x. O minuto do
 relógio é `MIN_MS`, no mesmo arquivo: 0,6 s em 1x (0,3 em 2x e 0,15 em 4x). Para o jogo todo andar mais depressa ou mais devagar, é
-só mudar esse número. Na saída de bola e na volta de um replay
+só mudar esse número. A câmera segue a bola aos poucos, vai para onde ela vai chegar e ignora idas e voltas curtas (`SEGUE`, `FOLGA` e
+`ARRANQUE`, em `campo.ts`). Só quem aparece na tela é calculado e desenhado, e a tela baixa os quadros por segundo (no app) ou a nitidez (na web) se o
+aparelho não acompanha, e volta quando ele se recupera (`compasso.ts`). Na saída de bola e na volta de um replay
 (`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
-Antes da cena de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ela começa: é a deixa. O
-relógio espera até `DEIXA_MS` (2,8 s na tela em 1x e 1,7 s em 2x), e a cena abre assim que a bola chega; um toque no campinho a abre já. O motor diz de
+Antes de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ele começa: é a deixa. O
+relógio espera até `DEIXA_MS` (2,8 s na tela em 1x e 1,7 s em 2x), e o lance começa assim que a bola chega; um toque no campinho o começa já. O motor diz de
 quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
 parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". O escanteio nasce de um ataque, e por isso pode levar até
 `DEIXA_ESC_MS` (3,7 s em 1x e 2,2 s em 2x): o time que vai cobrar recupera a bola, chega perto do gol pelo lado da cobrança, e ela sai num desvio de quem
@@ -197,7 +215,7 @@ defende (cruzamento ou chute travado, cabeçada da zaga, defesa do goleiro, ou o
 manda a bola de longe contra o próprio gol. Quando ela está longe, o campinho apressa um pouco o ritmo para dar tempo. No lateral é igual, no tempo das outras. No campo visto de cima são duas etapas: o ataque e a
 saída (`quadrosDaDeixa`). Até a jogada se resolver, a tela conta a partida como ela estava
 antes do lance (`partidaNaTela` e `emSuspense`), para o placar, o narrador e os lances não entregarem o resultado. Na volta de uma chance,
-a bola fica com quem a cena mostrou (`quadroDepois`). Não há deixa em 4x, sem o campinho ou o replay, com a preferência por menos
+a bola fica com quem o lance mostrou (`quadroDepois`). Não há deixa em 4x, sem o campinho ou o replay, com a preferência por menos
 movimento, na disputa de pênaltis nem numa tela que não a pede (`vv.deixas`). A partida é a mesma com ou sem ela.
 
 Numa substituição do seu jogo, dos dois times, o relógio para e o campinho mostra a troca na lateral, com uma tarja com os
@@ -218,7 +236,7 @@ pula. Na lesão do seu time, o painel da troca obrigatória abre depois da cena.
 Quem foi expulso deixa o campo pela lateral mais perto, com a câmera nele, e a cobrança espera por isso: a tela diz quando ele saiu
 (`expulsoSaiu`), em até `CASO_MS.sair`. No campo visto de cima, ele vai até a lateral dos bancos (`quadroDoExpulso`, em `SAI_DE_CIMA`).
 
-Depois do cartão, o minuto só volta a andar quando a falta é batida (`vv.cobrar`). `Volta`, em `aovivo.ts`, diz como: `fal`, a falta;
+A tarja do amarelo fica até a cobrança. Depois do cartão, o minuto só volta a andar quando a falta é batida (`vv.cobrar`). `Volta`, em `aovivo.ts`, diz como: `fal`, a falta;
 `livre`, o tiro livre depois de reclamação, cera ou simulação; `meta`, o tiro de meta depois da cera do goleiro. Antes dela vêm os outros
 casos do minuto e as trocas, como a do goleiro expulso. A bola fica fora da área de quem fez a falta (dentro, seria pênalti), os
 adversários ficam a 9,15 m, com barreira se o gol está perto, e o árbitro autoriza quando todos estão no lugar, ou perto do fim do prazo

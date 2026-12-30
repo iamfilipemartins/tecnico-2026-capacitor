@@ -38,15 +38,17 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ letras.ts             os números e os nomes pintados nas camisas, a partir dos contornos do motor
 ├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
 ├─ passada.ts            andar, trotar e correr: o pé de apoio preso no chão, a inclinação e a passagem de um gesto para outro
-├─ elenco.ts             por onde anda cada um no replay: o caminho até a bola, do toque para trás, no limite do que alguém corre
-├─ compasso.ts           o tempo de cada quadro, sem o tremor das horas da tela
+├─ elenco.ts             por onde anda cada um num lance: o caminho até a bola, do toque para trás, no limite do que alguém corre
+├─ compasso.ts           o tempo de cada quadro, sem o tremor das horas da tela, e quando um aparelho que engasgou já se recuperou
 ├─ movimento.ts          as posturas: chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
 ├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo, a bola que o encobre ou que ele segura no alto
 ├─ voo.ts                o caminho da bola: o do roteiro até o chute (as altas, em parábolas) e, dali em diante, a mesma direção e velocidade até a rede
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
 ├─ camisa.ts             as pinturas: a camisa com o desenho do clube, o nome e o número, a bola, a grama, a rede, a torcida
 ├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
-├─ campo.ts              o campinho ao vivo: o desenho dos 22, do árbitro, da bola e do radar, e a câmera
+├─ campo.ts              o campinho ao vivo: o desenho de quem aparece, do árbitro, da bola e do radar, e a câmera
+├─ lance.ts              um gol ou uma chance dentro do campinho: o roteiro do motor a partir de onde cada um está
+├─ palco.ts              o lance no campinho de quadro em quadro, igual na web e no app: o relógio, os sons, o grito, o replay curto e a transição
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
 ├─ sons.ts               os sons da partida, criados por conta: a torcida, o gol, o "uuh", o toque, o chute, a luva, a trave e o apito
 ├─ trilha.ts             o que se ouve, quando e em que volume: no campinho, numa cena e no relógio (sem 3D e sem tela)
