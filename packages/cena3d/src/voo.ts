@@ -13,6 +13,8 @@ export interface Voo {
   impacto: {p: P3; t: number} | null;
   /** num lançamento ou cruzamento, onde a bola vai cair (x, z) e quanto do caminho ela já fez (0 a 1); null: não é um */
   destino(t: number): [x: number, z: number, feito: number] | null;
+  /** o pé que dá o efeito da bola que sai no instante t: 1, o direito (ela fecha para a esquerda); 0, o esquerdo; null: ela vai reta */
+  efeito(t: number): 0 | 1 | null;
   /** o instante do último toque antes do lance */
   chute: number;
   /** o raio da bola */
@@ -48,7 +50,7 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
   // cada pano cede menos perto de onde está preso: nas hastes de trás, no travessão e nas traves (PRESO: quase nada); no chão, a barra corre um pouco
   const solto = (v: number, a: number) => a + (1 - a) * suave(v), segura = (v: number, p: number, cede: number) => { const w = MOLA / cede, volta = -Math.min(1.2 * gol.m, w * p / (2 * VOLTA)); return v > 0 ? Math.max(volta, (v - w * w * p * dt) / (1 + 2 * FREIO * w * dt)) : Math.min(v, volta); };
   // e, ao escorrer para perto de onde o pano é preso, ela é trazida para dentro
-  const traz = (p: number, cede: number) => Math.max(0, p - cede * gol.m) * 14 * dt;
+  const traz = (p: number, cede: number) => Math.max(0, p - cede * gol.m) * 34 * dt;
   for (let i = 0; i < N; i++) {
     X[i] = x; Z[i] = z; H[i] = h;
     const u = i * dt;
@@ -71,7 +73,10 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
   // antes do último toque, cada bola no ar é também uma curva só: três pontos dela dão a parábola inteira
   const arcos = rot.arcos.filter(([p]) => B[p][0] < t0 - 1e-6).map(([p, q]) => { const u = B[p], v = B[q], w = B[(p + q) >> 1], T = Math.max(1e-4, v[0] - u[0]), s = (w[0] - u[0]) / T; return {de: u[0], T, c: ([1, 2, 3] as const).map(k => { const d = v[k] - u[k], e = (w[k] - u[k] - d * s) / (s * s - s); return [u[k], d - e, e]; })}; });
   const em = (A: Float32Array, t: number) => { const p = Math.max(0, Math.min(N - 1.001, (t - tg) * s1 / dt)), i = Math.floor(p); return A[i] + (A[i + 1] - A[i]) * (p - i); };
+  // (o que ela sai da reta, no meio do caminho: a diferença entre a parábola e a corda)
+  const pe = (x: number[], z: number[]): 0 | 1 | null => { const dx = x[1] + x[2], dz = z[1] + z[2], d = Math.hypot(dx, dz) || 1, abre = -(x[2] * dz - z[2] * dx) / d / 4; return Math.abs(abre) < 0.15 ? null : abre > 0 ? 0 : 1; };
   return {impacto, chute, raio: rb,
+    efeito(t) { if (Math.abs(t - t0) < 0.02 / s1) return pe(cx, cz); const o = arcos.find(o => Math.abs(t - o.de) < 0.02 / s1); return o ? pe(o.c[0], o.c[1]) : null; },
     destino(t) { const o = arcos.find(o => t >= o.de && t <= o.de + o.T); if (!o) return null; const [x, z] = o.c.map(c => val(c, 1)); return Math.hypot(x - o.c[0][0], z - o.c[1][0]) > 20 ? [x, z, (t - o.de) / o.T] : null; },
     bola(t) {
       if (t >= tg) return rot.segura ? noRoteiro(t) : [em(X, t), em(Z, t), em(H, t)];

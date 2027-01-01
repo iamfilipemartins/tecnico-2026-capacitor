@@ -4,7 +4,7 @@
 // corre. Por fim, a passada (passada.ts) anda em cima do caminho e se acerta para o pé estar na bola em cada toque.
 // A mesma cena dá sempre os mesmos movimentos, em qualquer ordem de instantes: os quadros são feitos do começo até onde a tela
 // pediu, e guardados.
-import {ALTURA, PE as NO_PE, lugarEm, quadroEm, type Papel, type Roteiro} from "@jogo/motor/replay";
+import {ALTURA, PE as NO_PE, lugarEm, peBom, quadroEm, type Papel, type Roteiro} from "@jogo/motor/replay";
 import {DERROTA, noChao, type Queda} from "./chao.ts";
 import {encontroDaPedalada, noDrible, peDoDrible, pedaladas, porCima, type NoDrible} from "./drible.ts";
 import {goleiroEm, lanceDele, planoDoGoleiro, type Maos, type Plano} from "./goleiro.ts";
@@ -44,8 +44,8 @@ function osToques(rot: Roteiro, voo: Voo, E: number, n: number, dura: number, al
     // correndo, ele chega nela pela frente dele: quem corta para o lado empurra a bola de lado, sem dar a volta nela
     const [qx, qz] = corpo(i, s - 0.38), [ex, ez] = corpo(i, s - 0.03), vem = Math.hypot(ex - qx, ez - qz) / 0.35 / E, corre = Math.atan2(ex - qx, ez - qz), folga = tipo === "toque" ? 0.7 : jeito === "deitado" ? 0 : 1.1, para = Math.atan2(u[0], u[1]), dir = (tipo === "toque" || tipo === "chute" || jeito === "deitado") && vem > 1.5 ? corre + lim(giro(para - corre), -folga, folga) : para;
     const [x, z, y] = bola(s), ux = Math.sin(dir), uz = Math.cos(dir), f = (jeito === "deitado" ? DEITADO : FRENTE[tipo] + (tipo === "chute" ? 0.55 * suave((y / e - 0.3) / 0.6) : tipo === "bote" ? 0.2 * suave((y / e - 0.15) / 0.35) : 0)) * e;  // no voleio, a perna vai esticada
-    // o pé bom de cada um (um em cada cinco é canhoto); se ele vem do outro lado da bola, o outro
-    const [px, pz] = corpo(i, s - 0.35), id = rot.atores[i].id ?? i * 31 + rot.i, bom: Pe = id % 5 ? 1 : 0, lado = (x - px) * uz - (z - pz) * ux, p: Pe = tipo === "chute" && Math.abs(lado) > 0.5 * E ? (lado > 0 ? 0 : 1) : bom, noPe = tipo === "chute" || tipo === "toque" || tipo === "domina" || tipo === "bote", k = noPe && tipo !== "toque" ? (p ? -1 : 1) * LADO * e : 0;
+    // o pé bom de cada um (um em cada cinco é canhoto); se ele vem do outro lado da bola, o outro. Numa bola com efeito, o que dá aquela curva
+    const [px, pz] = corpo(i, s - 0.35), id = rot.atores[i].id ?? i * 31 + rot.i, bom: Pe = peBom(id), lado = (x - px) * uz - (z - pz) * ux, p: Pe = (tipo === "chute" && jeito !== "voleio" ? voo.efeito(s / dura) : null) ?? (tipo === "chute" && Math.abs(lado) > 0.5 * E ? (lado > 0 ? 0 : 1) : bom), noPe = tipo === "chute" || tipo === "toque" || tipo === "domina" || tipo === "bote", k = noPe && tipo !== "toque" ? (p ? -1 : 1) * LADO * e : 0;
     if (jeito === "voleio") {
       // de lado para o gol, com a bola na frente e do lado da perna que bate; o pé vai na direção do chute
       const g = para + (p ? -0.9 : 0.9), S = Math.sin(g), C = Math.cos(g), l0 = p ? -0.33 : 0.33, sx = Math.sin(para), sz = Math.cos(para);

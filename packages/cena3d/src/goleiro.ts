@@ -50,7 +50,7 @@ export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura" | "s
   if (!pega && !meio && Math.abs(vai) < 0.35) return {tipo: "olha"};
   const lado: 1 | -1 = (pega ? falta : meio && Math.abs(vai) < Math.abs(falta) + 0.9 ? -falta : vai) >= 0 ? 1 : -1, certo = pega || (!erra && Math.sign(falta) === lado), H = certo ? alto : 0.62;
   // para baixo, o corpo cai deitado (um pouco além da horizontal); para o ângulo, sobe inclinado
-  const giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = certo ? Math.max(0.5, Math.abs(falta) - (pega ? 0 : 0.42)) : lim(Math.abs(vai) + 0.35, 1.3, 2.05);
+  const giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = certo ? Math.max(0.5, Math.abs(falta) - (pega ? 0 : 0.47)) : lim(Math.abs(vai) + 0.35, 1.3, 2.05);
   const x = lim(dx - ALCANCE * Math.sin(giro), -0.25, 2.2), y = lim(H - ALCANCE * Math.cos(giro), 0.24, 1.55), z = certo ? Math.max(FRENTE, bz - 0.3 * E) : pulo ? Math.max(FRENTE, z1) : z0;
   // quando sai: para pegar, a tempo de chegar com a bola; no gol, depois de ver o chute, e chega um nada depois dela; enganado, na hora
   // em que o roteiro diz (na paradinha, antes do chute)

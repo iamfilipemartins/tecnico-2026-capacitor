@@ -183,7 +183,7 @@ describe("os gols de uma temporada", () => {
   test("todo gol tem roteiro, com quem marcou, quem deu o passe e o goleiro; o mesmo lance, a mesma cena", () => {
     globalThis.reiniciarSorte(7);
     const G = C.novaCarreira(M.BASE, "TEM", false); M.G = G;
-    let gols = 0, comB = 0; const jogadas = new Set();
+    let gols = 0, comB = 0; const jogadas = new Set(), curvas = [0, 0];
     for (let rod = 0, n = 0; rod < 6 && n < 60; n++) {
       if (C.proximoPasso(G) !== "jogo") continue;
       rod++;
@@ -208,11 +208,14 @@ describe("os gols de uma temporada", () => {
         const o = e[3] === "h" ? "a" : "h", at = R.emCampoNoLance(P, e[3], i), df = R.emCampoNoLance(P, o, i);
         for (const a of rot.atores) if (a.id != null) expect((a.papel === "d" || a.papel === "g" ? df : at).includes(a.id), `${onde} ${a.k}`).toBe(true);
         expect(JSON.stringify(R.roteiroGol(G, P, i)), onde).toBe(JSON.stringify(rot));
+        // a curva fecha para o lado do pé de quem bate: o direito, para a esquerda dele
+        for (const [p, q] of rot.arcos) { const [t, x, y] = rot.bola[p], z = rot.bola[q], m = rot.bola[(p + q) >> 1], dx = z[1] - x, dy = z[2] - y, n = Math.hypot(dx, dy) || 1, abre = ((m[1] - x) * dy - (m[2] - y) * dx) / n; if (Math.abs(abre) < 0.3) continue;
+          const quem = rot.atores.filter(a => a.papel !== "g" && a.id != null).map(a => { const [px, py] = R.lugarEm(a.q, t); return {id: a.id, d: Math.hypot(px - x, py - y)}; }).sort((a, b) => a.d - b.d)[0]; if (quem?.d < 5) { curvas[R.peBom(quem.id)]++; expect(abre < 0, `${onde}: o pé de ${quem.id}`).toBe(R.peBom(quem.id) === 1); } }
         // as camisas não se confundem
         expect(rot.cores).toEqual(R.coresDaCena(P, e[3]));
       });
       A.apitoFinal(G, vv);
     }
-    expect(gols).toBeGreaterThan(80); expect(comB).toBeGreaterThan(30); expect(jogadas.size).toBeGreaterThan(30);
+    expect(gols).toBeGreaterThan(80); expect(comB).toBeGreaterThan(30); expect(jogadas.size).toBeGreaterThan(30); expect(Math.min(...curvas), "canhotos e destros").toBeGreaterThan(3);
   });
 });
