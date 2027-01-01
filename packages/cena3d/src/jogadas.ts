@@ -239,14 +239,14 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   // ---------- o que fazer com ela ----------
   /** a quem passar: perto, livre, com o caminho aberto e, de preferência, à frente */
   const escolhe = (g: Atleta, atras = false, bx = bola.x, bz = bola.z, espera = ARMA): {r: Atleta; alto: boolean; costas: boolean; px: number; pz: number; T: number} | null => {
-    const l = g.l, S = estilo[l], contra = time(outro(l)), ug = avanco(l, g.x), vai = chute[l] !== null && ug > S.pressa, sai = noContra(l), corre = vai || sai, imp = linha(l), /* no meio do ataque, a jogada acaba ali: nada de voltar para a ponta ou para longe */ fecha = ug > 71 && Math.abs(bz - MEIO) < 17.5, quer = ideia?.com === g ? ideia.para : null, marcado = pertoDe(outro(l), bx, bz)[1] < 3, anda = lim((t - desde - 1.5) / 4); let melhor: ReturnType<typeof escolhe> = null, nota = -1e9;
+    const l = g.l, S = estilo[l], contra = time(outro(l)), ug = avanco(l, g.x), vai = chute[l] !== null && ug > S.pressa, sai = noContra(l), corre = vai || sai, imp = linha(l), /* no meio do ataque, a jogada acaba ali: nada de voltar para a ponta ou para longe */ fecha = avanco(l, bx) > 71 && Math.abs(bz - MEIO) < 17.5, quer = ideia?.com === g ? ideia.para : null, marcado = pertoDe(outro(l), bx, bz)[1] < 3, anda = lim((t - desde - 1.5) / 4); let melhor: ReturnType<typeof escolhe> = null, nota = -1e9;
     for (const r of time(l)) {
       if (r === g || noSolo(r) || (r.s === "G" && (ug > 34 || vai || atras)) || (atras && avanco(l, r.x) > ug)) continue;
       const d0 = dist(r.x, r.z, bx, bz); if (d0 < 5 || d0 > 44) continue;
       // nas costas da defesa: para quem está arrancando, a bola vai à frente dele
       const costas = r.arranca > t && ug > 38 && avanco(l, r.x) > ug, T0 = espera + lim(0.17 + d0 / PASSE, 0.32, 1.9), [fx, fz] = depois(r, T0 * (costas ? 1.05 : 0.95));
       const px = lim(fx + (costas ? frente(l) * 2 : 0), 2.5, W - 2.5), pz = lim(fz, 2, H - 2), d = dist(px, pz, bx, bz), vira = Math.abs(giro(Math.atan2(px - bx, pz - bz) - g.dir));
-      if (avanco(l, r.x) > imp + 0.4 || (fecha && (Math.abs(pz - MEIO) > 16 || avanco(l, px) < ug - 13.5))) continue;
+      if (avanco(l, r.x) > imp + 0.4 || (fecha && (Math.abs(pz - MEIO) > 16 || avanco(l, px) < avanco(l, bx) - 13.5))) continue;
       const livre = Math.min(...contra.map(o => dist(o.x, o.z, px, pz))), ux = (px - bx) / d, uz = (pz - bz) / d;
       // o adversário mais perto do caminho da bola
       const barra = Math.min(...contra.filter(o => o.s !== "G").map(o => { const k = (o.x - bx) * ux + (o.z - bz) * uz; return k < 1.5 || k > d - 1 ? 9 : Math.abs((o.x - bx) * -uz + (o.z - bz) * ux); }));
@@ -822,6 +822,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   // de primeira para quem começa a cena, se a bola não tiver de voltar por onde veio
   const dePrimeira = (g: Atleta, v: Voo, falta: number) => {
     const d = leva!; if (!d.quem) return; const w = passeDaDeixa(d, v.px, v.pz, falta), n = dist(w.px, w.pz, v.px, v.pz) || 1, ux = (w.px - v.px) / n, uz = (w.pz - v.pz) / n;
+    if (!d.sai && saiDoCentro(g.l, w.px, w.pz, v.px, v.pz)) return;
     // (ninguém lança de primeira: uma bola dessas, ele domina antes)
     if (n < 4 || (n > 32 && (peca || caso || !leva)) || Math.abs(giro(Math.atan2(ux, uz) - Math.atan2(v.x - v.px, v.z - v.pz))) > 2 || (d.sai && (atraso(w, v.px, v.pz) > 0.4 || (d.i.parada === "lat" && v.t + v.dur + w.dur > d.ate - 0.9)))) return;
     bate(g, v.t + v.dur, peDe(g, v.px, v.pz, ux, uz), v.px, v.pz, ux, uz, w, n); v.seg = {...w, de: g, x: v.px, y: RB, z: v.pz, t: v.t + v.dur};
@@ -934,7 +935,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     q.ax = px; q.az = pz; return {tipo: "rebote", de: o, para: q, x, y, z, px, pz, t: quando, ...(n > 10 ? voa(n, tempoDaBola(n, vem, TENSA)) : {...resvala(n, 0.5), dur: Math.max(lim(n / 17 * 1.5, 0.3, 1), vem)})};
   };
   /** a bola está no meio do ataque do time l, e (x, z) fica na ponta ou bem atrás dela */
-  const saiDoCentro = (l: Lado, x: number, z: number) => avanco(l, bola.x) >= 70 && Math.abs(bola.z - MEIO) <= 17.5 && (Math.abs(z - MEIO) >= 17 || avanco(l, x) <= avanco(l, bola.x) - 14);
+  const saiDoCentro = (l: Lado, x: number, z: number, bx = bola.x, bz = bola.z) => avanco(l, bx) >= 70 && Math.abs(bz - MEIO) <= 17.5 && (Math.abs(z - MEIO) >= 17 || avanco(l, x) <= avanco(l, bx) - 14);
   /** false: não é o caso, ou não há ninguém da defesa ali */
   const segundaBola = (g: Atleta): boolean => {
     const d = leva!, l = g.l, q = d.quem; if (!q || d.sai || d.i.falta || (caso && (g === q || d.ate - t < 0.6)) || bola.y > E || !saiDoCentro(l, d.x, d.z)) return false;
