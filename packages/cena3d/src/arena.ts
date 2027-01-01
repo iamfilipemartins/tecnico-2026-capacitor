@@ -88,7 +88,7 @@ function reservas(x: number, cs: readonly string[], casa: boolean, dePe: boolean
   for (let i = 0; i < N; i++) {
     if (i === 6) continue; const c = a + 0.15 + V * (i + 0.5), pele = peles[(i * 3 + (casa ? 0 : 2)) % 5], dois = [-0.095, 0.095]; g.fase = i * 1.7;
     if (dePe) {
-      const q = z + 0.35 + (i * 7 % 3) * 0.22; g.caixa(c - 0.2, 0.84, q - 0.12, c + 0.2, 1.48, q + 0.12, colete); g.caixa(c - 0.1, 1.52, q - 0.1, c + 0.1, 1.76, q + 0.1, pele); g.caixa(c - 0.11, 1.7, q - 0.13, c + 0.11, 1.81, q + 0.09, escuro);
+      const q = z + 1.5 + (i * 7 % 3) * 0.28; g.caixa(c - 0.2, 0.84, q - 0.12, c + 0.2, 1.48, q + 0.12, colete); g.caixa(c - 0.1, 1.52, q - 0.1, c + 0.1, 1.76, q + 0.1, pele); g.caixa(c - 0.11, 1.7, q - 0.13, c + 0.11, 1.81, q + 0.09, escuro);
       for (const l of dois) { g.caixa(c + l - 0.07, 0.48, q - 0.1, c + l + 0.07, 0.84, q + 0.1, escuro); g.caixa(c + l - 0.06, 0.09, q - 0.05, c + l + 0.06, 0.48, q + 0.05, pele); g.caixa(c + l - 0.065, 0, q - 0.08, c + l + 0.065, 0.09, q + 0.14, claro); const o = l * 2.6; g.caixa(c + o - 0.05, 1.36, q - 0.05, c + o + 0.05, 1.98, q + 0.05, pele); }
       continue;
     }
@@ -140,7 +140,7 @@ export function criarArena(torcida: {h: readonly string[]; a: readonly string[]}
   // os reservas de cada time, sentados e de pé: aparece um ou o outro
   const banco = (x: number, cs: readonly string[], casa: boolean) => {
     const m = guarda(new MeshLambertMaterial({vertexColors: true})), [sentados, dePe] = [false, true].map(p => { const o = new Mesh(guarda(reservas(x, cs, casa, p)), m); o.castShadow = true; o.visible = !p; grupo.add(o); return o; }), pula = pulam(m, 0.16);
-    return (k: number, t: number) => { const sobe = suave((k - 0.15) / 0.5); sentados.visible = sobe === 0; dePe.visible = sobe > 0; dePe.scale.y = 0.72 + 0.28 * sobe; dePe.position.z = -0.45 * (1 - sobe); pula(sobe, t); };
+    return (k: number, t: number) => { const sobe = suave((k - 0.15) / 0.5); sentados.visible = sobe === 0; dePe.visible = sobe > 0; dePe.scale.y = 0.72 + 0.28 * sobe; dePe.position.z = -1.5 * (1 - sobe); pula(sobe, t); };
   };
   const lados = {h: [pulam(deCasa, 0.3), banco(BANCOS.h, torcida.h, true)], a: [pulam(deFora, 0.3), banco(BANCOS.a, torcida.a, false)]};
   return {grupo, vibra(h, a, t) { for (const f of lados.h) f(h, t); for (const f of lados.a) f(a, t); }, livrar() { for (const l of livres) l.dispose(); }};
