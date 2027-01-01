@@ -29,7 +29,7 @@ export function cenaDeMolde(proporcao: number): Cena3D {
 /** o molde do campinho: um ataque, com o gol na tela, um jogador de cada tipo e as marcas dos lances, para os programas que só ele usa */
 export function campoDeMolde(proporcao: number): Campo3D {
   const u = uniformes(CORES), c = criarCampo({proporcao, vestes: {h: u.at, a: u.def, gh: u.gol, ga: u.gol}, torcida: {h: ["#cc2222"], a: ["#2244cc"]}, numero: () => 9, sombra: 256});
-  c.jogada({jog: [{id: 1, l: "h", s: "G", x: 90, y: 32}, {id: 2, l: "h", s: "A", x: 86, y: 30, marca: "am"}, {id: 3, l: "a", s: "D", x: 88, y: 36, marca: "les"}], bola: {x: 86, y: 30, dono: 2}, posse: "h", ataque: true, lance: "t1", tatica: {}, chutes: {h: [0, 0], a: [0, 0]}}, true);
+  c.jogada({jog: [{id: 1, l: "h", s: "G", x: 90, y: 32}, {id: 2, l: "h", s: "A", x: 86, y: 30, marca: "am"}, {id: 3, l: "a", s: "D", x: 88, y: 36, marca: "les"}], bola: {x: 86, y: 30, dono: 2}, posse: "h", ataque: true, lance: "t1", tatica: {}, chutes: {h: [0, 0], a: [0, 0]}, est: {h: "equilibrado", a: "equilibrado"}, nivel: {}}, true);
   // a placa das substituições também
   const placa = c.cena.getObjectByName("placa")!; placa.visible = true; placa.position.set(86, 3, 33);
   return c;

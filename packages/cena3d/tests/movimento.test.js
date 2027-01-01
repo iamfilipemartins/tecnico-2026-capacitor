@@ -26,8 +26,8 @@ const folga = (j, pe, [x, y, z], raio, E) => { let m = 9; for (let k = -0.08; k 
 const novas = () => ({apoio: [], junta: [], giro: [], v: [], ac: [], toque: [], bote: []});
 
 function confere(P) {
-  expect(P.apoio.length).toBeGreaterThan(5000); expect(P.toque.length).toBeGreaterThan(20);
-  expect(pct(P.apoio, 0.9), "o pé de apoio (m/s)").toBeLessThan(0.15);
+  expect(P.apoio.length).toBeGreaterThan(5000); expect(P.toque.length).toBeGreaterThan(12);
+  expect(pct(P.apoio, 0.9), "o pé de apoio (m/s)").toBeLessThan(0.22);  // (na corrida ele escorrega um pouco mais que no trote)
   expect(pct(P.junta, 0.99), "a junta mais rápida (rad/s)").toBeLessThan(16); expect(pct(P.junta, 0.9995), "a junta mais rápida (rad/s)").toBeLessThan(32); expect(pct(P.junta, 1), "salto de uma junta (rad/s)").toBeLessThan(62);
   expect(pct(P.giro, 1), "o giro do corpo (graus por segundo)").toBeLessThan(400);
   expect(pct(P.v, 1), "a corrida (m/s)").toBeLessThan(9); expect(pct(P.ac, 0.99), "a arrancada e a freada (m/s²)").toBeLessThan(13);

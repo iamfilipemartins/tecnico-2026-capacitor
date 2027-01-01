@@ -8,7 +8,7 @@ import {ALTURA, PE as NO_PE, lugarEm, quadroEm, type Papel, type Roteiro} from "
 import {DERROTA, noChao, type Queda} from "./chao.ts";
 import {encontroDaPedalada, noDrible, peDoDrible, pedaladas, porCima, type NoDrible} from "./drible.ts";
 import {goleiroEm, lanceDele, planoDoGoleiro, type Maos, type Plano} from "./goleiro.ts";
-import {ABERTOS, ABRACA, CABISBAIXO, CINTURA, LAMENTA, VIBRA, soco, alturaDe, emPe, naEspera, type Batida, type Gesto} from "./movimento.ts";
+import {ABERTOS, ABRACA, CABISBAIXO, CINTURA, LAMENTA, NAS_MAOS, VIBRA, soco, alturaDe, emPe, naEspera, type Batida, type Gesto} from "./movimento.ts";
 import {NA_ESPERA, SOLTO, andar, apoio, cadencia, criarMemoria, criarPassada, noContato, peNaBola, pontoDo, virado, type Contato, type Encontro, type Guia, type Memoria, type Passada, type Pe} from "./passada.ts";
 import {base, com, giro, janela, lim, mistura, suave, type Postura} from "./postura.ts";
 import type {Voo} from "./voo.ts";
@@ -25,8 +25,6 @@ export interface Toque {i: number; s: number; tipo: Tipo; x: number; y: number; 
 export interface Ator {x: Float64Array; z: Float64Array; dir: Float64Array; toques: Toque[]; dribles: NoDrible[]; quedas: Queda[]; passos: Passada; mem: Memoria; /** o último toque para o qual ele já escolheu o pé */ vez: Toque | null; /** quadros já feitos: a postura e a altura do quadril de cada um */ feitos: number; quadros: Float32Array; /** quantas unidades do campo vale 1 m do corpo dele: a escala da cena vezes a altura */ e: number}
 export interface Elenco {rot: Roteiro; atores: Ator[]; escala: number; voo: Voo; plano: Plano; /** quadros da cena, e quantos segundos ela dura */ n: number; dura: number; toques: Toque[]; /** onde a bola está: a do voo, rolando de um toque ao outro de quem a conduz */ bola(t: number): [number, number, number]}
 const JUNTAS = Object.keys(base) as (keyof Postura)[], LARGO = JUNTAS.length + 1;
-// quem segura a bola acima da cabeça, no lateral
-const NAS_MAOS = com({tronco: -0.1, cabeca: 0.05, omE: 2.3, omEa: 0.1, coE: 1.1, omD: 2.3, omDa: 0.1, coD: 1.1});
 
 // ---------- os toques ----------
 // as finalizações de chapa e as que vão por baixo da bola; as outras são de peito de pé

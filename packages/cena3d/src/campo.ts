@@ -15,11 +15,12 @@ import {criarJogador, type Jogador} from "./corpo.ts";
 import {criarGol, mix, type Gol, type P3} from "./estadio.ts";
 import type {Maos} from "./goleiro.ts";
 import {noChao} from "./chao.ts";
+import {noDrible, pedaladas, porCima} from "./drible.ts";
 import {criarJogo, type Atleta, type CasoNoCampo, type JogoDoCampo, type TemposDoCaso} from "./jogadas.ts";
 import {criarLance, type Lance} from "./lance.ts";
 import {APITA, CHAMA, MOSTRA, RECLAMA, alcancar, alturaDe, assentar, deCima, emPe, erguendo, naEspera, posar, segurando, type Gesto} from "./movimento.ts";
 import type {Veste} from "./opcoes.ts";
-import {NA_ESPERA, SOLTO, andar, criarMemoria, criarPassada, marcha, peNaBola, suavizar, type Corpo as NoChao, type Memoria, type Passada} from "./passada.ts";
+import {NA_ESPERA, SOLTO, andar, criarMemoria, criarPassada, marcha, peNaBola, suavizar, type Corpo as NoChao, type Guia, type Memoria, type Passada} from "./passada.ts";
 import {giro, lim, mistura, suave, type Postura} from "./postura.ts";
 import {filmar} from "./rede.ts";
 import type {Barulho} from "./trilha.ts";
@@ -146,10 +147,10 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const CORES = {am: new Color("#ffd23c"), vm: new Color("#e8312f")}, naMao = new Mesh(guarda(new BoxGeometry(0.17, 0.25, 0.012)), guarda(new MeshBasicMaterial({color: CORES.am}))); naMao.scale.setScalar(E); naMao.visible = false; naMao.name = "cartao"; cena.add(naMao);
 
   // ---------- o jogo ----------
-  const jogo = criarJogo(MEDIDAS_CAMPO, (x, z, exato) => exato === "dentro" ? +!enquadra(x, z) : exato ? +!aparece(x, z) : fora(x, z), id => cara(id).altura, !op.todos, id => { const m = corpos.get(id)?.mem; return m?.ultima && jogo.tempo - m.quando < 0.2 ? m : null; }), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, abre = 0, zoom = 0, vPerto = 0, vAbre = 0, vZoom = 0, /* para onde ela aponta, e o quanto mostra a mais do lado do ataque */ mira = W / 2, miraZ = MEIO, lado = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null, /* a rede em que a bola do lance bate */ rede: {gol: Gol; ir: ((s: number) => boolean) | null; de: Lance} | null = null;
+  const jogo = criarJogo(MEDIDAS_CAMPO, (x, z, exato) => exato === "dentro" ? +!enquadra(x, z) : exato ? +!aparece(x, z) : fora(x, z), id => cara(id).altura, !op.todos, id => { const m = corpos.get(id)?.mem; return m?.ultima && jogo.tempo - m.quando < 0.2 ? m : null; }), q1 = new Quaternion(), eixo = new Vector3(), v = new Vector3(), antes = {x: W / 2, z: MEIO}; let foco = W / 2, focoZ = MEIO, vf = 0, vz = 0, perto = 0, abre = 0, zoom = 0, vPerto = 0, vAbre = 0, vZoom = 0, /* a bola está na beira de baixo do campo, a que a câmera mostra menos */ beira = 0, vBeira = 0, /* para onde ela aponta, e o quanto mostra a mais do lado do ataque */ mira = W / 2, miraZ = MEIO, lado = 0, troca: {c: CenaDaTroca; ritmo: number} | null = null, /* a rede em que a bola do lance bate */ rede: {gol: Gol; ir: ((s: number) => boolean) | null; de: Lance} | null = null;
   /** a que distância a câmera fica (perto do gol ela chega; num lançamento, abre), e meia largura do que ela mostra */
   const recuo = () => mix(mix(37, 31, perto) + 13 * abre, 13.5, zoom), meia = () => recuo() * TAN * op.proporcao;
-  const olhaZ = () => mix(mix(MEIO - 3, focoZ, 0.68), mix(MEIO - 1, focoZ, 0.75), perto) * (1 - zoom) + (focoZ - 0.6) * zoom, inclina = () => mix(mix(24, 21, perto), 15, zoom) * Math.PI / 180;
+  const olhaZ = () => mix(mix(MEIO - 3, focoZ, mix(0.68, 0.97, beira)), mix(MEIO - 1, focoZ, mix(0.75, 0.97, beira)), perto) * (1 - zoom) + (focoZ - 0.6) * zoom, inclina = () => mix(mix(24, 21, perto), 15, zoom) * Math.PI / 180;
   /** o quanto (x, z) está fora do que ela mostra: 0 na tela (e perto dela), 1 bem longe */
   const fora = (x: number, z: number) => { const a = inclina(), dz = olhaZ() - z, f = Math.max(4, recuo() + dz * Math.cos(a)) * TAN; return lim((Math.max(Math.abs(x - foco) - f * op.proporcao, (Math.abs(dz) * Math.sin(a) - f) / Math.sin(a)) - 5.5) / 6); };
   // e se quem está em (x, z) aparece, dos pés à cabeça
@@ -175,9 +176,12 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       const d = jogo.defesa(g); if (d) { const p = suavizar(c.mem, mistura(d.postura, naEspera(marcha(g.passos, g.dir)), d.volta), a, [1, 1], agora).postura; ponhaCorpo(c.j, d.x, d.z, d.dir, p, d.quadril && [d.quadril[0], d.quadril[1] * (1 - d.volta)], d.maos, mix(c.mem.alt, alturaDe(p), suave((agora - c.mem.t) / 0.2))); return sinal(c, g, d.x, d.z); }
     }
     const gesto: Gesto | null = a && a.tipo !== "defesa" && a.tipo !== "segura" ? {tipo: a.tipo, u, direita: a.direita, forca: a.tipo === "chute" ? a.forca : 1, jeito: a.tipo === "chute" ? a.jeito : undefined} : null, toque = g.prox && g.prox.t - agora < 0.14 ? g.prox : g.toque;
-    const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
+    const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, alto = a?.tipo === "segura" && !!a.alto, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : jogo.fase === "voo" ? -14 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
     pisa(g, solto ? NA_ESPERA : SOLTO);
-    const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => k > 0 ? segurando(p, k) : solto ? {...naEspera(p), y: pulo} : protesta(g) > 0 ? deCima(p, RECLAMA, protesta(g)) : p);
+    // no drible, o corpo ginga; na pedalada, um pé passa por cima da bola
+    const D = g.drible, noD = (p: Postura) => D ? mistura(p, noDrible(p, D, agora), D.fim == null ? 1 : 1 - suave((agora - D.fim) / 0.25)) : p; let guia: Guia | null = null;
+    if (D && !D.marca && D.fim == null) for (const q of pedaladas(D)) { const w = (agora - q.t) / 0.17; if (Math.abs(w) < 1) { const [x, f, y, k] = porCima(w), l = q.pe ? -1 : 1, S = Math.sin(g.dir), C = Math.cos(g.dir); guia = {pe: q.pe, x: b.x + (l * x * C + f * S) * g.e, y, z: b.z + (f * C - l * x * S) * g.e, k}; } }
+    const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => k > 0 ? segurando(p, k, alto) : solto ? {...naEspera(p), y: pulo} : protesta(g) > 0 ? deCima(p, RECLAMA, protesta(g)) : noD(p), guia);
     // no chão: o carrinho (com o pé na bola), a queda
     if (g.queda) {
       const q = g.queda.bola, S = Math.sin(g.dir), C = Math.cos(g.dir), local = ([x, y, z]: [number, number, number]): [number, number, number] => { const dx = (x - g.x) / g.e, dz = (z - g.z) / g.e; return [dx * C - dz * S, y, dx * S + dz * C]; }, h = noChao(g.queda, agora, q ? local(peNaBola(q, g.e, g.dir)) : null);
@@ -258,13 +262,16 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const segue = (dt: number, corte: boolean) => {
     // na cobrança, ela abre para mostrar quem bate e para onde: perto do gol, a barreira também
     // num gol, primeiro a rede, e depois quem marcou; no lance, ela já vem mais perto
-    const festa = doGol(), noLance = !!jogo.noLance; const c = jogo.caso, cobra = naBola(true) > 0, parou = c?.parou != null && !cobra, vai = parou && !!c!.o.embora, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, f = jogo.posse === "h" ? 1 : -1,
-      fixo = cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * f, z: c!.bola![1]} : vai ? c!.o : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : festa ? festa.u < 0.95 || !festa.autor ? {x: festa.p.l === "h" ? W - 3 : 3, z: mix(MEIO, jogo.bola.z, 0.6)} : {x: festa.autor.x, z: festa.autor.z} : null, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), dentro = (x: number) => lim(x, l - 3, W - l + 3);
-    if (corte) { lado = f * 2; foco = mira = dentro(fixo?.x ?? jogo.bola.x + lado); focoZ = miraZ = fixo?.z ?? jogo.bola.z; vf = vz = vPerto = vAbre = vZoom = abre = zoom = 0; perto = ap; return; }
+    const festa = doGol(), noLance = !!jogo.noLance, para = jogo.parada; const c = jogo.caso, cobra = naBola(true) > 0, parou = c?.parou != null && !cobra, vai = parou && !!c!.o.embora, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, f = jogo.posse === "h" ? 1 : -1,
+      fixo = cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * f, z: c!.bola![1]} : vai ? c!.o : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : festa ? festa.u < 0.95 || !festa.autor ? {x: festa.p.l === "h" ? W - 3 : 3, z: mix(MEIO, jogo.bola.z, 0.6)} : {x: festa.autor.x, z: festa.autor.z} :
+        // no escanteio, o canto e a área; no lateral, a linha
+        para?.tipo === "esc" ? {x: para.x - (para.l === "h" ? 1 : -1) * meia() * 0.3, z: mix(para.z, MEIO, 0.12)} : para?.tipo === "lat" ? {x: mix(jogo.bola.x, foco, 0.25), z: jogo.bola.z} : null, ap = !parou && jogo.perigo ? 1 : 0, aa = parou ? 0 : lim((jogo.vai - 18) / 18), l = meia(), alem = 3 + 2 * beira + 5 * suave((Math.abs(jogo.bola.x - W / 2) - 38) / 11), dentro = (x: number) => lim(x, l - alem, W - l + alem), naBeira = (z: number) => suave((z - MEIO - 17) / 10);
+    if (corte) { lado = f * 2; foco = mira = dentro(fixo?.x ?? jogo.bola.x + lado); focoZ = miraZ = fixo?.z ?? jogo.bola.z; vf = vz = vPerto = vAbre = vZoom = vBeira = abre = zoom = 0; perto = ap; beira = naBeira(jogo.bola.z); return; }
     lado += (f * (jogo.perigo ? 3.2 : 2) - lado) * (1 - Math.exp(-dt * 0.8));
-    if (fixo) { mira = fixo.x; miraZ = fixo.z; } else { mira = puxa(mira, jogo.preve(2 / SEGUE)[0] + lado, FOLGA); miraZ = puxa(miraZ, jogo.preve(2 / SEGUE_Z)[1], FOLGA_Z); }
+    if (fixo) { mira = fixo.x; miraZ = fixo.z; } else { const sai = jogo.saindo; mira = puxa(mira, jogo.preve(2 / SEGUE)[0] + (sai ? 0 : lado), sai ? 1 : FOLGA); miraZ = puxa(miraZ, jogo.preve(2 / SEGUE_Z)[1], sai ? 0.5 : FOLGA_Z); }
     const az = vai ? 0.45 : parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : festa ? festa.u < 0.95 ? 0.3 : 0.52 : noLance && ap ? 0.16 : 0;
-    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [foco, vf] = mola(foco, vf, dentro(mira), h, SEGUE, ARRANQUE); [focoZ, vz] = mola(focoZ, vz, miraZ, h, SEGUE_Z, ARRANQUE); [perto, vPerto] = mola(perto, vPerto, ap, h, 2); [abre, vAbre] = mola(abre, vAbre, aa, h, aa > abre ? 2.2 : 1.6); [zoom, vZoom] = mola(zoom, vZoom, az, h, parou && !vai ? 3 : 2.6); }
+    const ab = Math.max(naBeira(jogo.preve(0.4)[1]), para?.tipo === "esc" ? naBeira(para.z) : 0);
+    for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [beira, vBeira] = mola(beira, vBeira, ab, h, 3.2); [foco, vf] = mola(foco, vf, dentro(mira), h, SEGUE, ARRANQUE); [focoZ, vz] = mola(focoZ, vz, miraZ, h, SEGUE_Z, ARRANQUE); [perto, vPerto] = mola(perto, vPerto, ap, h, 2); [abre, vAbre] = mola(abre, vAbre, aa, h, aa > abre ? 2.2 : 1.6); [zoom, vZoom] = mola(zoom, vZoom, az, h, parou && !vai ? 3 : 2.6); }
   };
   /** de quem é o nome embaixo dos pés: quem levou o cartão e, depois, quem vai bater a falta; senão, quem está com a bola */
   const emFoco = () => { const c = jogo.caso; return c?.parou == null ? jogo.dono ?? doGol()?.autor ?? null : naBola(true) > 0.5 ? c.bate : c.o; };

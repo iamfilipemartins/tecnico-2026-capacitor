@@ -61,6 +61,8 @@ export function chutando(p: Postura, u: number, forca: number, direita: boolean,
 const DOMINA = com({tronco: 0.1, torce: -0.12, cabeca: 0.38, omE: 0.2, omEa: 0.75, coE: 0.5, omD: -0.1, omDa: 0.6, coD: 0.6, qE: 0.2, qEa: 0.02, jE: 0.42, tE: 0.18, qD: 0.62, qDa: 0.16, jD: 0.5, tD: 0.15});
 const ESTICA = com({tronco: 0.34, torce: 0.2, tomba: 0.12, cabeca: 0.1, omE: 0.9, omEa: 0.85, coE: 0.5, omD: -0.7, omDa: 0.7, coD: 0.5, qE: 0.55, qEa: 0.12, jE: 1.35, tE: 0.3, qD: 1.12, qDa: 0.06, jD: 0.2, tD: -0.1});
 const SEGURA = com({tronco: 0.12, cabeca: 0.12, omE: 0.75, omEa: 0.12, coE: 1.35, omD: 0.75, omDa: 0.12, coD: 1.35, qE: 0.14, jE: 0.24, qD: 0.14, jD: 0.24});
+/** quem segura a bola acima da cabeça, no lateral */
+export const NAS_MAOS = com({tronco: -0.1, cabeca: 0.05, omE: 2.3, omEa: 0.1, coE: 1.1, omD: 2.3, omDa: 0.1, coD: 1.1});
 const ERGUE = com({tronco: -0.04, cabeca: -0.08, omE: 2.75, omEa: 0.16, coE: 0.35, omD: 2.75, omDa: 0.16, coD: 0.35, qEa: 0.12, qDa: 0.12});
 const daPerna = (p: Postura, direita: boolean) => direita ? p : espelho(p);
 /** amortece a bola que chega em u = 0, com o lado de dentro do pé */
@@ -72,7 +74,7 @@ export function cabeceando(p: Postura, u: number, pulo = 0.34): Postura {
   const q = mistura(p, sequencia([[-0.12, SOBE], [0.01, CABECEIA]], u), janela(u, -0.34, -0.14, 0.12, 0.42)); return {...q, y: q.y + pulo * Math.max(0, 1 - (u / 0.32) ** 2)};
 }
 /** com a bola nas mãos (o goleiro); k: quanto (0 a 1) */
-export const segurando = (p: Postura, k: number) => { const q = mistura(p, SEGURA, k); return {...q, qE: p.qE, jE: p.jE, tE: p.tE, qD: p.qD, jD: p.jD, tD: p.tD}; };
+export const segurando = (p: Postura, k: number, alto = false) => { const q = mistura(p, alto ? NAS_MAOS : SEGURA, k); return {...q, qE: p.qE, jE: p.jE, tE: p.tE, qD: p.qD, jD: p.jD, tD: p.tD}; };
 /** andando e batendo palmas para a torcida, com as mãos na altura do rosto */
 export const aplaudindo = (p: Postura, t: number, k: number): Postura => { const a = 0.07 + 0.2 * Math.abs(Math.sin(t * 9)), b = {...p, omE: 1.55, omEa: a - 0.3, coE: 1.15, omD: 1.55, omDa: a - 0.3, coD: 1.15}; return mistura(p, b, k); };
 /** de pé, com a placa erguida acima da cabeça */

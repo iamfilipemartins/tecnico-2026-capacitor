@@ -2,7 +2,7 @@
 // isto é uma encenação fiel aos números do jogo: quem está em campo (formação, trocas, expulsões), quem tem a posse e quem
 // pressiona, a estratégia de cada time, as finalizações e os lances do minuto. É sempre o mesmo quadro para o mesmo minuto
 // da mesma partida (sorteado pela semente dela) e não vai para o jogo salvo. A versão web e o app desenham a partir daqui.
-import type {Id, Jogo, Lado, Partida, Setor} from "./tipos.ts";
+import type {Estrategia, Id, Jogo, Lado, Partida, Setor} from "./tipos.ts";
 import {papel} from "./engine/partida.ts";
 import {estDe} from "./engine/estrategia.ts";
 import {semente, type JeitoDoCaso} from "./narrador.ts";
@@ -42,6 +42,10 @@ export interface QuadroVivo extends QuadroCampo {
   tatica: Record<Id, {com: [number, number]; sem: [number, number]}>;
   /** as finalizações de cada time até aqui que não viraram gol nem pênalti, e quantas delas foram no gol: a cena mostra as novas */
   chutes: Record<Lado, [total: number, noGol: number]>;
+  /** a estratégia de cada time neste minuto: muda o jeito de jogar */
+  est: Record<Lado, Estrategia>;
+  /** quem joga mais e quem joga menos do que a média dos que estão em campo (-1 a 1): os melhores recebem e driblam mais */
+  nivel: Record<Id, number>;
 }
 
 // onde cada linha fica, de trás para a frente, no campo do mandante (x de 0 a 100)
@@ -225,7 +229,9 @@ export function quadroVivo(G: Jogo, P: Partida, q: QuadroCampo): QuadroVivo {
     for (const e of P.ev) if (e[3] === l) { if (e[1] === "gol") { fin--; alvo--; } else if (e[1] === "pp") { fin--; if (e[5] === "def") alvo--; } }
     chutes[l] = [fin, alvo];
   }
-  return {...q, tatica: taticaDe(G, P), chutes};
+  const l = q.jog.filter(j => j.s !== "G"), media = l.reduce((t, j) => t + G.P[j.id].f, 0) / (l.length || 1), nivel: QuadroVivo["nivel"] = {};
+  for (const j of q.jog) nivel[j.id] = entre((G.P[j.id].f - media) / 8, -1, 1);
+  return {...q, tatica: taticaDe(G, P), chutes, est: {h: estDe(P.L.h), a: estDe(P.L.a)}, nivel};
 }
 /** o quadro do minuto m logo depois da cena de um lance dele que não foi gol: a bola fica com quem a cena mostrou, o goleiro na
  *  defesa e no tiro de meta, e um defensor na bola que bateu na trave ou foi tirada em cima da linha. Sem lance, o do minuto */
