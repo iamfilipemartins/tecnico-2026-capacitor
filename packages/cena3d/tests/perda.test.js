@@ -3,6 +3,9 @@
 import {joga} from "./joga.js";
 import {beforeAll, describe, expect, test, vi} from "vitest";
 import {ateAParte, escapada, ondePerde} from "../src/perda.ts";
+import {criarJogo} from "../src/jogadas.ts";
+import {MEDIDAS_CAMPO as M} from "../src/campo.ts";
+import {aSorte} from "./sorte.js";
 vi.mock("../../motor/src/data/base.ts", async original => ({...await original(), REPLAY_GOL: true}));
 
 const alguem = (x, z, s = "M") => ({x, z, vx: 0, vz: 0, s}), demora = (g, x, z) => Math.hypot(g.x - x, g.z - z) / 6, W = 100, H = 64;
@@ -17,6 +20,10 @@ describe("o módulo", () => {
   });
   test("livre, o passe cortado vale menos: melhor esperar alguém apertar", () => {
     const meus = [alguem(58, 32)], deles = [alguem(52, 35.5)], nota = aperto => ondePerde(situacao(meus, deles, {aperto})).nota; expect(nota(9)).toBeGreaterThan(nota(2.5) + 0.4);
+  });
+  test("o goleiro quase nunca entrega um passe curto: só a bola longa, disputada no alto", () => {
+    const meus = [alguem(58, 32)], deles = [alguem(52, 35.5)], nota = mais => ondePerde(situacao(meus, deles, mais)).nota; expect(nota({goleiro: true})).toBeGreaterThan(nota({}) + 1);
+    const longe = {x: 10, aperto: 9}, alvo = [alguem(40, 34, "A")], marca = [alguem(41.5, 35, "D")]; expect(ondePerde(situacao(alvo, marca, {...longe, goleiro: true}))?.jeito).toBe("aerea");
   });
   test("o chutão só sai apertado, e do próprio campo", () => {
     const deles = [alguem(48, 30, "D")], q = mais => ondePerde(situacao([], deles, {x: 16, ...mais})); expect(q({})?.jeito).toBe("chutao"); expect(q({aperto: 8})).toBeNull(); expect(q({x: 62})).toBeNull();
@@ -50,3 +57,19 @@ describe("partidas inteiras", () => {
   });
   test("há mais de um jeito de perdê-la, ninguém fica parado à espera de quem a tome, e a bola não salta", () => { if (process.env.VER) console.log([...jeitos].join(), (parado / quadros).toFixed(5)); expect(jeitos.size).toBeGreaterThan(2); expect(parado / quadros).toBeLessThan(0.002); expect(saltos).toEqual([]); });
 });
+
+// a bola está com um time, com quem a tem livre, e vem aí um lance do outro: em vez de uma bola entregue de longe de todos, ele toca para um
+// companheiro marcado, e é em cima deste que a bola se perde
+test("antes de um lance do outro time, quem perde a bola tem alguém em cima", async () => {
+  const A = await import("@jogo/motor/aovivo"), C = await import("@jogo/motor/comandos"), {quadroDoCampo, quadroVivo} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
+  aSorte(+(process.env.SEMENTE ?? 11)); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, vv); A.iniciarAoVivo(vv); const P = minhaPartida(G), R = A.ritmoDoCampo({}), q = quadroVivo(G, P, quadroDoCampo(G, P, 1)), D = A.DEIXA_MS / 1000 * R;
+  let n = 0, livre = 0, chegou = 0, demora = 0; for (let k = 0; k < 180; k++) {
+    const jogo = criarJogo(M), l = k % 2 ? "h" : "a", outro = l === "h" ? "a" : "h", X = u => l === "h" ? u : W - u; jogo.quadro(q, true); const gente = [...jogo.gente.values()], meus = gente.filter(g => g.l === l && g.s !== "G"), deles = gente.filter(g => g.l === outro && g.s !== "G"), perto = g => Math.min(...deles.map(o => Math.hypot(o.x - g.x, o.z - g.z)));
+    const leva = (lado, g, x, z) => { jogo.levaAte({l: lado, id: g.id, bola: [x, z], parada: null, gente: []}, D); let t = 0; for (; t < 9 && !jogo.deixa.pronta; t += 1 / 60) { jogo.passo(1 / 60 * jogo.pressa); olha?.(); } return t; }; let olha = null;
+    const a = meus.filter(g => g.s !== "A")[k % 6]; leva(l, a, X(26 + k % 5 * 7), 14 + k % 7 * 6); if (jogo.dono !== a || perto(a) < 8) continue; n++;
+    // o último de quem tinha a bola que a tocou, e o quanto ele estava apertado; a bola parada não conta
+    let v = null, feito = false; olha = () => { const {fase, dono} = jogo; if (feito) return; if (fase === "arma" && dono?.l === l) v = {ap: perto(dono)}; else if (fase !== "voo" && dono?.l === l) v = null; else if (fase !== "voo" && dono?.l === outro) { feito = true; if (v && v.ap > 4) livre++; } };
+    const b = deles[(k * 3 + 1) % deles.length]; demora += leva(outro, b, X(30 + k % 4 * 12), 12 + k % 5 * 10); if (jogo.dono === b) chegou++;
+  }
+  if (process.env.VER) console.log("livre", n, livre, chegou, (demora / n).toFixed(2)); expect(n).toBeGreaterThan(40); expect(livre / n).toBeLessThan(0.28); expect(chegou / n).toBeGreaterThan(0.85);
+}, 60000);

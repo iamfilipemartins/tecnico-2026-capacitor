@@ -61,3 +61,18 @@ test("com a bola no meio do ataque, ela não volta para a ponta num passe", asyn
   }
   if (process.env.VER) console.log("volta", n, volta, chegou); expect(n).toBeGreaterThan(25); expect(volta / n).toBeLessThan(0.15); expect(chegou / n).toBeGreaterThan(0.8);
 }, 60000);
+
+// a bola correndo, sem nenhum lance do motor no meio: cada posse passa por vários jogadores, e a parte de cada time continua a do motor
+test("a posse passa por vários jogadores antes de se perder", async () => {
+  const A = await import("@jogo/motor/aovivo"), C = await import("@jogo/motor/comandos"), {quadroDoCampo, quadroVivo} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
+  aSorte(11); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, vv); A.iniciarAoVivo(vv); const P = minhaPartida(G), base = quadroVivo(G, P, quadroDoCampo(G, P, 1));
+  const posses = []; let meu = 0, motor = 0, n = 0; for (let k = 0; k < 12; k++) {
+    const jogo = criarJogo(M); let de = null, toques = 0, t0 = 0, quem = null; for (let t = 0; t < 70; t += 1 / 60) {
+      // (o motor dá a bola a um time e ao outro, por uns 8 segundos: um pouco mais ou menos, para cada jogo ser diferente)
+      const posse = Math.floor(t / (6.5 + k * 0.25) + k / 2) % 2 ? "a" : "h"; if (t === 0) jogo.quadro({...base, posse}, true); else if (Math.floor(t * 60) % 60 === 0) jogo.quadro({...base, posse}, false); jogo.passo(1 / 60); n++; meu += jogo.posse === "h" ? 1 : 0; motor += posse === "h" ? 1 : 0;
+      const {dono, fase} = jogo; if (!dono || fase === "voo" || dono === quem) continue; if (dono.l !== de) { if (de && t - t0 > 2.5) posses.push(toques); de = dono.l; toques = 0; t0 = t; } quem = dono; toques++;
+    }
+  }
+  const media = posses.reduce((s, x) => s + x, 0) / posses.length; if (process.env.VER) console.log("posses", posses.length, media.toFixed(2), posses.sort((a, b) => a - b).join(), (meu / n).toFixed(2), (motor / n).toFixed(2));
+  expect(posses.length).toBeGreaterThan(20); expect(media).toBeGreaterThan(7); expect(parte(posses, x => x < 4)).toBeLessThan(0.12); expect(Math.abs(meu - motor) / n).toBeLessThan(0.1);
+}, 60000);

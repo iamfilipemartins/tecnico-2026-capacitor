@@ -132,9 +132,12 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   a área vazia e a cobrança. Numa bola pelo alto, quem recebe nunca muda a altura dela: se ele está longe, ela cai antes e quica
   (`lancamento.ts`). E todos se posicionam por onde ela vai cair (`aonde`, em `jogadas.ts`), para o time subir junto.
   Quando o motor quer a bola com o outro time, ninguém a entrega no pé dele: `perda.ts` acha o jeito mais natural de perdê-la dali, sempre
-  com um adversário na disputa. Com a bola, cada posse tenta uma ideia (`ideia.ts`), que dá preferência ao próximo passe e diz quem corre; se
-  o caminho fecha, vale a escolha normal (`escolhe`). No meio do ataque a jogada acaba ali: se o lance começa na ponta ou mais atrás, a
-  defesa trava a bola, e a sobra é de quem o começa (`segundaBola`).
+  com um adversário na disputa. Antes de um lance do outro time, quem a tem livre toca para um companheiro marcado, se der tempo, e é em cima
+  deste que ela se perde (`aoMarcado`); o goleiro quase só a perde num lançamento. Fora isso, uma posse quase sempre passa por vários jogadores antes
+  de vencer (`TOQUES` e `CURTA`, em `perdeu`): o que um time tem a mais é descontado na posse seguinte.
+  Com a bola, cada posse tenta uma ideia (`ideia.ts`), que dá preferência ao próximo passe e diz quem corre; se o caminho fecha, vale a
+  escolha normal (`escolhe`). No meio do ataque a jogada acaba ali: se o lance começa na ponta ou mais atrás, a defesa trava a bola, e a
+  sobra é de quem o começa (`segundaBola`).
 - **Curva da bola.** O desvio da reta sai da física: a força do efeito vezes o quadrado do tempo no ar, sobre oito (`desvioDaCurva`, em
   `replay.ts`, com um efeito por tipo de chute em `EFEITO`). O lado vem do pé de quem bate (`peBom`). A cena do gol, o campinho e o "rever os
   gols" usam a mesma conta.

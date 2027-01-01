@@ -71,7 +71,7 @@ export type Desvio = "cruzamento" | "chute" | "cabeca" | "defesa" | "corte";
 /** a deixa: a jogada que leva a bola até o começo da cena de um lance. Onde (x, z) e com quem ela tem de estar, até quando, onde
  *  fica cada um que está na cena, e desde quando ela está pronta (na bola parada, desde quando o jogo parou). sai: no escanteio e no
  *  lateral, de que lado a bola sai do campo, o desvio que se quer e quem vai cobrar; desvio: o que houve */
-interface Leva {i: Inicio; x: number; z: number; quem: Atleta | null; marca: Atleta | null; ate: number; onde: Map<Id, [number, number]>; pronta: number | null; sai: {lado: number; jeito: Desvio; cobra: Id | null} | null; desvio: {id: Id; jeito: Desvio; x: number; z: number; t: number} | null; t: number; corre: number; /** com a bola no outro time: desde quando ele espera o bote */ espera?: number; /** na bola parada, antes de um lance: a bola a caminho do lugar dela, ou posta nele */ vem: {t: number; x: number; z: number; dur: number} | null}
+interface Leva {i: Inicio; x: number; z: number; quem: Atleta | null; marca: Atleta | null; ate: number; onde: Map<Id, [number, number]>; pronta: number | null; sai: {lado: number; jeito: Desvio; cobra: Id | null} | null; desvio: {id: Id; jeito: Desvio; x: number; z: number; t: number} | null; t: number; corre: number; /** com a bola no outro time: desde quando ele espera o bote, e quantas vezes ela já foi para alguém marcado */ espera?: number; toques?: number; /** na bola parada, antes de um lance: a bola a caminho do lugar dela, ou posta nele */ vem: {t: number; x: number; z: number; dur: number} | null}
 /** a bola parada no meio do jogo: de quem é, onde e desde quando; bate: quem cobra; vem: a bola já está no lugar; maos: desde quando ela
  *  está nas mãos de quem cobra o lateral; cai: quem sofreu a falta; onde: os lugares na área, antes de um escanteio */
 export interface Parada {tipo: TipoDeParada; l: Lado; x: number; z: number; t: number; bate: Atleta | null; vem: boolean; maos: number | null; cai: Atleta | null; onde: Map<Id, [number, number]> | null}
@@ -99,9 +99,11 @@ const PERTO = 0.85;
 /** e a que distância os outros ficam de onde o jogo parou para um cartão ou uma lesão */
 const RODA = 4.6, /* na cobrança: os adversários, a 9,15 m da bola; quem bate, tantos metros atrás dela */ RAIO = CAMPINHO.raio + 0.35, ATRAS = 2.3, /* quem cai vira o corpo na queda, cada vez mais devagar */ VIRA = 4;
 /** quanto dura a posse de um time, no mínimo, antes de ele poder perdê-la */
-const POSSE = 4.2;
+const POSSE = 4.2, /* a posse não vence antes de passar por tantos jogadores, a não ser que o time já tenha ficado com a bola tantos segundos a mais */ TOQUES = 5, CURTA = 6;
 /** do começo do movimento até o toque na bola (mais, se for preciso virar o corpo) */
 const ARMA = 0.36;
+/** antes de um lance do outro time, o quanto a mais se espera por uma perda de bola disputada (s) */
+const FOLGA = 0.3;
 /** o que um corpo aguenta, em metros e radianos por segundo: arrancar, frear e virar */
 const ARRANCA = 6.5, FREIA = 9.5, GIRO = 6.6;
 /** onde a bola fica em relação ao corpo (m): à frente de quem conduz, de quem bate e de quem domina, e para o lado do pé */
@@ -123,7 +125,7 @@ const naAreaDe = (l: Lado, x: number, z: number, folga = 0) => avanco(l, x) < CA
 export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: boolean | "dentro") => number = () => 0, altura: (id: Id) => number = id => aparenciaDe(id).altura, poupa = false, memoria: (id: Id) => Memoria | null = () => null) {
   const E = M.corpo, RB = M.bola, gente = new Map<Id, Atleta>(), bola = {x: W / 2, y: RB, z: MEIO};
   const contas: Contas = {passes: 0, certos: 0, cortes: 0, botes: 0, dribles: 0, chutes: 0, defesas: 0, cruzamentos: 0, lancamentos: 0, laterais: 0, escanteios: 0, faltas: 0};
-  let t = 0, posse: Lado = "h", desde = 0, /* quanto tempo o mandante ficou com a bola além do que o motor diz */ sobra = 0, quer: Lado = "h", sugerido: Id | null = null, fase: Fase | null = null, ultimo: Atleta | null = null, lance = "", leva: Leva | null = null, caso: Caso | null = null, /* a bola ainda não saiu do meio-campo; quem deu a saída; e, por via das dúvidas, até quando */ meio = false, deu: Atleta | null = null, meioAte = 0, bvx = 0, bvz = 0, /* o lance a caminho (ou na tela), se ele já acabou, se está preparado e se quem o começa espera por alguém */ peca: Lance | null = null, feito = false, arrumou = false, espera = false, /* da falta na área até o pênalti acabar */ pen: Penalti | null = null, vistos: Record<Lado, [number, number]> | null = null;
+  let t = 0, posse: Lado = "h", desde = 0, /* quantos do time já a receberam, na posse que começou em toquesDe */ toques = 0, toquesDe = 0, /* quanto tempo o mandante ficou com a bola além do que o motor diz */ sobra = 0, quer: Lado = "h", sugerido: Id | null = null, fase: Fase | null = null, ultimo: Atleta | null = null, lance = "", leva: Leva | null = null, caso: Caso | null = null, /* a bola ainda não saiu do meio-campo; quem deu a saída; e, por via das dúvidas, até quando */ meio = false, deu: Atleta | null = null, meioAte = 0, bvx = 0, bvz = 0, /* o lance a caminho (ou na tela), se ele já acabou, se está preparado e se quem o começa espera por alguém */ peca: Lance | null = null, feito = false, arrumou = false, espera = false, /* da falta na área até o pênalti acabar */ pen: Penalti | null = null, vistos: Record<Lado, [number, number]> | null = null;
   // o chute que o motor contou e ainda não foi mostrado: no gol (true) ou para fora; e desde quando o time está atrás dele
   const chute: Record<Lado, boolean | null> = {h: null, a: null}; let ataque = 0, marcador: Atleta | null = null;
   // o jeito de jogar de cada time, o nível de cada um e quando a posse mudou num corte ou num desarme (para o contra-ataque)
@@ -190,7 +192,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   /** o time l acabou de roubar a bola e sai em velocidade */
   const noContra = (l: Lado) => l === posse && (t - roubou < estilo[l].contra || (rapido.l === l && t < rapido.ate)) && avanco(l, bola.x) < 74;
   const domina = (g: Atleta) => {
-    if (g.l !== posse) { posse = g.l; desde = roubou = t; ataque = 0; } devendo = 0;
+    if (g.l !== posse) { posse = g.l; desde = roubou = t; ataque = 0; } devendo = 0; if (toquesDe !== desde) { toquesDe = desde; toques = 0; } toques++;
     if (escorrega(g)) return; pensa(g); if (leva) return bola.y > RB * 2 ? conduz(g, t) : encaminha(g);
     const aperto = pertoDe(outro(g.l), g.x, g.z)[1], vai = chute[g.l] !== null, no = bola.y > RB * 2;
     // apertado, o domínio já prepara o passe; livre, sai com a bola
@@ -280,7 +282,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   // ---------- perder a bola (perda.ts): sempre com um adversário na jogada, e nunca de presente ----------
   /** o jeito mais natural de g perdê-la agora. pressa: o quanto a hora já passou (0 a 1); custo: o que mais pesa, antes de um lance */
   const comoPerde = (g: Atleta, pressa: number, custo: (o: Atleta, x: number, z: number, T: number) => number = () => 0): Perda<Atleta> | null => {
-    const l = g.l, imp = linha(l) + 0.4, deles = time(outro(l)).filter(o => o.s !== "G" && !noSolo(o)); return ondePerde<Atleta>({x: bola.x, z: bola.z, espera: arma(), meus: time(l).filter(r => r !== g && !noSolo(r) && avanco(l, r.x) <= imp), deles, demora, depois: (o, s) => depois(o, s), avanco: x => avanco(l, x), rasteira: n => lim(0.17 + n / PASSE, 0.3, 2.2), longa: n => minimo(n, NATURAL), grama: ROLA, aperto: pertoDe(outro(l), g.x, g.z)[1], pressa, custo, sorte, dentro: (x, z) => x > 2 && x < W - 2 && z > 1.5 && z < H - 1.5});
+    const l = g.l, imp = linha(l) + 0.4, deles = time(outro(l)).filter(o => o.s !== "G" && !noSolo(o)); return ondePerde<Atleta>({x: bola.x, z: bola.z, espera: arma(), meus: time(l).filter(r => r !== g && !noSolo(r) && avanco(l, r.x) <= imp), deles, demora, depois: (o, s) => depois(o, s), avanco: x => avanco(l, x), rasteira: n => lim(0.17 + n / PASSE, 0.3, 2.2), longa: n => minimo(n, NATURAL), grama: ROLA, aperto: pertoDe(outro(l), g.x, g.z)[1], goleiro: g.s === "G", pressa, custo, sorte, dentro: (x, z) => x > 2 && x < W - 2 && z > 1.5 && z < H - 1.5});
   };
   /** g passa (ou lança), e a bola é de um adversário, que se antecipa; o companheiro para quem ela ia também vai nela */
   const entrega = (g: Atleta, {jeito, quem, alvo, px, pz, dur}: Perda<Atleta>) => {
@@ -334,7 +336,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   /** está na hora de perder a bola: o motor a deu ao outro time. Quem está para chutar segura mais um pouco */
   // a posse da cena acompanha a do motor pelo total: quem já ficou com a bola mais do que a parte dele a perde, e quem ficou
   // menos a segura
-  const perdeu = (l: Lado) => { const passou = (l === "h" ? sobra : -sobra) - (avanco(l, bola.x) > 52 ? 1.7 : 0); return t - desde > POSSE && (passou > 3 || ((quer !== l ? passou > 0.4 : passou > 2) && !(chute[l] !== null && ataque && t - ataque < 6))); };
+  const perdeu = (l: Lado) => { const passou = (l === "h" ? sobra : -sobra) - (avanco(l, bola.x) > 52 ? 1.7 : 0); return t - desde > POSSE && !(toques < TOQUES && passou < CURTA) && (passou > 3 || ((quer !== l ? passou > 0.4 : passou > 2) && !(chute[l] !== null && ataque && t - ataque < 6))); };
   /** o bote de o em g, que está com a bola: ele chega nela daqui a T segundos ou, se ela vai se afastando, um pouco depois. false: não dá.
    *  jeito: na falta, de carrinho, na perna de quem está com ela (chegada), ou com o corpo nele (tranco) */
   const bote = (o: Atleta, g: Atleta, T: number, ate: number, jeito: "bote" | "carrinho" | "tranco" | "chegada" = "bote") => {
@@ -367,7 +369,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     if (ap && !meio && perdeu(l)) {
       devendo ||= t; const pr = lim((t - devendo) / 4);
       if (g.s !== "G") {
-        if (largo > BEIRADA && da < 4.5 && podeParar() && sorte() < 0.75) { perda = "fora"; return praFora(g); }
+        if (largo > BEIRADA && da < 3.5 && podeParar() && sorte() < 0.75) { perda = "fora"; return praFora(g); }
         if (da < 2.8 && sorte() < 0.6 && bote(ap, g, 0.34, 0.95)) { perda = "desarme"; return; }
         if (u > 40 && sorte() < 0.5 && dribla(g, 2, true)) { perda = "drible"; return; }
       }
@@ -945,6 +947,19 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     const p = comoPerde(g, 1, (_o, x, z) => dist(x, z, d.x, d.z) / PRESSA); if (!p || (p.jeito !== "corte" && p.jeito !== "errado")) return false;
     entrega(g, p); const {v} = fase as {v: Voo}; if (v.para === p.quem) v.seg = sobraPra(p.quem, v.px, v.py, v.pz, v.t + v.dur); return true;
   };
+  /** antes de um lance do outro time, quem está livre não entrega a bola: toca para um companheiro marcado, e é o marcador quem a toma dele. custo:
+   *  quanto falta para o lance se o a tem em (x, z), T segundos depois do toque; cabe: o mais que se aceita. null: nenhum a tempo */
+  const aoMarcado = (g: Atleta, custo: (o: Atleta, x: number, z: number, T: number) => number, cabe: number): Omit<Voo, "de" | "x" | "y" | "z" | "t"> | null => {
+    const l = g.l, imp = linha(l) + 0.4, deles = time(outro(l)).filter(o => o.s !== "G" && !noSolo(o)); let m: {r: Atleta; px: number; pz: number; T: number; nota: number} | null = null;
+    for (const r of time(l)) {
+      const n0 = dist(r.x, r.z, bola.x, bola.z); if (r === g || r.s === "G" || noSolo(r) || n0 < 5 || n0 > 26 || avanco(l, r.x) > imp) continue;
+      const [px, pz] = depois(r, arma() + 0.17 + n0 / PRESSA, mix(r.x, bola.x, 0.12), mix(r.z, bola.z, 0.12)), n = dist(px, pz, bola.x, bola.z) || 1, ux = (px - bola.x) / n, uz = (pz - bola.z) / n, T = Math.max(0.28, 0.17 + n / PRESSA, demora(r, px, pz) - arma()); if (T > 1.3) continue;
+      // ninguém no caminho, e o marcador chega nele pouco depois da bola
+      let o: Atleta | null = null, c = 9, livre = true; for (const e of deles) { const k = (e.x - bola.x) * ux + (e.z - bola.z) * uz; if (k > 1 && k < n - 2.2 && Math.abs((e.x - bola.x) * uz - (e.z - bola.z) * ux) < 1.5) livre = false; const s = demora(e, px, pz); if (s < c) { c = s; o = e; } }
+      if (!o || !livre || c > arma() + T + 0.3) continue; const nota = custo(o, px, pz, Math.max(T, c - arma()) + 0.45) + sorte() * 0.2; if (nota < cabe && (!m || nota < m.nota)) m = {r, px, pz, T, nota};
+    }
+    return m && {tipo: "passe", para: m.r, px: m.px, py: RB, pz: m.pz, dur: m.T, alto: 0};
+  };
   /** o que g faz com a bola, na deixa */
   const encaminha = (g: Atleta) => {
     const d = leva!, l = d.i.l; if (d.pronta != null) return conduz(g, t + 0.3);
@@ -981,7 +996,9 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     const ateLa = (o: Atleta, x: number, z: number, T: number) => { const resto = dist(x, z, d.x, d.z); return T + (o === q ? resto / 6.5 : 0.3 + resto / PRESSA + Math.max(0, demora(q, d.x, d.z) - arma() - T - resto / PRESSA - 0.3)) + (d.sai ? Math.max(0, avanco(l, x) - avanco(l, bola.x) - 8) * 0.06 : 0); }, perdida = comoPerde(g, caso ? 1 : lim(1 - (d.ate - t - 2) / 2.6), caso || d.sai ? (o, x, z, T) => 1.7 * ateLa(o, x, z, T) : ateLa);
     // (se quem vem tomá-la chega quase tão depressa, ele segue com ela até o bote)
     const Tb = da / 11 + 0.3, espera = !!ap && da > 3.4 && Tb < (caso || d.sai ? 1 : 1.5) && (!(caso || d.sai) || d.ate - t > 2.4) && g.s !== "G" && t - (d.espera ?? t) < 0.7 && ateLa(ap, mix(ap.x, bola.x, 0.6), mix(ap.z, bola.z, 0.6), Tb) < (perdida ? arma() + perdida.nota + 0.25 : 99);
-    if (espera) { d.espera ??= t; return conduz(g, t + 0.1); } if (perdida) return entrega(g, perdida);
+    if (espera) { d.espera ??= t; return conduz(g, t + 0.1); }
+    if (da > 3.8 && (d.toques ?? 0) < 2) { const resta = d.ate - t - arma(), w = aoMarcado(g, ateLa, /* (antes de um escanteio, a bola ainda tem de sair do campo) */ d.sai ? resta - praSair(d, d.x, d.z) : Math.max(resta + FOLGA, perdida ? perdida.nota + 0.3 : 0)); if (w) { d.toques = (d.toques ?? 0) + 1; contas.passes++; return manda(g, w); } }
+    if (perdida) return entrega(g, perdida);
     // ninguém à mão: ele ainda anda um pouco com ela, e quem vem tomá-la chega; no fim do tempo, a bola sai errada
     if (d.ate - t > 1.5 + dist(bola.x, bola.z, d.x, d.z) / PRESSA) return conduz(g, t + 0.2);
     let m: {o: Atleta; px: number; pz: number; T: number; nota: number} | null = null;
