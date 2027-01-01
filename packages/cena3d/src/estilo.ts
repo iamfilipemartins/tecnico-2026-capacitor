@@ -46,5 +46,11 @@ const JUNTAS = {M: 9.5, A: 18} as const;
 export const ESTREITA = 0.84;
 /** onde alguém do setor s fica, com a linha da defesa em d e o lugar dele em u: ninguém longe demais dela */
 export const junta = (s: "M" | "A", u: number, d: number): number => { const m = d + JUNTAS[s]; return u > m ? m + (u - m) * 0.18 : u; };
+/** com a bola, o time também vai junto: quanto o meio e o ataque ficam, no máximo, à frente da defesa (unidades), e o lugar de alguém deles com
+ *  a defesa em d. Com a bola lá atrás, o ataque recua para dar opção */
+const COM_ELA = {M: 21, A: 34} as const;
+export const juntaCom = (s: "M" | "A", u: number, d: number): number => Math.min(u, d + COM_ELA[s]);
+/** o time está esticado demais? 0: não; 1: muito. tam: do último ao primeiro, sem o goleiro (unidades) */
+export const esticado = (tam: number): number => lim((tam - 31) / 11);
 /** a altura da última linha, com a bola a u do próprio gol: a do time (d), ou mais à frente, para não deixar a bola longe demais */
 export const naLinha = (e: Estilo, u: number, d: number): number => Math.min(Math.max(d, Math.min(u - e.linha[0], e.linha[1])), e.linha[1]);

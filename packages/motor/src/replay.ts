@@ -780,7 +780,8 @@ function perde(c: Ctx, fim: Exclude<FimLance, "gol">, {t0, tL, bx, by, gx, alto,
     const fx = alto ? entre(gx, CAMPO.gol[0] + 1, CAMPO.gol[1] - 1) : lado < 0 ? CAMPO.gol[0] - 2.2 : CAMPO.gol[1] + 2.2;
     if (!cob) tL = t0 + forte(dist(bx, by, fx, 0), vel);
     if (modo === "sai") fecha(); else C.pula(t0 + 0.07, tL + 0.08, lerp(g[0], gx, 0.6), 2.3);
-    C.bolaVai(t0, tL, fx, 0, ar, alto ? 1.25 : hL, efeito, true); C.tGol = tL; C.gx = fx; C.alto = alto;
+    // (de perto, ela passa raspando o travessão: mais alta que isso, subiria a perder de vista)
+    C.bolaVai(t0, tL, fx, 0, ar, alto ? entre(0.9 + by * 0.025, 1.05, 1.25) : hL, efeito, true); C.tGol = tL; C.gx = fx; C.alto = alto;
     segueReto(C, fx + (fx - 50) * 0.15, PRA_FORA);
   } else {  // o goleiro já foi; o defensor mais perto chega antes da bola e tira em cima da linha
     const tS = lerp(t0, tL, 0.92), lx = lerp(bx, gx, 0.97);

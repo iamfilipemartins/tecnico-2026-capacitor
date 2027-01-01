@@ -54,6 +54,8 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ estilo.ts             o que muda no jeito de jogar com a estratégia do time (posse, retranca, ataque total)
 ├─ duelo.ts              o drible e o desarme no meio do jogo
 ├─ parada.ts             o lateral, o escanteio e a falta comum, com a cobrança rápida
+├─ penalti.ts            o pênalti, da falta na área à cobrança: quem fica onde em cada etapa, e o que falta para poder bater
+├─ lancamento.ts         a bola pelo alto: a altura e o tempo pela distância, o ar, os quiques e a rolagem
 ├─ sons.ts               os sons da partida, criados por conta: a torcida, o gol, o "uuh", o toque, o chute, a luva, a trave e o apito
 ├─ trilha.ts             o que se ouve, quando e em que volume: no campinho, numa cena e no relógio (sem 3D e sem tela)
 ├─ troca.ts              a cena da substituição: a placa, quem sai, quem entra e o quarto árbitro
@@ -123,6 +125,10 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   força de cada um. O que fica a cargo dele (passes, dribles, desarmes, laterais, escanteios e faltas comuns) tem de caber entre um minuto e
   outro, acabar com a bola do time que o motor manda e ceder a vez na hora de um gol ou de um cartão. Nada disso entra nas estatísticas nem
   no jogo salvo. Depois de um gol, a comemoração dura `LANCE_MS.festa` e dá lugar ao replay curto (`trechoDoGol`).
+  Antes de um lance, a deixa (`deixa` no motor, `levaAte` no campinho) leva a bola até onde ele começa: `duraDeixa(inicio)` diz quanto ela
+  dura, e o relógio espera um pouco mais se a bola vem de longe. A de um pênalti (`PENALTI_MS`) tem a falta dentro da área (`inicio.falta`),
+  a área vazia e a cobrança. Numa bola pelo alto, quem recebe nunca muda a altura dela: se ele está longe, ela cai antes e quica
+  (`lancamento.ts`). E todos se posicionam por onde ela vai cair (`aonde`, em `jogadas.ts`), para o time subir junto.
 - **Rever os lances.** `lancesParaRever(G, j)` lista os gols, os pênaltis perdidos e as cobranças do seu último jogo, e `cenaParaRever` devolve
   a cena: a que passou ao vivo, se o jogo ainda está na memória (`guardarCena`), ou uma refeita com o mesmo autor, passe e tipo de jogada.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer

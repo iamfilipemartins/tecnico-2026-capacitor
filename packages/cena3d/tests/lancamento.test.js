@@ -1,10 +1,9 @@
 // A bola pelo alto no campinho (lancamento.ts): a altura sai da distância, e não de quanto tempo quem recebe leva para chegar. Ela cai na
 // gravidade, perde velocidade no caminho, quica cada vez mais baixo e rola. E no jogo inteiro: nada de bola pendurada, nem de salto dela.
-import {aSorte} from "./sorte.js";  // a sorte que se repete, antes do motor
+import {joga} from "./joga.js";
 import {beforeAll, expect, test, vi} from "vitest";
-import {MEDIDAS_CAMPO as M, criarCampo} from "../src/campo.ts";
+import {MEDIDAS_CAMPO as M} from "../src/campo.ts";
 import * as L from "../src/lancamento.ts";
-import {opcoesDoCampo} from "../src/opcoes.ts";
 vi.mock("../../motor/src/data/base.ts", async original => ({...await original(), REPLAY_GOL: true}));
 
 const g = 9.81 * M.corpo, RB = M.bola, arco = (n, T, y1 = RB) => L.arcoDe(n, T, RB, y1, RB, g);
@@ -26,23 +25,11 @@ test("ela chega onde e quando tem de chegar, desce mais inclinada do que subiu, 
 
 const altos = []; let pior = 0;
 beforeAll(async () => {
-  const A = await import("@jogo/motor/aovivo"), R = A.ritmoDoCampo({}), C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
-  aSorte(+(process.env.SEMENTE ?? 7)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true, encena: () => true}); setG(G); G.rep = C.REPLAY_CHANCES;
-  for (let jogos = 0; jogos < 3;) {
-    if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
-    jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
-    let t = 0, prox = 0, era = null, vista = "", foi = null, levou = null, antes = null, alta = null;
-    while (G.partida && (G.partida.min < 90 || A.festa(vv, t))) {
-      t += 1000 / 60; if (t >= prox) { prox = t + A.msPorMinuto(G); A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } if (!G.partida) break; }
-      if (A.cenaNaTela(vv, t)) A.pularFesta(vv, t); const d = A.deixa(vv, t), c = vv.gol?.campo, na = (d && c) || A.encenando(vv, t) || null, m = G.partida.min, T = A.partidaNaTela(G, vv, t), acabou = !na && foi ? foi : null, chave = `${m}|${T.ev.length}`; foi = na ? {chance: !!vv.gol.chance} : null;
-      if (era == null || (!na && (acabou || chave !== vista))) for (const {q, corte} of quadrosDaCena(G, T, m, era, !!acabou && !acabou.chance, !!acabou && acabou.chance)) { campo.jogada(q, corte || era == null); if (corte) antes = alta = null; era = q.lance; } vista = chave;
-      if (d && c && levou !== d) { levou = d; campo.levaAte(d.inicio, d.dur / 1000 * R, c.rot); } campo.passo(R / 60); const x = campo.lance; if (na && x && !x.acabou) A.acertarLance(vv, c, x.s == null ? null : x.s * 1000 / R, t);
-      // do pé até o toque seguinte: a altura e a distância de cada bola alta, com a bola rolando. E ela nunca salta de um quadro para o outro
-      const b = jogo.bola, voa = jogo.fase === "voo" && !jogo.noLance; if (voa && antes?.voa) pior = Math.max(pior, Math.hypot(b.x - antes.x, b.y - antes.y, b.z - antes.z) / jogo.pressa);
-      if (voa) { alta ??= {x: b.x, z: b.z, m: 0}; alta.m = Math.max(alta.m, b.y); } if (alta && !voa) { if (alta.m > 1) altos.push([Math.hypot(b.x - alta.x, b.z - alta.z), alta.m]); alta = null; } antes = {x: b.x, y: b.y, z: b.z, voa};
-    }
-    campo.livrar();
-  }
+  let antes = null, alta = null; await joga(3, {quadro({jogo}, corte) {
+    // do pé até o toque seguinte: a altura e a distância de cada bola alta, com a bola rolando. E ela nunca salta de um quadro para o outro
+    if (corte) antes = alta = null; const b = jogo.bola, voa = jogo.fase === "voo" && !jogo.noLance; if (voa && antes?.voa) pior = Math.max(pior, Math.hypot(b.x - antes.x, b.y - antes.y, b.z - antes.z) / jogo.pressa);
+    if (voa) { alta ??= {x: b.x, z: b.z, m: 0}; alta.m = Math.max(alta.m, b.y); } if (alta && !voa) { if (alta.m > 1) altos.push([Math.hypot(b.x - alta.x, b.z - alta.z), alta.m]); alta = null; } antes = {x: b.x, y: b.y, z: b.z, voa};
+  }});
 }, 90000);
 if (process.env.VER) test("números", () => console.log(altos.length, pior.toFixed(2), altos.map(([d, m]) => `${d.toFixed(0)}:${m.toFixed(1)}`).join(" ")));
 test("no jogo, a bola não fica pendurada", () => {

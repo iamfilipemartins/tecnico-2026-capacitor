@@ -56,7 +56,7 @@ function confere(cena, onde) {
   } else if (cena.fim === "trave") {  // na trave ou no travessão, e volta
     expect(Math.min(Math.abs(bx - p0), Math.abs(bx - p1)) < 0.3 || (cena.alto && bh > 0.9), onde).toBe(true); expect(f[2], onde).toBeGreaterThan(5);
   } else if (cena.fim === "fora") {  // ao lado do gol ou por cima dele
-    expect(Math.abs(by), onde).toBeLessThan(0.3); expect(bx < p0 - 1 || bx > p1 + 1 || bh > 1.1, onde).toBe(true); expect(f[2], onde).toBeLessThan(0);
+    expect(Math.abs(by), onde).toBeLessThan(0.3); expect(bx < p0 - 1 || bx > p1 + 1 || bh > 1.04, onde).toBe(true); expect(f[2], onde).toBeLessThan(0);
   } else {  // em cima da linha: um defensor está na bola, que ainda não entrou
     expect(cena.fim, onde).toBe("linha");
     expect(by, onde).toBeGreaterThan(0.4); expect(by, onde).toBeLessThan(2); expect(bx, onde).toBeGreaterThan(p0); expect(bx, onde).toBeLessThan(p1);
