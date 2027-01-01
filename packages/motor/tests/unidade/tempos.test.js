@@ -37,7 +37,7 @@ describe("a velocidade de verdade", () => {
   });
   test("lançamentos, cruzamentos e escanteios ficam no ar o tempo de uma bola de verdade", () => {
     // a primeira bola pelo alto de cada jogada: a distância (m) e o tempo no ar (s)
-    const faixa = {"pas:lanca:": [1.7, 2.25], "pas:lanca40:": [2.15, 2.5], "pas:vira:": [2.35, 2.75], "cruz:ponta:A": [1.45, 1.85], "cruz:esc:A": [1.5, 2], "cruz:fal:A": [1.4, 1.85]}, vistos = new Set();
+    const faixa = {"pas:lanca:": [1.55, 2], "pas:lanca40:": [1.95, 2.3], "pas:vira:": [2.1, 2.5], "cruz:ponta:A": [1.45, 1.85], "cruz:esc:A": [1.5, 2], "cruz:fal:A": [1.4, 1.85]}, vistos = new Set();
     for (const c of cenas) for (const [k, [a, b]] of Object.entries(faixa)) if (c.jogada.startsWith(k) && !/casq|curto/.test(c.jogada)) {
       const [i, j] = c.arcos[0], T = (c.bola[j][0] - c.bola[i][0]) * c.dur / 1000; vistos.add(k);
       expect(T, c.onde).toBeGreaterThan(a); expect(T, c.onde).toBeLessThan(b);

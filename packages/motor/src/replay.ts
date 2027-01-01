@@ -147,9 +147,9 @@ export const METRO = 0.68;
 export const ALTURA = 3.76, GRAVIDADE = 9.81 / METRO;
 // quanto tempo cada bola leva na vida real, em segundos de jogo (d em unidades). Rasteira: sai de 10 m/s e, quanto mais longe,
 // mais forte, até 17; firme: quanto mais depressa que um passe comum. Pelo alto: sobe é a inclinação com que ela sai do pé
-// (0,625, um lançamento; 0,45, um cruzamento), e quanto mais longe ela cai, mais alta e mais demorada. Chute: na velocidade dele
+// (0,5, uns 27°, num lançamento; 0,45 num cruzamento), e quanto mais longe ela cai, mais alta e mais demorada. Chute: na velocidade dele
 const rasteira = (d: number, firme = 1) => d * METRO / Math.min(17, 10 + 0.35 * d * METRO) / firme / RITMO;
-const peloAlto = (d: number, sobe = 0.625) => Math.sqrt(2 * d * METRO * sobe / 9.81) / RITMO;
+const peloAlto = (d: number, sobe = 0.5) => Math.sqrt(2 * d * METRO * sobe / 9.81) / RITMO;
 const forte = (d: number, ms: number) => d * METRO / ms / RITMO;
 /** o passe rasteiro: quanto do caminho a bola já fez na parte s do tempo dele. Sai mais depressa do pé, e a grama a segura */
 const ROLA = 0.62;
@@ -362,7 +362,7 @@ function sobra(c: Ctx, de: string, modo: string, onde: string) {
   if (de === "nada") { C.bolaEm(0, 40, 17.5, 0.1); t1 = 0.3; C.bolaVai(0, t1, kx, ky - 1, true, 0.25); }  // bola viva na área
   else {
     const t0 = levanta(c, de, c.q), u = C.bolaFim();
-    t1 = t0 + peloAlto(dist(u[1], u[2], kx, ky), chao ? 0.55 : 0.45);
+    t1 = t0 + peloAlto(dist(u[1], u[2], kx, ky), chao ? 0.5 : 0.45);
     C.toque(t0); C.bolaVai(t0, t1, kx, ky, true, chao ? 0.05 : 0.75, de === "lat" ? 0 : -2.4, true);
   }
   // a disputa: um de cada time no ponto em que a bola cai

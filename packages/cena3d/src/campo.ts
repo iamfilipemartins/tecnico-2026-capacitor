@@ -185,7 +185,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     const b = bola.position, dt = c.mem.quando < 0 ? 1 : agora - c.mem.quando, alto = a?.tipo === "segura" && !!a.alto, k = c.mao = lim(c.mao + (a?.tipo === "segura" ? 4 : jogo.fase === "voo" ? -14 : -5) * dt), pulo = a?.tipo === "defesa" ? 0.07 * Math.max(0, 1 - ((agora - a.ini + 0.1) / 0.13) ** 2) : 0;
     pisa(g, solto ? NA_ESPERA : SOLTO); const pen = jogo.penalti, abaixa = pen?.bate === g ? abaixado(pen, agora) : 0;
     // no drible, o corpo ginga; na pedalada, um pé passa por cima da bola
-    const D = g.drible, noD = (p: Postura) => D ? mistura(p, noDrible(p, D, agora), D.fim == null ? 1 : 1 - suave((agora - D.fim) / 0.25)) : p; let guia: Guia | null = null;
+    const D = g.drible, noD = (p: Postura) => D ? mistura(p, noDrible(p, D, agora), suave((agora - D.ini) / 0.18) * (D.fim == null ? 1 : 1 - suave((agora - D.fim) / 0.25))) : p; let guia: Guia | null = null;
     if (D && !D.marca && D.fim == null) for (const q of pedaladas(D)) { const w = (agora - q.t) / 0.17; if (Math.abs(w) < 1) { const [x, f, y, k] = porCima(w), l = q.pe ? -1 : 1, S = Math.sin(g.dir), C = Math.cos(g.dir); guia = {pe: q.pe, x: b.x + (l * x * C + f * S) * g.e, y, z: b.z + (f * C - l * x * S) * g.e, k}; } }
     const {postura, alt} = emPe(g.passos, c.mem, g, g.e, agora, gesto, toque, a ?? (solto ? "espera" : null), p => pen && abaixa > 0 ? {...mistura(k > 0 ? segurando(p, k, alto) : p, ABAIXA, abaixa), y: p.y - 0.34 * abaixa} : k > 0 ? segurando(p, k, alto) : pen?.gol === g ? {...deCima(naEspera(p), ABRE, deBracosAbertos(pen, agora)), y: pulo} : solto ? {...naEspera(p), y: pulo} : protesta(g) > 0 ? deCima(p, RECLAMA, protesta(g)) : sente(g, noD(p)), guia);
     // no chão: o carrinho (com o pé na bola), a queda
