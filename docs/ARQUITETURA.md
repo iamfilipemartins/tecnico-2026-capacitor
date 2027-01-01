@@ -52,6 +52,8 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ palco.ts              o lance no campinho de quadro em quadro, igual na web e no app: o relógio, os sons, o grito, o replay curto e a transição
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
 ├─ estilo.ts             o que muda no jeito de jogar com a estratégia do time (posse, retranca, ataque total)
+├─ perda.ts              como se perde a bola com ela nos pés: o passe cortado, o errado, a bola aérea e o chutão (só a escolha)
+├─ ideia.ts              a jogada que o time tenta: saída, tabela, ultrapassagem, virada, pivô e bola nas costas (quem corre e para onde)
 ├─ duelo.ts              o drible e o desarme no meio do jogo
 ├─ parada.ts             o lateral, o escanteio e a falta comum, com a cobrança rápida
 ├─ penalti.ts            o pênalti, da falta na área à cobrança: quem fica onde em cada etapa, e o que falta para poder bater
@@ -129,6 +131,13 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   dura, e o relógio espera um pouco mais se a bola vem de longe. A de um pênalti (`PENALTI_MS`) tem a falta dentro da área (`inicio.falta`),
   a área vazia e a cobrança. Numa bola pelo alto, quem recebe nunca muda a altura dela: se ele está longe, ela cai antes e quica
   (`lancamento.ts`). E todos se posicionam por onde ela vai cair (`aonde`, em `jogadas.ts`), para o time subir junto.
+  Quando o motor quer a bola com o outro time, ninguém a entrega no pé dele: `perda.ts` acha o jeito mais natural de perdê-la dali, sempre
+  com um adversário na disputa. Com a bola, cada posse tenta uma ideia (`ideia.ts`), que dá preferência ao próximo passe e diz quem corre; se
+  o caminho fecha, vale a escolha normal (`escolhe`). No meio do ataque a jogada acaba ali: se o lance começa na ponta ou mais atrás, a
+  defesa trava a bola, e a sobra é de quem o começa (`segundaBola`).
+- **Curva da bola.** O desvio da reta sai da física: a força do efeito vezes o quadrado do tempo no ar, sobre oito (`desvioDaCurva`, em
+  `replay.ts`, com um efeito por tipo de chute em `EFEITO`). O lado vem do pé de quem bate (`peBom`). A cena do gol, o campinho e o "rever os
+  gols" usam a mesma conta.
 - **Rever os lances.** `lancesParaRever(G, j)` lista os gols, os pênaltis perdidos e as cobranças do seu último jogo, e `cenaParaRever` devolve
   a cena: a que passou ao vivo, se o jogo ainda está na memória (`guardarCena`), ou uma refeita com o mesmo autor, passe e tipo de jogada.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer
