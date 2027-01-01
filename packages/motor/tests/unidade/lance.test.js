@@ -63,7 +63,7 @@ describe("o lance no campinho", () => {
       const n = (vv.n ??= new Map()).get(g) ?? vv.n.size; vv.n.set(g, n); if (n > 1) return; const x = A.deixa(vv, rel.t);
       if (n === 0 && no < 6000) { A.acertarLance(vv, c, null, rel.t); expect(A.deixa(vv, rel.t)).toBe(d); esperou++; }
       else if (n === 0) { vv.ini ??= rel.t; A.acertarLance(vv, c, (rel.t - vv.ini) * 0.9, rel.t); if (!A.festa(vv, rel.t) || (g.rep && rel.t >= g.rep.t0)) return; expect(Math.abs(rel.t - c.t0 - (rel.t - vv.ini) * 0.9)).toBeLessThan(26); seguiu++; }
-      else { if (x) A.acertarLance(vv, c, null, rel.t); if (!A.deixa(vv, rel.t)) { soltou ||= no; } expect(no).toBeLessThan(g.campo.dur + d.dur * 4 + 9000); }
+      else { if (x) A.acertarLance(vv, c, null, rel.t); if (!A.deixa(vv, rel.t)) { soltou ||= no; } expect(no).toBeLessThan(g.campo.dur + d.max + 9000); }
       // tudo o que vem depois muda junto
       expect(g.ate - c.t0).toBeCloseTo(antes.ate - antes.t0, 5); if (g.rep) expect(g.rep.t0 - c.t0).toBeCloseTo(antes.rep - antes.t0, 5);
     }});

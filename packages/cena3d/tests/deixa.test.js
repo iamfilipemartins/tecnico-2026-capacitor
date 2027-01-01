@@ -51,7 +51,7 @@ test("na bola parada, a tela diz qual é antes de a cena abrir", () => {
   const l = cenas.filter(c => c.i.parada); expect(l.length).toBeGreaterThan(3); for (const c of l) expect(c.aviso).toBe(c.i.parada);
 });
 test("a deixa dura no máximo o combinado, e a cena abre antes quando a bola chega antes", () => {
-  for (const c of cenas) { expect(c.max).toBe(Math.round((c.i.parada === "esc" ? A.DEIXA_ESC_MS : A.DEIXA_MS) / RITMO)); expect(c.durou).toBeLessThan(c.max + 40); } expect(cenas.some(c => c.durou < c.max * 0.85)).toBe(true);
+  for (const c of cenas) { expect(c.max).toBe(Math.round(A.duraDeixa(c.i) / RITMO)); expect(c.durou).toBeLessThan(c.max + 40); } expect(cenas.some(c => c.durou < c.max * 0.85)).toBe(true);
 });
 test("um quadro sem tempo (o primeiro da tela) não estraga o corpo de ninguém", async () => {
   const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE} = await import("@jogo/motor/estado");

@@ -45,7 +45,7 @@ beforeAll(async () => {
 
 test("todo gol e toda grande chance começa no campinho, sem demorar", () => {
   expect(l.length).toBeGreaterThan(20); expect(l.some(x => x.chance) && l.some(x => !x.chance) && l.some(x => x.parada)).toBe(true);
-  for (const x of l) { expect(x.ini, x.rot.jogada).toBeDefined(); expect((x.ini - x.t0) * R / 1000, x.rot.jogada).toBeLessThan(13); } const e = l.map(x => (x.ini - x.t0) / 1000).sort((a, b) => a - b); expect(e[e.length >> 1]).toBeLessThan(4.2);
+  for (const x of l) { expect(x.ini, x.rot.jogada).toBeDefined(); expect((x.ini - x.t0) * R / 1000, x.rot.jogada).toBeLessThan(x.parada === "pen" ? 13 + A.PENALTI_MS / 1000 : 13); } const e = l.filter(x => x.parada !== "pen").map(x => (x.ini - x.t0) / 1000).sort((a, b) => a - b); expect(e[e.length >> 1]).toBeLessThan(4.2);
 });
 test("ninguém salta de lugar nem corre mais do que uma pessoa, e a bola não salta", () => { expect(saltos).toEqual([]); expect(bola).toEqual([]); expect(corre).toBeLessThan(12.5); });
 test("o lance espera o goleiro se levantar da defesa de antes", () => { expect(l.filter(x => x.caido).map(x => [x.rot.jogada, x.parada])).toEqual([]); });

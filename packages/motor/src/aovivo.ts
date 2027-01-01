@@ -12,7 +12,7 @@ import {penaltis} from "./engine/lances.ts";
 import {empateCopa} from "./engine/copa.ts";
 import {REPLAY_CHANCES, REPLAY_DESLIGADO, REPLAY_MEUS, decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
 import {jeitoDoCaso, narracao, registrarNarracao, rodarNarrando, type JeitoDoCaso, type Narrado} from "./narrador.ts";
-import {quadroDoCampo, saidaDeBola} from "./campo.ts";
+import {DEIXA_MS, PENALTI_MS, quadroDoCampo, saidaDeBola} from "./campo.ts";
 import {REPLAY_GOL} from "./data/base.ts";
 import {inicioDaCena, roteiroChance, roteiroCobranca, roteiroGol, roteiroPenaltiPerdido, trechoDoGol, type Inicio, type Onde, type Roteiro, type Trecho} from "./replay.ts";
 import {guardarCena} from "./rever.ts";
@@ -64,9 +64,8 @@ export interface Festa {
 }
 /** a jogada que leva o campinho até o começo da cena: quando começou, quanto dura (ms) e onde ela tem de chegar. A cena abre no
  *  fim dela, ou antes, se a bola já chegou (abrirCena) */
-export interface Deixa {t0: number; dur: number; inicio: Inicio}
-/** a deixa dura até isto (ms de bola rolando: na tela, menos, conforme o ritmo) */
-export const DEIXA_MS = 3360;
+export interface Deixa {t0: number; dur: number; inicio: Inicio; /** o quanto o relógio espera, no máximo, o lance começar no campinho (ms) */ max: number}
+export {DEIXA_MS, PENALTI_MS};
 /** antes de um escanteio, até isto: o time ataca, e a bola sai num desvio de quem defende */
 export const DEIXA_ESC_MS = 4480;
 /** com o lance no próprio campinho, depois que a bola entra: a comemoração em campo, até o replay curto ou, sem ele, até a saída de bola; e,
@@ -75,8 +74,8 @@ export const LANCE_MS = {festa: 3600, semReplay: 3650, chance: 1500} as const;
 /** a transição entre o campinho e o replay curto (e a substituição), nas cores do time: quanto ela leva para cobrir a tela, e o mesmo para
  *  descobri-la. Em ms de bola rolando */
 export const VINHETA_MS = 380;
-/** o quanto o relógio espera, no máximo, o lance começar no campinho: isto vezes a deixa dele */
-const ESPERA_LANCE = 4;
+/** o quanto o relógio ainda espera, no máximo, o lance começar no campinho, depois da deixa dele: isto vezes a deixa comum */
+const ESPERA_LANCE = 3;
 /** um cartão ou uma lesão do seu jogo, como acontece no campinho: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e
  *  mostra o cartão (ou chama o atendimento), e a bola volta a rolar: depois de um cartão, com a cobrança da falta */
 export interface Caso {
@@ -202,7 +201,7 @@ export function abrirCena(vv: AoVivo, agora: number) { const g = vv.gol; if (g &
 /** o campinho diz em que ponto está o lance c que acontece nele (ms de tela desde o começo do roteiro; null: ainda não começou, porque a
  *  bola ou alguém está a caminho), e o relógio o acompanha */
 export function acertarLance(vv: AoVivo, c: CenaNaTela, ms: number | null, agora: number) {
-  const g = festa(vv, agora); if (!g || g.campo !== c || (g.rep && agora >= g.rep.t0) || (ms == null && g.deixa && agora - g.deixa.t0 > g.deixa.dur * ESPERA_LANCE)) return;
+  const g = festa(vv, agora); if (!g || g.campo !== c || (g.rep && agora >= g.rep.t0) || (ms == null && g.deixa && agora - g.deixa.t0 > g.deixa.max)) return;
   const t0 = ms == null ? Math.max(c.t0, agora + 100) : agora - ms; if (Math.abs(t0 - c.t0) > (ms == null ? 0 : 25)) mudaCena(g, t0);
 }
 /** um toque na tela durante a cena de um lance: vai para a etapa seguinte. Devolve o que começa: o lance (no campinho, ou a cena dele), o
@@ -429,9 +428,11 @@ export const temLances = (G: Jogo, vv: AoVivo): boolean => temDeixa(G, vv) && !!
 export const temDeixa = (G: Jogo, vv: AoVivo): boolean => REPLAY_GOL && !!vv.deixas && !vv.semReplay && !G.semCampo && (G.vel || 1) < 4;
 // onde cada um está na tela quando o lance sai: em 3D, o campinho é que diz; no campo visto de cima, é o quadro do minuto anterior
 const ondeNaTela = (G: Jogo, vv: AoVivo, P: Partida, m: number): Onde => temDeixa(G, vv) ? vv.onde?.() ?? new Map(quadroDoCampo(G, P, Math.max(0, m - 1)).jog.map(j => [j.id, [j.x, j.y] as const])) : null;
+/** quanto dura a deixa de cada lance (ms de bola rolando) */
+export const duraDeixa = (i: Pick<Inicio, "parada">): number => i.parada === "esc" ? DEIXA_ESC_MS : i.parada === "pen" ? DEIXA_MS + PENALTI_MS : DEIXA_MS;
 function comDeixa(G: Jogo, g: Festa, agora: number) {
-  const c = (g.campo ?? g.rep)!, inicio = inicioDaCena(c.rot), dur = naTela(G, inicio.parada === "esc" ? DEIXA_ESC_MS : DEIXA_MS);
-  g.deixa = {t0: agora, dur, inicio}; mudaCena(g, c.t0 + dur);
+  const c = (g.campo ?? g.rep)!, inicio = inicioDaCena(c.rot), dur = naTela(G, duraDeixa(inicio));
+  g.deixa = {t0: agora, dur, inicio, max: dur + ESPERA_LANCE * naTela(G, DEIXA_MS)}; mudaCena(g, c.t0 + dur);
 }
 // o lance no próprio campinho: a jogada, a comemoração nele e, num gol com replay, o fim da jogada de novo
 function noCampinho(G: Jogo, rot: Roteiro, agora: number, chance: boolean, replay: boolean): Festa {

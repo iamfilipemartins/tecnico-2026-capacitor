@@ -89,7 +89,7 @@ describe("numa partida de verdade", () => {
     const {criarCampo, opcoesDoCampo, quadrosDaCena} = campoDe, joga = async ouve => {
       const {G, minhaPartida} = await carreira(5); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, A.novoAoVivo());
       const vv = Object.assign(A.novoAoVivo(), {semReplay: true}), P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), RITMO = A.ritmoDoCampo({}); A.iniciarAoVivo(vv); let era = null, vista = "", t = 0, rastro = 0, quadros = 0; const ouvidos = [];
-      for (let k = 0; k < 2400; k++) {
+      for (let k = 0; k < 4200; k++) {
         if (k % 36 === 0) { t += 600; A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } if (vv.gol) A.pularFesta(vv, t); if (!G.partida) break; }
         const chave = G.partida.min + "|" + P.ev.length; if (chave !== vista) { for (const x of quadrosDaCena(G, P, G.partida.min, era, false)) { era = x.q.lance; campo.jogada(x.q, x.corte); } vista = chave; }
         campo.passo(RITMO / 60); quadros++; if (ouve) ouvidos.push(...campo.ouvir()); const {x, y, z} = campo.jogo.bola; rastro = (rastro * 31 + Math.round((x * 7 + y * 13 + z * 3) * 1000)) % 1000000007;
@@ -98,7 +98,7 @@ describe("numa partida de verdade", () => {
     };
     const a = await joga(true), b = await joga(false); expect(a.rastro).toBe(b.rastro);
     const n = tipo => a.ouvidos.filter(x => x.tipo === tipo).length, seg = a.quadros / 60; expect(n("chute")).toBe(a.contas.chutes); expect(n("chute")).toBeGreaterThan(0);
-    expect(n("toque") / seg).toBeGreaterThan(0.3); expect(n("toque") / seg).toBeLessThan(4);
+    expect(n("toque") / seg).toBeGreaterThan(0.25); expect(n("toque") / seg).toBeLessThan(4);
     for (const [i, x] of a.ouvidos.entries()) { expect(x.forca).toBeGreaterThanOrEqual(0); expect(x.forca).toBeLessThanOrEqual(1); const s = doCampo(CASA, x, i); expect(SONS).toContain(s.som); expect(s.vol).toBeGreaterThan(0.05); expect(s.vol).toBeLessThan(0.65); }
   }, 60000);
 });

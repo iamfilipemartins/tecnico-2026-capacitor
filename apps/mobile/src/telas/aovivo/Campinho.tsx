@@ -24,7 +24,7 @@ import {vv} from "./estado";
 import {Quadro3DCampo} from "./Campo3D";
 import {BolaDesenho, TRACO} from "./Replay";
 import {tem3D} from "./Replay3D";
-import {PARADAS} from "@jogo/motor/rotulos";
+import {PARADAS, avisoDaParada} from "@jogo/motor/rotulos";
 import {casoCobrou, casoHouve, casoSaiu, largaLance, mudaPerigo, pulaLance, pularCaso, pularTroca, somDoJogo} from "./relogio";
 
 const {larg: W, alt: H} = CAMPINHO, MOLDURA = 3, LW = W + 2 * MOLDURA, LH = H + 2 * MOLDURA, ESCALA = 0.62, nativo = Platform.OS !== "web";
@@ -145,7 +145,7 @@ export function Campinho(p: PropsCampinho) {
             {saindo(caso, p.agora) ? <Aviso key={"s" + caso.t0} txt={EXPULSO} baixo={!tem3D() || falhou} /> : null}
             {p.agora >= caso.cartao && !saindo(caso, p.agora) && (caso.cobra == null || caso.sai == null) ? <Tarja key={"c" + caso.t0} G={p.G} P={p.P} caso={caso} alto={noAlto(p)} /> : null}
           </Pressable>)
-        : (deixa || p.lance) && !p.esconder ? <Pressable testID="pulaLance" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pulaLance} style={estilos.sobre}>{deixa && aviso?.d === deixa ? <Aviso txt={PARADAS[aviso.qual]} /> : null}</Pressable> : null}
+        : (deixa || p.lance) && !p.esconder ? <Pressable testID="pulaLance" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={pulaLance} style={estilos.sobre}>{deixa && aviso?.d === deixa ? <Aviso txt={avisoDaParada(p.G, deixa.inicio) ?? PARADAS[aviso.qual]} /> : null}</Pressable> : null}
     </View>
   );
 }
@@ -170,9 +170,9 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
   const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, cobra: null as number | null, indo: false, etapa: 0}).current;
   // numa substituição, o quadro do mesmo minuto muda (quem entrou no lugar de quem saiu); na deixa, a bola vai até o começo da cena;
   // e, na volta de uma cena, ela está com quem a cena mostrou
-  // numa deixa em duas etapas (antes de um escanteio ou de um lateral), a segunda começa quando a primeira acaba
-  const [saiu, setSaiu] = useState<Deixa | null>(null), etapa = deixa && saiu === deixa ? 1 : 0, etapas = useMemo(() => deixa ? quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio) : null, [G, T, m, deixa]);
-  useEffect(() => { if (!deixa || !etapas || etapas.length < 2) return; const k = setTimeout(() => setSaiu(deixa), deixa.dur * etapas[0].parte); return () => clearTimeout(k); }, [deixa, etapas]);
+  // numa deixa em etapas (antes de um escanteio, de um lateral ou de um pênalti), cada uma começa quando a anterior acaba
+  const [feita, setFeita] = useState<{d: Deixa; n: number} | null>(null), etapa = deixa && feita?.d === deixa ? feita.n : 0, etapas = useMemo(() => deixa ? quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio) : null, [G, T, m, deixa]);
+  useEffect(() => { if (!deixa || !etapas || etapas.length <= etapa + 1) return; const k = setTimeout(() => setFeita({d: deixa, n: etapa + 1}), deixa.dur * etapas[etapa].parte); return () => clearTimeout(k); }, [deixa, etapas, etapa]);
   const q = useMemo(() => etapas ? etapas[etapa].q : caso ? cobra != null ? quadroDaCobranca(quadroNoCaso(G, T, m, caso), caso) : indo ? quadroDoExpulso(quadroNoCaso(G, T, m, caso), caso) : quadroNoCaso(G, T, m, caso) : s.escondido && !esconder ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m), [G, T, m, parada, etapas, etapa, caso, cobra, indo, esconder]);  // eslint-disable-line react-hooks/exhaustive-deps
   const cores = useMemo(() => ({h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}), [P]);
   const px = (x: number) => (x + MOLDURA) * u;
@@ -203,7 +203,7 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     // a jogada que sai do meio depois de uma saída de bola começa na saída, mesmo se ela não chegou a ser desenhada (o
     // relógio andou logo depois da cena do gol, com o campinho escondido): a saída aparece na hora e a bola sai dela
     const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
-    if (leva) aplicar(q, etapa ? leva.dur * etapas![1].parte : Math.max(200, leva.dur * etapas![0].parte - (performance.now() - leva.t0)));
+    if (leva) aplicar(q, etapa ? leva.dur * etapas![etapa].parte : Math.max(200, leva.dur * etapas![0].parte - (performance.now() - leva.t0)));
     // um cartão ou uma lesão: os dois e a bola se encontram, e é aí que o jogo para
     // depois do cartão, o expulso vai até a lateral, e cada um, para o lugar dele na cobrança
     else if (caso) { if (novoCaso || bate || sai || s.lance !== q.lance || s.u !== u) aplicar(q, sai ? SAI_DE_CIMA * 0.9 / ritmoDoCampo(G) : bate ? COBRA_DE_CIMA * 0.6 / ritmoDoCampo(G) : novoCaso ? CASO_DE_CIMA / ritmoDoCampo(G) : 0); }

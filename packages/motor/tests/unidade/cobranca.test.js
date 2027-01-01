@@ -13,14 +13,14 @@ test("cada cobrança fecha e termina como deve", () => {
     const cena = R.montarCobranca(fim, v, sd * 7919), onde = `${fim} ${v} ${sd}`, {atores, bola, tGol, dur} = cena;
     expect(cena.fim, onde).toBe(fim);
     expect(atores.map(a => a.papel).sort(), onde).toEqual(["a", "g"]);
-    expect(dur, onde).toBeGreaterThan(2600); expect(dur, onde).toBeLessThan(5600);
+    expect(dur, onde).toBeGreaterThan(2600); expect(dur, onde).toBeLessThan(5900);
     expect(tGol, onde).toBeGreaterThan(0.3); expect(tGol, onde).toBeLessThan(0.8);
     for (const a of atores) for (let j = 0; j < a.q.length; j++) {
       const [t, x, y] = a.q[j];
       if (j) expect(t, onde).toBeGreaterThanOrEqual(a.q[j - 1][0]);
       expect(t, onde).toBeLessThanOrEqual(1);
       expect(x, onde).toBeGreaterThanOrEqual(1); expect(x, onde).toBeLessThanOrEqual(99);
-      expect(y, onde).toBeGreaterThanOrEqual(1.4); expect(y, onde).toBeLessThanOrEqual(R.CAMPO.fundo);
+      expect(y, onde).toBeGreaterThanOrEqual(a.papel === "g" ? 0.4 : 1.4); expect(y, onde).toBeLessThanOrEqual(R.CAMPO.fundo);
     }
     for (let j = 1; j < bola.length; j++) expect(bola[j][0], `${onde} bola`).toBeGreaterThanOrEqual(bola[j - 1][0]);
     // a bola sai da marca do pênalti

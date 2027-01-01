@@ -9,8 +9,9 @@ import {semente, type JeitoDoCaso} from "./narrador.ts";
 import type {Inicio} from "./replay.ts";
 import type {Volta} from "./aovivo.ts";
 
-/** medidas do campinho: o campo inteiro, deitado; o mandante defende a esquerda (x = 0) e ataca para a direita */
-export const CAMPINHO = {larg: 100, alt: 64, area: [16.5, 40.3] as const, pequena: [5.5, 18.3] as const, gol: 7.3, marca: 11, raio: 9.15} as const;
+/** medidas do campinho: o campo inteiro, deitado; o mandante defende a esquerda (x = 0) e ataca para a direita. 100 são 105 m: as marcas
+ *  (16,5 m de área, 11 m do pênalti, 9,15 m de raio) têm o tamanho delas nessa escala, a mesma dos roteiros */
+export const CAMPINHO = {larg: 100, alt: 64, area: [15.7, 38.4] as const, pequena: [5.24, 17.45] as const, gol: 6.97, marca: 10.4, raio: 8.7} as const;
 
 /** um jogador no campinho: x e y no campo, o setor (G, D, M, A) e a marca de um lance recente */
 export interface NoCampo {
@@ -247,12 +248,41 @@ export function quadroDepois(G: Jogo, P: Partida, m: number): QuadroCampo {
   if (j.s !== "G") { j.x = arred(fundo + f * Math.min(X(j), 12)); j.y = arred(entre(j.y, meio - 9, meio + 9)); }
   return {...q, bola: {x: arred(j.x + f * 1.4), y: arred(j.y + 0.6), dono: j.id}, posse: o, ataque: false};
 }
+/** antes da cena de um lance, o jogo vai até o começo dela em até isto (ms de bola rolando: na tela, menos, conforme o ritmo) */
+export const DEIXA_MS = 3360;
+/** no pênalti, a deixa vai até a falta; e, da falta até o lance começar (o apito e a corrida do batedor), passa isto: o árbitro aponta a marca,
+ *  todos saem da área e a bola é posta nela. Com a corrida, uns 12 s de tela em 1x, da falta à batida */
+export const PENALTI_MS = 12100;
+/** na cobrança do pênalti, onde fica quem não bate nem está no gol: fora da área e da meia-lua, atrás da bola, quase todos na beira da área; dois
+ *  zagueiros do time que cobra ficam mais atrás, com um atacante do outro. l: o time que cobra; jog: quem está em campo; fixos: quem já tem o
+ *  lugar dele (os da cena) */
+export function lugaresNoPenalti(l: Lado, jog: readonly NoCampo[], fixos: ReadonlyMap<Id, readonly [x: number, y: number]>): Map<Id, [number, number]> {
+  const meio = CAMPINHO.alt / 2, X = (u: number) => l === "h" ? CAMPINHO.larg - u : u, U = (x: number) => l === "h" ? CAMPINHO.larg - x : x, {marca} = CAMPINHO, [fundo] = CAMPINHO.area, R = CAMPINHO.raio + 0.9, lugar = new Map<Id, [number, number]>(), ocupado: [number, number][] = [...fixos.values()].map(([x, y]) => [U(x), y - meio]);
+  const livres = jog.filter(j => !fixos.has(j.id) && j.marca !== "vm"), atras = (lado: Lado, s: Setor, n: number) => livres.filter(j => j.l === lado && j.s === s).sort((a, b) => U(b.x) - U(a.x)).slice(0, n);
+  const ficam = [...atras(l, "D", livres.filter(j => j.l === l && j.s === "D").length > 2 ? 2 : 1).map((j, i, t): [NoCampo, number, number] => [j, 47, t.length > 1 ? (i ? 1 : -1) * Math.sign(t[1].y - t[0].y || 1) * 8 : 0]), ...atras(outro(l), "A", 1).map((j): [NoCampo, number, number] => [j, 41, entre(j.y - meio, -9, 9)])];
+  for (const j of livres) if (j.s === "G") lugar.set(j.id, [X(j.l === l ? 86 : 1), meio]); for (const [j, u, v] of ficam) lugar.set(j.id, [X(u), meio + v]);
+  // as vagas: a beira da área, acompanhando a meia-lua, e mais uma fila atrás dela
+  const vagas: [number, number][] = []; for (const fila of [0, 3.1]) for (let v = -18.2 + fila / 2; v <= 18.3; v += 2.6) { const r = R + fila, u0 = fundo + 1.1 + fila; vagas.push([Math.max(u0, Math.abs(v) < r ? marca + Math.sqrt(r * r - v * v) : 0), v]); }
+  // (e ninguém fica no caminho de quem vem bater)
+  const corridas = ocupado.filter(([u]) => u > marca + 1), livre = ([u, v]: [number, number]) => corridas.every(([a, b]) => { const k = entre(((u - marca) * (a - marca) + v * b) / ((a - marca) ** 2 + b * b), 0, 1); return Math.hypot(u - marca - (a - marca) * k, v - b * k) > 1.8; });
+  const longe = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]), vem = livres.filter(j => !lugar.has(j.id)).map(j => ({j, p: [U(j.x), j.y - meio] as [number, number]})).sort((a, b) => a.p[0] - b.p[0]);
+  for (const {j, p} of vem) { const v = vagas.filter(q => livre(q) && ocupado.every(o => longe(o, q) > 1.9)).sort((a, b) => longe(a, p) - longe(b, p))[0] ?? [fundo + 8, p[1]] as [number, number]; ocupado.push(v); lugar.set(j.id, [X(v[0]), meio + v[1]]); }
+  return lugar;
+}
 /** a deixa no campo visto de cima, em etapas (parte: que parte dela cada uma dura): a bola e quem está na cena do lance vão para
  *  onde ela começa; os outros ficam no quadro q. Antes de um escanteio ou de um lateral, primeiro quem vai cobrar ataca por
- *  aquele lado, com um marcador na frente; daí a bola desvia nele e sai do campo */
+ *  aquele lado, com um marcador na frente; daí a bola desvia nele e sai do campo. No pênalti, há a falta na área, todos saem dela, com a
+ *  bola na marca, e o batedor toma distância */
 export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; parte: number}[] {
   const onde = new Map(i.gente.map(g => [g.id, [g.x, g.y]])), f = i.l === "h" ? 1 : -1, meio = CAMPINHO.alt / 2, lado = Math.sign(i.bola[1] - meio) || 1;
   const faz = (x: number, y: number, dono: Id | null, lance: string): QuadroCampo => ({...q, jog: q.jog.map(j => { const g = onde.get(j.id); return g ? {...j, x: arred(entre(g[0], 1, 99)), y: arred(entre(g[1], 2, 62))} : j; }), bola: {x: arred(x), y: arred(y), dono}, posse: i.l, ataque: true, lance});
+  if (i.parada === "pen") {
+    const [fx, fy] = i.falta ?? i.bola, perto = (l: Lado) => q.jog.filter(j => j.l === l && j.s !== "G" && j.marca !== "vm" && j.id !== i.id).sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy))[0], cai = perto(i.l), faz2 = perto(outro(i.l)), bate = i.id != null ? onde.get(i.id) : undefined, onde0 = new Map(onde);
+    if (cai) onde.set(cai.id, [fx - f * 1.4, fy]); if (faz2) onde.set(faz2.id, [fx + f * 1.2, fy + 1.4]); const falta = {q: faz(fx, fy, cai?.id ?? null, "deixa"), parte: FALTA};
+    onde.clear(); for (const [id, p] of onde0) onde.set(id, p); for (const [id, p] of lugaresNoPenalti(i.l, q.jog, onde0 as Map<Id, [number, number]>)) onde.set(id, p);
+    if (i.id != null) onde.set(i.id, [i.bola[0] - f * 1.6, i.bola[1] + 0.5]); const sai = {q: faz(...i.bola, i.id, "deixa sai"), parte: (1 - FALTA) * 0.55}; if (i.id != null && bate) onde.set(i.id, bate);
+    return [falta, sai, {q: faz(...i.bola, null, "deixa bate"), parte: (1 - FALTA) * 0.3}];
+  }
   if (i.parada !== "esc" && i.parada !== "lat") return [{q: faz(entre(i.bola[0], 0.5, 99.5), entre(i.bola[1], 0.5, 63.5), i.parada ? null : i.id, "deixa"), parte: 1}];
   const esc = i.parada === "esc", x = esc ? 50 + f * 35 : i.bola[0], y = meio + lado * (esc ? 19 : 26), m = q.jog.filter(j => j.l !== i.l && j.s !== "G" && j.marca !== "vm").sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (m) onde.set(m.id, [x + f * 3.6, y - lado * (esc ? 1.2 : 0)]);
@@ -260,6 +290,8 @@ export function quadrosDaDeixa(q: QuadroCampo, i: Inicio): {q: QuadroCampo; part
   const ataca = {q: faz(x + f * 1.4, y + 0.6, i.id, "deixa"), parte: 0.6}; if (cobra) onde.set(i.id!, cobra);
   return [ataca, {q: faz(esc ? 50 + f * 51.2 : x + f * 5, esc ? y + lado * 4 : meio + lado * (meio + 1.2), null, "deixa fora"), parte: 0.25}];
 }
+// que parte da deixa de um pênalti vai até a falta
+const FALTA = DEIXA_MS / (DEIXA_MS + PENALTI_MS);
 /** quanto dura, no campo visto de cima, a jogada até a falta de um caso (ms de bola rolando) */
 export const CASO_DE_CIMA = 1700;
 /** numa expulsão, até ele deixar o campo */
@@ -308,7 +340,7 @@ export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null
   return {...q, jog: q.jog.map(j => { if (j.marca === "vm") return j === o ? fora : j; const [x, y] = lugar(j); return {...j, x: arred(entre(x, 1, 99)), y: arred(entre(y, 1, 63))}; }), bola: {x: arred(bx), y: arred(by), dono: bate?.id ?? null}, lance: `${q.lance} cobranca`};
 }
 /** quando a tarja da bola parada aparece, no campo visto de cima (que parte da deixa já passou): na que sai do campo, já fora */
-export const avisoDaDeixa = (i: Inicio): number => i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;
+export const avisoDaDeixa = (i: Inicio): number => i.parada === "pen" ? FALTA * 1.05 : i.parada === "esc" || i.parada === "lat" ? 0.8 : 0.6;
 /** o que a cena em 3D do campinho recebe no minuto m, na ordem (ela tem o ritmo dela e faz o caminho entre os quadros). era: a
  *  jogada que já está nela (null: nenhuma); voltou: a cena estava escondida por um replay. corte: todos aparecem no lugar, em
  *  vez de correr até ele (no começo, na saída de bola e na volta). seguiu: a chance perdida aconteceu nela mesma, e o jogo segue de onde

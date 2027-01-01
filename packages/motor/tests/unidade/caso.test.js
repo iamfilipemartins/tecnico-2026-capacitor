@@ -104,8 +104,8 @@ describe("os cartões e as lesões", () => {
     for (const s of [...SEMENTES, 52, 60, 71, 77]) partida(s, {viu(G, vv, rel, P, r) {
       const c = A.casoNaTela(vv, rel.t); if (!c || c.cobra == null || !r.lance) return; n++; const caso = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), q = F.quadroDaCobranca(caso, c), {x, y} = q.bola, o = q.jog.find(j => j.id === c.id); expect(q.lance).not.toBe(caso.lance); expect(q.jog.length).toBe(caso.jog.length);
       const l = c.volta === "meta" ? c.l : c.l === "h" ? "a" : "h", b = q.jog.find(j => j.id === q.bola.dono), f = l === "h" ? 1 : -1; expect(b.l).toBe(l); expect(b.id === c.id).toBe(c.volta === "meta"); expect((x - b.x) * f).toBeGreaterThan(0.9); expect(Math.hypot(b.x - x, b.y - y)).toBeLessThan(2.5);
-      for (const j of q.jog) { if (j.marca === "vm") { expect(j.y).toBeLessThan(0); continue; } expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(9.1); }
-      if (c.volta === "meta") { metas++; expect(l === "h" ? x : 100 - x).toBeLessThan(6); } else expect(Math.abs(y - 32) < 20.1 && (o.l === "h" ? x : 100 - x) < 16.4, `${x} ${y}`).toBe(false);
+      for (const j of q.jog) { if (j.marca === "vm") { expect(j.y).toBeLessThan(0); continue; } expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(F.CAMPINHO.raio); }
+      if (c.volta === "meta") { metas++; expect(l === "h" ? x : 100 - x).toBeLessThan(6); } else expect(Math.abs(y - 32) < 19.1 && (o.l === "h" ? x : 100 - x) < 15.6, `${x} ${y}`).toBe(false);
     }}); expect(n).toBeGreaterThan(20);
   });
   test("uma lesão do seu time: o jogo só para na troca obrigatória depois da cena dela", () => {
@@ -138,7 +138,7 @@ describe("os cartões e as lesões", () => {
     for (const s of SEMENTES) partida(s, {viu(G, vv, rel, P, r) {
       const c = A.casoNaTela(vv, rel.t); if (!c || !r.lance || c.cobra != null) return; const antes = F.quadroDoCampo(G, A.partidaNaTela(G, vv, rel.t), G.partida.min), q = F.quadroDoCaso(antes, c), o = q.jog.find(j => j.id === c.id), perto = q.jog.filter(j => j.l !== c.l && Math.hypot(j.x - o.x, j.y - o.y) < 3.2);
       expect(o).toBeTruthy(); expect(q.jog.length).toBe(antes.jog.length); expect(q.lance).not.toBe(antes.lance); for (const j of [...q.jog, q.bola]) { expect(j.x).toBeGreaterThanOrEqual(0); expect(j.x).toBeLessThanOrEqual(100); expect(j.y).toBeGreaterThanOrEqual(0); expect(j.y).toBeLessThanOrEqual(64); }
-      expect(Math.hypot(q.bola.x - o.x, q.bola.y - o.y)).toBeLessThan(4); const u = o.l === "h" ? o.x : 100 - o.x; if (o.s === "G") { goleiros++; expect(u).toBeLessThan(21); } if (A.foiFalta(c)) expect(u < 16.5 && Math.abs(o.y - 32) < 20.1).toBe(false);
+      expect(Math.hypot(q.bola.x - o.x, q.bola.y - o.y)).toBeLessThan(4); const u = o.l === "h" ? o.x : 100 - o.x; if (o.s === "G") { goleiros++; expect(u).toBeLessThan(21); } if (A.foiFalta(c)) expect(u < 15.6 && Math.abs(o.y - 32) < 19.1).toBe(false);
       if (A.foiFalta(c) || c.jeito === "dividida") { faltas++; expect(perto.length).toBeGreaterThan(0); } else sos++;
     }});
     expect(faltas).toBeGreaterThan(8); expect(sos).toBeGreaterThan(5);

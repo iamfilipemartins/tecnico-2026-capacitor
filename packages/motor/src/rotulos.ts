@@ -3,12 +3,14 @@
 import {nomeCurto} from "./consultas.ts";
 import {artC, doC} from "./engine/pretemporada.ts";
 import {comoDoGol} from "./narrador.ts";
-import {finalizacao, inicioDaCena, type BolaParada, type FimLance, type Roteiro} from "./replay.ts";
+import {finalizacao, inicioDaCena, type BolaParada, type FimLance, type Inicio, type Roteiro} from "./replay.ts";
 import {nomeC} from "./texto.ts";
 import type {Jogador, Jogo, Partida} from "./tipos.ts";
 
 /** o nome de cada bola parada: no aviso do campinho, antes da cena dela, e no rodapé da cena */
 export const PARADAS: Record<BolaParada, string> = {esc: "Escanteio", fal: "Falta", lat: "Lateral", pen: "Pênalti"};
+/** o aviso do campinho antes da cena de um lance que sai da bola parada: qual é e, no pênalti, quem vai bater */
+export const avisoDaParada = (G: Pick<Jogo, "P">, i: Inicio): string | null => !i.parada ? null : i.parada === "pen" && i.id != null && G.P[i.id] ? `${PARADAS.pen} · ${nomeCurto(G.P[i.id].n)}` : PARADAS[i.parada];
 /** o que aparece na cena quando a jogada se resolve */
 export const GRITOS: Record<FimLance, string> = {gol: "GOOOL!", def: "DEFENDEU!", trave: "NA TRAVE!", fora: "PRA FORA!", linha: "TIROU!"};
 

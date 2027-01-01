@@ -52,7 +52,7 @@ function confere(cena, onde) {
       if (j) expect(t, `${onde} ${a.k}`).toBeGreaterThanOrEqual(a.q[j - 1][0]);
       expect(t, onde).toBeLessThanOrEqual(1);
       expect(x, `${onde} ${a.k} x`).toBeGreaterThanOrEqual(1); expect(x, `${onde} ${a.k} x`).toBeLessThanOrEqual(99);
-      expect(y, `${onde} ${a.k} y`).toBeGreaterThanOrEqual(1.4); expect(y, `${onde} ${a.k} y`).toBeLessThanOrEqual(R.CAMPO.fundo);
+      expect(y, `${onde} ${a.k} y`).toBeGreaterThanOrEqual(a.k === "g" ? 0.4 : 1.4); expect(y, `${onde} ${a.k} y`).toBeLessThanOrEqual(R.CAMPO.fundo);
       // ninguém corre mais do que uma pessoa: uns 9,5 m/s (o goleiro, no salto, vai mais depressa); os lugares são arredondados
       if (j) { const [t0, x0, y0] = a.q[j - 1], dt = (t - t0) * dur / 1000; expect(Math.hypot(x - x0, y - y0) * R.METRO, `${onde} ${a.k} em ${t}`).toBeLessThan((a.papel === "g" ? 19 : 9.8) * dt + 0.15); }
     }

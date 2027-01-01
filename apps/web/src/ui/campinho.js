@@ -14,7 +14,7 @@ import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {COBRANCAS, EXPULSO, foiFalta, msPorMinuto, nomeDoCaso, ritmoDoCampo} from "@jogo/motor/aovivo";
 import {lanceNoCampinho} from "@jogo/cena3d/palco";
 import {camisaNaCena} from "@jogo/motor/camisa";
-import {PARADAS} from "@jogo/motor/rotulos";
+import {PARADAS, avisoDaParada} from "@jogo/motor/rotulos";
 import {nomeCurto} from "@jogo/motor/consultas";
 import {esc} from "@jogo/motor/texto";
 import {$} from "./base.js";
@@ -88,7 +88,7 @@ export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, segura,
   if (raiz.classList.contains("v3")) { raiz.classList.remove("v3"); delete raiz.dataset.m; }
   const voltou = !!raiz.dataset.esc; delete raiz.dataset.esc;
   if (deixa && raiz.dataset.m) {
-    if (!raiz.dataset.lance?.startsWith("deixa")) { etapas(raiz, P, quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), deixa.dur); const q = deixa.inicio.parada, em = deixa.dur * avisoDaDeixa(deixa.inicio); avisa(raiz, q, em); if (q === "fal" || q === "pen") setTimeout(() => { if (raiz.isConnected && !raiz.dataset.esc) somDoJogo(APITO); }, em); }
+    if (!raiz.dataset.lance?.startsWith("deixa")) { etapas(raiz, P, quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio), deixa.dur); const q = deixa.inicio.parada, em = deixa.dur * avisoDaDeixa(deixa.inicio); avisa(raiz, avisoDaParada(G, deixa.inicio), em); if (q === "fal" || q === "pen") setTimeout(() => { if (raiz.isConnected && !raiz.dataset.esc) somDoJogo(APITO); }, em); }
     return;
   }
   // um cartão ou uma lesão: os dois e a bola se encontram, e é aí que o jogo para
@@ -131,7 +131,7 @@ function em3D(raiz, P, T, m, {rola, parada, segura, caso, houve, saiu, cobrou}) 
   const lance = lanceNoCampinho(vv, performance.now()), dele = raiz.dataset.noLance, voltou = !!raiz.dataset.esc || (!lance && dele === "gol"), seguiu = !lance && dele === "chance", ja = noCampo3D(raiz), parado = segura || (lance && (dele || (!ja && temCampo3D(P))));
   const quadros = parado || (ja && !voltou && !seguiu && raiz.dataset.m === minuto(T, m) && !trocaNova(raiz, parada)) ? [] : quadrosDaCena(G, T, m, ja ? raiz.dataset.lance ?? null : null, voltou, seguiu);
   if (lance) raiz.dataset.noLance = vv.gol.chance ? "chance" : "gol"; else delete raiz.dataset.noLance;
-  const op = {rola, parada, seguiu, caso, houve, saiu, cobrou, ritmo: ritmoDoCampo(G), avisa: qual => avisa(raiz, qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
+  const op = {rola, parada, seguiu, caso, houve, saiu, cobrou, ritmo: ritmoDoCampo(G), avisa: qual => avisa(raiz, vv.gol?.deixa ? avisoDaParada(G, vv.gol.deixa.inicio) : qual), parado: !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, numero: id => G.P[id]?.cam, nome: id => nomeCurto(G.P[id].n)};
   campo3D(raiz, G, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   if (!parado) raiz.dataset.m = minuto(T, m); delete raiz.dataset.esc;
 }
