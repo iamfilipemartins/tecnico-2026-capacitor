@@ -21,9 +21,10 @@ export interface Vista {
   /** o lance começou, se resolveu ou acabou: a tela se redesenha */
   mudou(): void;
 }
-/** o que vai por cima do campinho, agora: o grito do lance que se resolveu (gol: a bola entrou); no replay, de que gol ele é; e a transição:
+/** o que vai por cima do campinho, agora: o grito do lance que se resolveu (gol: a bola entrou); no replay, de que gol ele é e a medida do chute (distância e
+ *  velocidade); e a transição:
  *  onde está a faixa (x, em larguras da tela: 0, no meio, cobrindo tudo) e as cores dela */
-export interface PorCima {grito: {txt: string; gol: boolean} | null; rodape: string | null; vinheta: {x: number; cores: [string, string]} | null}
+export interface PorCima {grito: {txt: string; gol: boolean} | null; rodape: string | null; medida: string | null; vinheta: {x: number; cores: [string, string]} | null}
 export interface Palco {
   /** anda dt segundos de tela, se há um lance no campinho (ou o replay dele); false: não há, e quem anda é o jogo */
   quadro(dt: number, agora: number): boolean;
@@ -67,7 +68,7 @@ export function criarPalco(G: Jogo, P: Partida, campo: Campo3D, vv: AoVivo, vist
     },
     porCima(agora) {
       const g = festa(vv, agora), c = g?.campo, v = vinheta(vv, agora), r = cenaNaTela(vv, agora), u = c ? (agora - c.t0) / c.dur * seg(c) - c.rot.tGol * seg(c) : -1, t = c && (r?.trecho || (u >= 0 && u < GRITO)) && c === atual ? rotulos ??= rotulosDaCena(G, P, c.rot) : null;
-      return {grito: t && !r?.trecho ? {txt: t.grito, gol: ehGol(c!)} : null, rodape: t && r?.trecho ? t.fim : null, vinheta: v && {x: lugarDaFaixa(v.k), cores: [cores[v.l][0], cores[v.l][1] ?? cores[v.l][0]]}};
+      return {grito: t && !r?.trecho ? {txt: t.grito, gol: ehGol(c!)} : null, rodape: t && r?.trecho ? t.fim : null, medida: t && r?.trecho ? t.medida : null, vinheta: v && {x: lugarDaFaixa(v.k), cores: [cores[v.l][0], cores[v.l][1] ?? cores[v.l][0]]}};
     },
     pula(agora) {
       const c = festa(vv, agora)?.campo; if (!c) return false; if (c !== atual) abre(c, agora);

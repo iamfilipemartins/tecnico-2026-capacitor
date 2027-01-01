@@ -14,7 +14,9 @@ import type {P3} from "./estadio.ts";
 import type {Memoria, Passada} from "./passada.ts";
 import {giro, lim, suave, type Postura} from "./postura.ts";
 
-const {larg: W, alt: H} = CAMPINHO, {corpo: E, bola: RB} = MEDIDAS, KX = H / 100, KZ = W / 2 / CAMPO.fundo;
+const {larg: W, alt: H} = CAMPINHO, {corpo: E, bola: RB} = MEDIDAS;
+/** do campo do roteiro (x de 0 a 100, y a partir da linha do gol) para as medidas do campinho */
+export const KX = H / 100, KZ = W / 2 / CAMPO.fundo;
 /** quem joga, no campinho: onde está, como vem, os passos dele e a última postura desenhada (null: não apareceu há pouco) */
 export interface Posto {x: number; z: number; vx: number; vz: number; dir: number; gira: number; passos: Passada; mem: Memoria | null}
 /** o corpo de quem está no lance, nas medidas do campinho */

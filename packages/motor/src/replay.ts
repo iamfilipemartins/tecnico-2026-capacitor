@@ -1100,6 +1100,13 @@ function escalar(G: Jogo, P: Partida, cena: Espelhada & Pick<Roteiro, "jogada">,
     l2.forEach((id, j) => { const k = de(id, d ? o : l, x, y) + (d ? extra[G.P[id].s] : 0); if (k < n) { n = k; m = j; } }); at.id = m < 0 ? null : l2.splice(m, 1)[0];
   }
 }
+// ---------- a finalização ----------
+/** o chute do gol: quando ele sai (t, de 0 a 1), de quantos metros do meio do gol e a velocidade dele (km/h). Na cabeçada, na bola empurrada e na
+ *  que vai por cima do goleiro, sem a velocidade: não é ela que conta */
+export function finalizacao(rot: Pick<Roteiro, "jogada" | "dur" | "tGol" | "toques" | "bola">): {t: number; metros: number; kmh: number | null} {
+  const l = rot.toques.filter(q => q < rot.tGol - 1e-3).sort((a, b) => a - b), {jogada} = rot, parada = jogada.startsWith("fal:"), i = parada ? 0 : Math.max(0, l.length - (jogada.includes("x:desvio") ? 2 : 1)), t = l[i] ?? 0, ate = l[i + 1] ?? rot.tGol, [ax, ay] = lugarEm(rot.bola, t), [bx, by] = lugarEm(rot.bola, ate);
+  return {t, metros: dist(ax, ay, 50, 0) * METRO, kmh: /x:(cab|peixe|emp|toque|cob)|pen:cav/.test(jogada) ? null : dist(ax, ay, bx, by) * METRO / Math.max(0.05, (ate - t) * rot.dur / 1000) * 3.6};
+}
 // ---------- o replay curto ----------
 /** o fim de uma jogada de gol: de onde (de) até onde (ate) da cena, quanto dura (ms, em 1x) e em que ponto da cena está cada instante dele */
 export interface Trecho {de: number; ate: number; dur: number; em(ms: number): number}

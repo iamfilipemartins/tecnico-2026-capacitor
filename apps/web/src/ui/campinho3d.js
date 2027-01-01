@@ -46,7 +46,7 @@ export function campo3D(raiz, G, P, quadros, {rola, parada, seguiu, caso, houve,
   if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(G, P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; palco = criarPalco(G, P, campo, vv, {toca: somDoJogo, fundo: v => { if (!vv.pausa && S.aba === "jogo") fundo(v); }, avisa: q => avisaDe?.(q), gol: vibrar, mudou: lanceMudou}); }
   if (!noCampo3D(raiz)) {
     el = raiz; larg = 0; raiz.classList.add("v3");
-    if (!raiz.querySelector(".cp3")) raiz.insertAdjacentHTML("afterbegin", `<span class="cp3"></span><span class="cp3n"></span><span class="cpgr" hidden></span><span class="cprp" hidden><span></span><span>toque para pular</span></span><span class="cpvin" hidden></span>`);
+    if (!raiz.querySelector(".cp3")) raiz.insertAdjacentHTML("afterbegin", `<span class="cp3"></span><span class="cp3n"></span><span class="cpgr" hidden></span><span class="cprp" hidden><span><b></b><i></i></span><span>toque para pular</span></span><span class="cpvin" hidden></span>`);
     raiz.querySelector(".cp3").appendChild(ren.domElement);
   }
   nomeDe = nome; avisaDe = avisa; rapidez = ritmo; if (seguiu) campo.pulaLance(); for (const {q, corte} of quadros) campo.jogada(q, nova || corte || parado);
@@ -72,7 +72,7 @@ let gritou = null, rodape = null, faixa = null;
 function porCima() {
   const o = palco.porCima(performance.now()), acha = c => el.querySelector(c), mudou = el !== faixa?.raiz; if (mudou) { gritou = rodape = null; faixa = {raiz: el, v: acha(".cpvin"), cor: ""}; }
   if ((o.grito?.txt ?? null) !== gritou) { gritou = o.grito?.txt ?? null; const e = acha(".cpgr"); e.hidden = !gritou; e.classList.toggle("erro", !o.grito?.gol); e.textContent = gritou ?? ""; }
-  if (o.rodape !== rodape) { rodape = o.rodape; const e = acha(".cprp"); e.hidden = !rodape; e.firstChild.textContent = rodape ?? ""; }
+  if (o.rodape !== rodape) { rodape = o.rodape; const e = acha(".cprp"); e.hidden = !rodape; acha(".cprp b").textContent = rodape ?? ""; acha(".cprp i").textContent = o.medida ?? ""; }
   const {v} = faixa; if (!o.vinheta) { if (!v.hidden) v.hidden = true; return; }
   const cor = o.vinheta.cores.join(); if (faixa.cor !== cor) { faixa.cor = cor; v.style.setProperty("--v1", o.vinheta.cores[0]); v.style.setProperty("--v2", o.vinheta.cores[1]); } v.hidden = false; v.style.transform = `translateX(${Math.round(o.vinheta.x * 6250) / 100}%) skewX(-12deg)`;
 }

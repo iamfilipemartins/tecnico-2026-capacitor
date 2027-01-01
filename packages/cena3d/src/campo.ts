@@ -8,6 +8,7 @@ import {BoxGeometry, Color, ConeGeometry, DirectionalLight, Group, HemisphereLig
 import {CAMPINHO, type QuadroVivo} from "@jogo/motor/campo";
 import type {Inicio, Roteiro} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
+import {angulo, type Vista} from "./angulos.ts";
 import {aparenciaDe, type Aparencia} from "./aparencia.ts";
 import {criarArena, criarRadar, type NoRadar} from "./arena.ts";
 import {pintarBola, pintarCamisa, pintarPlaca} from "./camisa.ts";
@@ -199,20 +200,18 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   /** a rede balança com a bola do lance; sem lance, ela volta ao lugar */
   // ---------- o replay do gol ----------
   let repetindo = false; const dentro = (p: Lance, [a, h, b]: P3): P3 => p.l === "h" ? [W - b, h, MEIO + a] : [b, h, MEIO - a];
-  /** a câmera atrás do gol, por cima das placas: olha para a bola e, quando ela chega, para o gol. Fica do lado contrário ao da bola, para a trave não
-   *  passar na frente dela */
-  const deTras = (p: Lance, s: number) => {
-    let a = 0, b = 0; for (let k = -4; k <= 4; k++) { const q = p.noGol(s + k * 0.05); a += q[0] / 9; b += Math.max(0, q[2]) / 9; }
-    const g = p.noGol(p.tGol)[0], l = g >= 0 ? -1 : 1, perto = suave(1 - b / 14), de = dentro(p, [l * 3.4 + a * 0.12, mix(7.4, 5.8, perto), -19]), mira = [mix(a * 0.5, g * 0.4, perto), mix(0.9, 1.35, perto), mix(b * 0.8, 1, perto)] as P3, para = dentro(p, mira), de0 = [l * 3.4 + a * 0.12, -19], abre = Math.abs(giro(Math.atan2(a - de0[0], b - de0[1]) - Math.atan2(mira[0] - de0[0], mira[2] - de0[1])));
-    // e abre até a bola caber, quando ela vem da ponta
-    lente(lim(Math.atan(Math.tan(abre) / 0.8 / op.proporcao) * 360 / Math.PI, 20, 34), 1); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld(); sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 34, 72, para[2] + 40);
+  /** a câmera do replay: de onde cada tipo de gol se vê melhor (angulos.ts) */
+  let visto: {p: Lance; em: (s: number) => Vista} | null = null;
+  const filma = (p: Lance) => {
+    if (visto?.p !== p) visto = {p, em: angulo(p.rot, p, op.proporcao)}; const v = visto.em(p.s), de = dentro(p, v.de), para = dentro(p, v.mira);
+    lente(v.graus, 1); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld(); sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 34, 72, para[2] + 40);
   };
   const lente = (graus: number, perto: number) => { camera.fov = graus; camera.near = perto; camera.updateProjectionMatrix(); };
   const desenhaReplay = (p: Lance) => {
     for (const o of corpos.values()) { o.j.raiz.visible = false; if (o.sinal) o.sinal.visible = false; } for (const g of indo) esconde(g.c); arb.j.raiz.visible = quarto.raiz.visible = placa.visible = anel.visible = naMao.visible = radar.grupo.visible = false;
     for (const g of jogo.gente.values()) { const i = p.ator(g.id); if (i < 0) continue; const m = p.corpo(i); ponhaCorpo(corpo(g.id, g.l, g.s === "G").j, m.x, m.z, m.dir, m.postura, m.quadril, m.maos, m.alt, m.solo); }
     const [x, y, z] = p.bola(), ax = x - antes.x, az = z - antes.z, n = Math.hypot(ax, az); if (n > 1e-4 && n < 2.5) bola.quaternion.premultiply(q1.setFromAxisAngle(eixo.set(az / n, 0, -ax / n), Math.min(0.9, n / RB))); antes.x = x; antes.z = z; bola.visible = true; bola.position.set(x, Math.max(RB, y), z);
-    balanca(p); deTras(p, p.s);
+    balanca(p); filma(p);
   };
   const balanca = (p = jogo.noLance) => {
     if (rede && rede.de !== p) { rede.gol.pano.volta(); rede.gol.mostra(); rede = null; }

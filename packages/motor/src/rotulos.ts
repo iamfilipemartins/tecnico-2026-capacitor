@@ -3,7 +3,7 @@
 import {nomeCurto} from "./consultas.ts";
 import {artC, doC} from "./engine/pretemporada.ts";
 import {comoDoGol} from "./narrador.ts";
-import {inicioDaCena, type BolaParada, type FimLance, type Roteiro} from "./replay.ts";
+import {finalizacao, inicioDaCena, type BolaParada, type FimLance, type Roteiro} from "./replay.ts";
 import {nomeC} from "./texto.ts";
 import type {Jogador, Jogo, Partida} from "./tipos.ts";
 
@@ -23,7 +23,11 @@ export interface Rotulos {
   ataque: string;
   fim: string;
   grito: string;
+  /** no gol, de onde foi o chute e a velocidade dele: "22 m · 94 km/h" (na cabeçada e na bola empurrada, "a 6 m do gol") */
+  medida: string | null;
 }
+/** a distância do chute e, quando conta, a velocidade */
+const medidaDoGol = (rot: Roteiro) => { const {metros, kmh} = finalizacao(rot); const m = `${Math.round(metros)} m`; return kmh == null ? `a ${m} do gol` : `${m} · ${Math.round(kmh)} km/h`; };
 /** os textos da cena rot, um lance da partida P (null: a partida não tem esse lance). O nome aparece só em quem a frase do narrador cita:
  *  na disputa e no pênalti perdido, o cobrador e o goleiro; na grande chance, quem finalizou e, se ele defendeu, o goleiro */
 export function rotulosDaCena(G: Jogo, P: Partida, rot: Roteiro): Rotulos | null {
@@ -32,6 +36,6 @@ export function rotulosDaCena(G: Jogo, P: Partida, rot: Roteiro): Rotulos | null
   const goleiro = !!cob || pp || (cha ? cha[2] === "def" : comoDoGol(G, P, rot.i).modelo.includes("{g}")), numeros: Record<string, number> = {}, nomes: Record<string, string> = {};
   for (const a of rot.atores) if (a.id != null) { const p = G.P[a.id]; if (p.cam) numeros[a.k] = p.cam; if (a.papel === "a" || a.papel === "b" || (a.papel === "g" && goleiro)) nomes[a.k] = nomeCurto(p.n); }
   const ini = cob ? null : inicioDaCena(rot).parada, quem = `${nomeCurto(autor.n)} (${nomeC(s)})`;
-  return {autor, min, numeros, nomes, ataque: ini ? `${PARADAS[ini]} para ${artC(s)}` : `Ataque ${doC(s)}`, grito: GRITOS[rot.fim || "gol"],
+  return {autor, min, numeros, nomes, ataque: ini ? `${PARADAS[ini]} para ${artC(s)}` : `Ataque ${doC(s)}`, grito: GRITOS[rot.fim || "gol"], medida: rot.fim && rot.fim !== "gol" ? null : medidaDoGol(rot),
     fim: cob ? `Pênaltis · ${quem}` : cha ? `Chance · ${min}' · ${quem}` : pp ? `Pênalti · ${min}' · ${quem}` : `Replay · ${min}' · gol ${doC(s)}`};
 }

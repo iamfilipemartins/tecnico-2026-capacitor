@@ -42,9 +42,9 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, se
     const encena = () => !!s.campo && !!s.desenha && s.rola && !s.esconder; vv.encena = encena;
     return () => { s.vivo = false; noPalco(null); if (vv.encena === encena) vv.encena = undefined; if (vv.onde === onde) vv.onde = undefined; if (vv.noMeio === noMeio) vv.noMeio = undefined; mudaPerigo(false); cancelAnimationFrame(s.laco); s.campo?.livrar(); s.campo = null; s.solta?.(); s.solta = null; }; }, [s]);
   // o que vai por cima do campo: o grito do lance, o rodapé do replay e a transição nas cores do time
-  const [grito, setGrito] = useState<{txt: string; gol: boolean} | null>(null), [rodape, setRodape] = useState<string | null>(null), [cores, setCores] = useState<[string, string]>(["#000", "#fff"]), [faixa] = useState(() => new Animated.Value(-9999)), posto = useRef({grito: "", rodape: "", cores: "", faixa: false}).current;
+  const [grito, setGrito] = useState<{txt: string; gol: boolean} | null>(null), [rodape, setRodape] = useState<{txt: string; medida: string | null} | null>(null), [cores, setCores] = useState<[string, string]>(["#000", "#fff"]), [faixa] = useState(() => new Animated.Value(-9999)), posto = useRef({grito: "", rodape: "", cores: "", faixa: false}).current;
   const porCima = () => {
-    const o = s.palco!.porCima(performance.now()), g = o.grito?.txt ?? "", r = o.rodape ?? ""; if (g !== posto.grito) { posto.grito = g; setGrito(o.grito); } if (r !== posto.rodape) { posto.rodape = r; setRodape(o.rodape); }
+    const o = s.palco!.porCima(performance.now()), g = o.grito?.txt ?? "", r = o.rodape ?? ""; if (g !== posto.grito) { posto.grito = g; setGrito(o.grito); } if (r !== posto.rodape) { posto.rodape = r; setRodape(o.rodape ? {txt: o.rodape, medida: o.medida} : null); }
     if (o.vinheta) { const c = o.vinheta.cores.join(); if (c !== posto.cores) { posto.cores = c; setCores(o.vinheta.cores); } posto.faixa = true; faixa.setValue(o.vinheta.x * larg); } else if (posto.faixa) { posto.faixa = false; faixa.setValue(-9999); }
   };
   // manda os quadros do minuto para a cena e a põe para andar
@@ -105,7 +105,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, se
         <Text numberOfLines={1} maxFontSizeMultiplier={1} style={estilos.txt}>{nome}</Text>
       </Animated.View>
       {grito ? <Grito {...grito} larg={larg} /> : null}
-      {rodape ? <View testID="rodapeReplay" style={estilos.rodape}><Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={estilos.rodTxt}>{rodape}</Text><Text maxFontSizeMultiplier={1.2} style={estilos.rodPular}>toque para pular</Text></View> : null}
+      {rodape ? <View testID="rodapeReplay" style={estilos.rodape}><View style={estilos.rodLado}><Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={estilos.rodTxt}>{rodape.txt}</Text>{rodape.medida ? <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={estilos.rodMedida}>{rodape.medida}</Text> : null}</View><Text maxFontSizeMultiplier={1.2} style={estilos.rodPular}>toque para pular</Text></View> : null}
       <Animated.View style={[estilos.faixa, {left: -larg * 0.3, width: larg * 1.6, transform: [{translateX: faixa}, {skewX: "-12deg"}]}]}>
         {LISTRAS.map(([parte, k], i) => <View key={i} style={{width: larg * 1.6 * parte, backgroundColor: k == null ? undefined : cores[k]}} />)}
       </Animated.View>
@@ -123,8 +123,10 @@ const estilos = StyleSheet.create({
   faixa: {position: "absolute", top: 0, bottom: 0, flexDirection: "row"},
   grito: {position: "absolute", left: 0, right: 0, top: "4%", alignItems: "center"},
   gritoTxt: {fontFamily: titulo(800), letterSpacing: 4, color: "#ffd400", textShadowColor: "rgba(0,0,0,.55)", textShadowOffset: {width: 0, height: 3}, textShadowRadius: 6},
-  rodape: {position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10, paddingTop: 6, paddingHorizontal: 12, paddingBottom: 7, backgroundColor: "rgba(6,18,12,.72)"},
-  rodTxt: {flexShrink: 1, fontFamily: texto(600), fontSize: 12.5, lineHeight: 16, color: "#fff"},
+  rodape: {position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 10, paddingTop: 6, paddingHorizontal: 12, paddingBottom: 7, backgroundColor: "rgba(6,18,12,.72)"},
+  rodLado: {flexShrink: 1},
+  rodTxt: {fontFamily: texto(600), fontSize: 12.5, lineHeight: 16, color: "#fff"},
+  rodMedida: {fontFamily: titulo(700), fontSize: 17, lineHeight: 20, letterSpacing: 0.5, color: "#ffd400"},
   rodPular: {fontFamily: texto(400), fontSize: 12.5, lineHeight: 16, color: "#cfe7d7"},
   nome: {position: "absolute", left: 0, top: 0, width: 160, height: 19, alignItems: "center"},
   txt: {fontFamily: titulo(700), fontSize: 14, lineHeight: 17, letterSpacing: 0.3, color: "#fff", textShadowColor: "rgba(0,0,0,.85)", textShadowOffset: {width: 0, height: 0}, textShadowRadius: 3}

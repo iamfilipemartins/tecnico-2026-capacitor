@@ -26,7 +26,7 @@ function confere(G, j) {
   expect(l.map(x => x.tipo).sort()).toEqual([...gols.map(() => "gol"), ...pps.map(() => "pp"), ...seq.map(() => "pen")].sort());
   let ant = 0; for (const x of l) {
     const rot = V.cenaParaRever(G, j, x), onde = `${j.h}×${j.a} ${x.tipo} ${x.i}`; expect(rot, onde).not.toBeNull(); expect(rot.l, onde).toBe(x.l);
-    const t = T.rotulosDaCena(G, V.comoPartida(j), rot); expect(t.autor.id, onde).toBe(x.autor); expect(t.nomes, onde).toBeTruthy(); expect(rot.fim === undefined || rot.fim === "gol", onde).toBe(x.ok);
+    const t = T.rotulosDaCena(G, V.comoPartida(j), rot); expect(t.autor.id, onde).toBe(x.autor); expect(t.nomes, onde).toBeTruthy(); expect(rot.fim === undefined || rot.fim === "gol", onde).toBe(x.ok); if (x.ok) expect(t.medida, onde).toMatch(/^(a \d+ m do gol|\d+ m · \d+ km\/h)$/); else expect(t.medida, onde).toBeNull();
     if (x.tipo === "gol") { expect(x.gh + x.ga, onde).toBe(++ant); expect(x.autor).toBe(j.ev[x.i][2]); expect(x.min).toBe(j.ev[x.i][0]); }
   }
   const ug = l.filter(x => x.tipo === "gol").at(-1); if (ug) expect([ug.gh, ug.ga]).toEqual([j.gh, j.ga]);
