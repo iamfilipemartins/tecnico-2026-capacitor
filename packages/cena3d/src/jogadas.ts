@@ -776,7 +776,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   const dePrimeira = (g: Atleta, v: Voo, falta: number) => {
     const d = leva!; if (!d.quem) return; const w = passeDaDeixa(d, v.px, v.pz, falta), n = dist(w.px, w.pz, v.px, v.pz) || 1, ux = (w.px - v.px) / n, uz = (w.pz - v.pz) / n;
     // (ninguém lança de primeira: uma bola dessas, ele domina antes)
-    if (n < 4 || (n > 32 && peca) || Math.abs(giro(Math.atan2(ux, uz) - Math.atan2(v.x - v.px, v.z - v.pz))) > 2 || (d.sai && (atraso(w, v.px, v.pz) > 0.4 || (d.i.parada === "lat" && v.t + v.dur + w.dur > d.ate - 0.9)))) return;
+    if (n < 4 || (n > 32 && (peca || caso || !leva)) || Math.abs(giro(Math.atan2(ux, uz) - Math.atan2(v.x - v.px, v.z - v.pz))) > 2 || (d.sai && (atraso(w, v.px, v.pz) > 0.4 || (d.i.parada === "lat" && v.t + v.dur + w.dur > d.ate - 0.9)))) return;
     bate(g, v.t + v.dur, peDe(g, v.px, v.pz, ux, uz), v.px, v.pz, ux, uz, w, n); v.seg = {...w, de: g, x: v.px, y: RB, z: v.pz, t: v.t + v.dur};
   };
   // ---------- antes de um escanteio (ou de um lateral): o time ataca, e a bola sai num desvio de quem defende ----------
@@ -868,7 +868,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   /** longe demais de quem começa a cena para um passe só: um companheiro no meio do caminho, que recebe e toca para ele, com o time subindo
    *  junto. null: não há ninguém livre ali, ou não dá tempo */
   const peloMeio = (d: Leva, g: Atleta): Omit<Voo, "de" | "x" | "y" | "z" | "t"> | null => {
-    const l = g.l, D = dist(bola.x, bola.z, d.x, d.z), contra = time(outro(l)); if (D < LONGO || !peca) return null; let m: {o: Atleta; px: number; pz: number; n: number; T: number; nota: number} | null = null;
+    const l = g.l, D = dist(bola.x, bola.z, d.x, d.z), contra = time(outro(l)); if (D < LONGO || !(peca || caso)) return null; let m: {o: Atleta; px: number; pz: number; n: number; T: number; nota: number} | null = null;
     for (const o of time(l)) {
       if (o.s === "G" || o === g || o === d.quem || noSolo(o) || d.onde.has(o.id)) continue; const [px, pz] = depois(o, 1.3, mix(o.x, d.x, 0.3), mix(o.z, d.z, 0.3)), n = dist(px, pz, bola.x, bola.z), resto = dist(px, pz, d.x, d.z); if (n < 9 || n > 34 || resto > D - 6.5) continue;
       const ux = (px - bola.x) / n, uz = (pz - bola.z) / n, barra = Math.min(9, ...contra.map(c => { const a = (c.x - bola.x) * ux + (c.z - bola.z) * uz; return a < 1.5 || a > n - 1 ? 9 : Math.abs((c.x - bola.x) * -uz + (c.z - bola.z) * ux); })), livre = Math.min(...contra.map(c => dist(c.x, c.z, px, pz)));
