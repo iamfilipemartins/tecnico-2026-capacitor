@@ -31,7 +31,7 @@ function situacoes(parada, n) {
     const ataca = r() < 0.5 ? "h" : "a", lado = r() < 0.5 ? 1 : -1, av = x => ataca === "h" ? x : W - x, em = (u, z) => ({x: av(u), y: MEIO + lado * z}), usa = new Set();
     const quem = (time, setor) => { const t = [...jogo.gente.values()].filter(g => (g.l === ataca) === time && g.marca !== "vm" && !usa.has(g.id)), s = t.filter(g => setor.includes(g.s)), g = s[Math.floor(r() * s.length)] ?? t.find(g => g.s !== "G"); usa.add(g.id); return {id: g.id, l: g.l}; };
     const [cu, cz] = parada === "esc" ? [98.7, 31.1] : [82.5, 31], gente = [[1, "MA", cu - 3, cz - 1], [1, "A", 88, 3], [1, "MA", 80, 8], [0, "D", 82, 1], [0, "D", 93.5, 4.5], [0, "DM", 90, 20], [0, "G", 97.8, 1]].map(([t, s, u, z]) => ({...quem(!!t, s), ...em(u, z)})), b = em(cu, cz), d0 = jogo.dono, noCanto = jogo.parada?.tipo === "esc";
-    const c = {k, com: d0 ? d0.l === ataca : null, saiu: null, desvio: null, longe: 0, ataque: 0, pulo: 0, corre: 0}; let chuta = null, b0 = {...jogo.bola}, f0 = jogo.fase; jogo.levaAte({l: ataca, id: gente[0].id, bola: [b.x, b.y], parada, gente}, dur); if (noCanto) b0 = {...jogo.bola};  // (o escanteio que estava para ser batido é com outra bola)
+    const c = {k, u0: av(jogo.bola.x), com: d0 ? d0.l === ataca : null, saiu: null, desvio: null, longe: 0, ataque: 0, pulo: 0, corre: 0}; let chuta = null, b0 = {...jogo.bola}, f0 = jogo.fase; jogo.levaAte({l: ataca, id: gente[0].id, bola: [b.x, b.y], parada, gente}, dur); if (noCanto) b0 = {...jogo.bola};  // (o escanteio que estava para ser batido é com outra bola)
     for (let t = 0; t < dur * (parada === "esc" ? 1.4 : 1) && !jogo.deixa.pronta; t += DT * RITMO) {
       const passo = DT * RITMO * jogo.pressa; jogo.passo(passo); const {bola, dono, fase} = jogo; if (jogo.desvio) c.desvio = jogo.desvio; else if (jogo.posse === ataca) c.ataque = t;
       // quem defende bateu nela, e ela foi para trás: até onde
@@ -52,7 +52,7 @@ const pct = (l, f) => l.filter(f).length / l.length;
 test("o escanteio nasce de um ataque: quem defende desvia a bola perto do próprio gol, e ela sai do lado certo, a tempo", () => {
   const l = situacoes("esc", 200), com = l.filter(c => c.desvio); expect(pct(l, c => c.com === false), "a bola começa com a defesa").toBeGreaterThan(0.2);
   // (o campo é grande: do outro lado dele, ela não chega à área num chute só, e a jogada leva até 1,5 s a mais)
-  expect(com.length / l.length, "há desvio").toBeGreaterThan(0.9); expect(pct(l, c => c.saiu != null), "saiu a tempo").toBeGreaterThan(0.88); expect(pct(l, c => c.saiu < 4.4), "em 4 s, mais ou menos").toBeGreaterThan(0.6); expect(pct(l.filter(c => c.com), c => c.saiu < 4.4), "com a bola já no time certo").toBeGreaterThan(0.84);
+  expect(com.length / l.length, "há desvio").toBeGreaterThan(0.9); expect(pct(l, c => c.saiu != null), "saiu a tempo").toBeGreaterThan(0.88); expect(pct(l, c => c.saiu < 4.4), "em 4 s, mais ou menos").toBeGreaterThan(0.6); expect(pct(l.filter(c => c.com && c.u0 > 25), c => c.saiu < 4.4), "com a bola já no time certo, fora do próprio quarto do campo").toBeGreaterThan(0.9);
   // o último toque é da defesa, na área dela ou ao lado
   expect(com.filter(c => !c.defende || c.u < 72 || c.dist > 36)).toEqual([]); expect(com.filter(c => c.s === "G" && c.desvio.jeito !== "defesa")).toEqual([]);
   // ela sai pela linha de fundo, do lado da cobrança e fora do gol

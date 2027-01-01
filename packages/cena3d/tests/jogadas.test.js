@@ -49,8 +49,9 @@ test("ninguém pula de lugar nem sai do campo, e a bola nunca pula nem afunda", 
 test("a troca de passes: a maioria chega, com corte e bote de vez em quando, e a posse acompanha a do motor", () => {
   expect(T.passes / T.partidas).toBeGreaterThan(10); expect(T.certos / T.passes).toBeGreaterThan(0.6); expect(T.cortes + T.botes).toBeGreaterThan(3);
   expect(corridas).toBeGreaterThan(200); expect(T.lancamentos).toBeGreaterThan(3); expect(T.cruzamentos).toBeGreaterThan(0);
-  // a parte do mandante na posse fica perto da do motor: em cada partida (são só uns 20 segundos) e, mais ainda, na média
-  const longe = posses.map(([cena, motor]) => Math.abs(cena - motor)); expect(Math.max(...longe)).toBeLessThan(0.4); expect(longe.reduce((t, x) => t + x, 0) / longe.length).toBeLessThan(0.2);
+  // a parte do mandante na posse fica perto da do motor: em cada partida (são só uns 20 segundos, e uma
+  // posse só acaba numa chance natural de perder a bola) e, mais ainda, na média
+  const longe = posses.map(([cena, motor]) => Math.abs(cena - motor)); expect(Math.max(...longe)).toBeLessThan(0.5); expect(longe.reduce((t, x) => t + x, 0) / longe.length).toBeLessThan(0.2);
 });
 test("os chutes: só os que o motor contou, e os que vão no gol têm a defesa do goleiro", () => {
   expect(T.chutes).toBeGreaterThan(T.partidas * 0.8); expect(T.chutes).toBeLessThanOrEqual(chutesMotor); expect(T.defesas).toBeGreaterThan(2); expect(T.defesas).toBeLessThan(T.chutes);

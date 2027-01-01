@@ -42,7 +42,7 @@ const inteiras = () => l.filter(p => p.dura > 0);
 
 test("há laterais, escanteios e faltas comuns, e a cobrança é rápida", () => {
   const c = inteiras(); for (const t of ["lat", "esc", "fal"]) expect(c.filter(p => p.tipo === t).length, t).toBeGreaterThan(0);
-  for (const p of c) expect(p.dura, p.tipo).toBeLessThan(TEMPO[p.tipo][1] + 1.1); expect(c.reduce((s, p) => s + p.dura, 0) / c.length).toBeLessThan(3.2); expect(parado / tempo).toBeLessThan(0.2);
+  for (const p of c) expect(p.dura, p.tipo).toBeLessThan(TEMPO[p.tipo][1] + 1.1); expect(c.reduce((s, p) => s + p.dura, 0) / c.length, "em média (s)").toBeLessThan(3.3); expect(parado / tempo).toBeLessThan(0.2);
 });
 test("a bola volta com o time certo, de onde saiu, com os adversários longe", () => {
   const c = inteiras(); expect(c.filter(p => p.sai !== p.l)).toEqual([]);

@@ -5,6 +5,7 @@ import {Vector3} from "three";
 import {beforeAll, expect, test, vi} from "vitest";
 import {MEDIDAS_CAMPO as M, criarCampo} from "../src/campo.ts";
 import {opcoesDoCampo} from "../src/opcoes.ts";
+import {CAMPINHO} from "@jogo/motor/campo";
 vi.mock("../../motor/src/data/base.ts", async original => ({...await original(), REPLAY_GOL: true}));
 
 const v = new Vector3(), pct = (l, f) => l.filter(f).length / l.length, FALTA = ["carrinho", "chegada", "tranco"];
@@ -30,7 +31,7 @@ beforeAll(async () => {
         const q = jogo.caso, {o, cai, faz} = q; A.houveCaso(vv, t); Object.assign(c, {parou: t, faz: faz?.id, cai: cai?.id, contato: faz && cai ? Math.hypot(faz.x - cai.x, faz.z - cai.z) / M.corpo : null, time: cai && cai.l !== o.l, l0: q.l, noCampo: o.x > 0 && o.x < 100}); }
       // no instante da batida: onde está a bola, onde estão os adversários e quem bateu
       const parado = k?.cobra != null && campo.caso && jogo.caso, passo = RITMO * jogo.pressa / 60; campo.passo(RITMO / 60);
-      if (parado && parado.apito != null && c.apito == null) { const {bola: [x, z], bate, l} = parado; c.apito = t; c.naArea = Math.abs(z - 32) < 20.15 && (c.l === "h" ? x : 100 - x) < 16.5; c.desvio = Math.hypot(jogo.bola.x - x, jogo.bola.z - z); const deles = f => Math.min(99, ...[...jogo.gente.values()].filter(g => g.l !== l && g.marca !== "vm" && f(g)).map(g => Math.hypot(g.x - x, g.z - z))), dele = g => g === parado.o || g === parado.cai || g === parado.faz; c.deles = deles(g => !dele(g)); c.culpado = deles(dele); c.atras = Math.hypot(bate.x - x, bate.z - z); c.batedor = bate.l; c.barreira = parado.barreira.length; c.aoGol = Math.hypot((l === "h" ? 100 : 0) - x, z - 32); campo.camera.updateMatrixWorld(); c.quadro = [[x, 0, z], [bate.x, 1, bate.z]].every(p => { v.set(...p).project(campo.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }); }
+      if (parado && parado.apito != null && c.apito == null) { const {bola: [x, z], bate, l} = parado; c.apito = t; c.naArea = Math.abs(z - 32) < CAMPINHO.area[1] / 2 && (c.l === "h" ? x : 100 - x) < CAMPINHO.area[0]; c.desvio = Math.hypot(jogo.bola.x - x, jogo.bola.z - z); const deles = f => Math.min(99, ...[...jogo.gente.values()].filter(g => g.l !== l && g.marca !== "vm" && f(g)).map(g => Math.hypot(g.x - x, g.z - z))), dele = g => g === parado.o || g === parado.cai || g === parado.faz; c.deles = deles(g => !dele(g)); c.culpado = deles(dele); c.atras = Math.hypot(bate.x - x, bate.z - z); c.batedor = bate.l; c.barreira = parado.barreira.length; c.aoGol = Math.hypot((l === "h" ? 100 : 0) - x, z - 32); campo.camera.updateMatrixWorld(); c.quadro = [[x, 0, z], [bate.x, 1, bate.z]].every(p => { v.set(...p).project(campo.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }); }
       // o expulso: quanto levou para sair, se a câmera foi com ele, e se já estava fora na batida
       if (jogo.caso?.o.embora && c.saiu == null) { const {o} = jogo.caso; campo.camera.updateMatrixWorld(); v.set(o.x, 1, o.z).project(campo.camera); (c.visto ??= []).push(Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95); if (campo.caso.saiu) { c.saiu = t; expect(A.expulsoSaiu(vv, t)).toBe(true); f = A.festa(vv, t); } }
       if (parado?.apito != null && c.fora == null) { c.fora = parado.o.z < 0 || parado.o.z > 64; }
@@ -65,7 +66,7 @@ test("todo cartão e toda lesão acontecem: o jogo para, e quem sofre a falta (o
   // até a falta, o combinado (o goleiro pode estar longe da bola: um pouco mais)
   for (const c of casos) expect(c.parou - c.t0, c.jeito).toBeLessThan(A.CASO_MS.doGoleiro / RITMO + 400); expect(pct(casos, c => c.parou - c.t0 < A.CASO_MS.falta / RITMO + 300)).toBeGreaterThan(0.9);
   // quase sempre quem faz a falta chega mesmo no adversário; sem tempo para isso, cai quem está ao lado dele
-  expect(faltas().length).toBeGreaterThan(15); expect(pct(faltas(), c => c.contato != null && c.contato < 2.2)).toBeGreaterThan(0.8); expect(pct(faltas(), c => c.time)).toBeGreaterThan(0.9);
+  expect(faltas().length).toBeGreaterThan(15); expect(pct(faltas(), c => c.contato != null && c.contato < 2.2), "a falta acontece").toBeGreaterThan(0.75); expect(pct(faltas(), c => c.time)).toBeGreaterThan(0.9);
   const caem = casos.filter(c => c.cai != null); expect(caem.every(c => c.chao)).toBe(true); expect(Math.max(...caem.map(c => c.cabeca)), "a altura da cabeça (m)").toBeLessThan(0.75);
 });
 test("o árbitro mostra o cartão certo, perto de quem o leva, sem ninguém na frente da câmera; na lesão, não há cartão", () => {

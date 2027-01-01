@@ -59,14 +59,14 @@ describe("o campinho em 3D", () => {
     for (let k = 1; k <= 48; k++) {
       c.jogada(quadro(k, donos[k % donos.length]), false);
       for (let q = 0; q < 30; q++) {
-        c.passo(DT); const b = bola(c); c.camera.updateMatrixWorld(); v.copy(b).project(c.camera); quadros++;
+        c.passo(DT); const b = bola(c); c.camera.updateMatrixWorld(); v.copy(b).project(c.camera); if (c.jogo.dono) quadros++;
         // (no escanteio, outra bola é posta no canto, e a câmera ainda leva um instante até lá)
         const p = c.jogo.parada, canto = p?.tipo === "esc" && c.jogo.tempo - p.t < 1.1; if (!canto && (Math.abs(v.x) > 1 || Math.abs(v.y) > 1)) fora.push([k, q, b.x.toFixed(0), b.z.toFixed(0), v.x.toFixed(2), v.y.toFixed(2)].join(" "));
         for (const o of corpos(c)) for (const n of [o.position.x, o.position.y, o.position.z]) expect(Number.isFinite(n)).toBe(true);
         const n = c.nome(); if (n) { nomes++; expect(n.x).toBeGreaterThan(-0.02); expect(n.x).toBeLessThan(1.02); expect(n.y).toBeGreaterThan(-0.02); expect(n.y).toBeLessThan(1.02); }
       }
     }
-    expect(fora).toEqual([]); expect(nomes / quadros).toBeGreaterThan(0.55); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
+    expect(fora).toEqual([]); expect(nomes / quadros, "com a bola de alguém").toBeGreaterThan(0.8); c.livrar(); expect(corpos(c).length).toBeLessThanOrEqual(ARBITROS);
   });
   test("só quem aparece na tela é desenhado, e quem volta a ela volta em pé, com os pés embaixo do corpo", () => {
     const c = criarCampo(opcoesDoCampo({P: []}, {h, a}, {proporcao: 106 / 70, sombra: 64, numero: () => 9})), E = MEDIDAS_CAMPO.corpo, v = new Vector3(), sumidos = new Map(), errados = []; let n = 0, quadros = 0, voltas = 0; c.jogada(quadro(0, 7), true);

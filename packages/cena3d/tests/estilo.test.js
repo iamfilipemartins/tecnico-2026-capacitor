@@ -15,13 +15,13 @@ const W = CAMPINHO.larg, DT = 1 / 60, quadros = [], r = {}, EST = ["equilibrado"
 beforeAll(() => {
   globalThis.reiniciarSorte(5); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G);
   let agora = 0;
-  for (let n = 0; n < 5;) {
+  for (let n = 0; n < 10;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; } n++; A.iniciarAoVivo(vv); const P = minhaPartida(G), l = []; quadros.push(l); noMotor ??= quadroVivo(G, P, quadroDoCampo(G, P, 1));
     for (let k = 0, v = -1; k < 400 && G.partida && G.partida.min < 88; k++) { if (v !== G.partida.min) { v = G.partida.min; l.push(quadroVivo(G, P, quadroDoCampo(G, P, v))); } A.passo(G, vv, agora += 10000); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } } if (G.partida) A.pularParaOFim(G, vv);
   }
   for (const e of EST) {
     const s = r[e] = {linha: [], passe: [], perto: [], recebe: {G: 0, D: 0, M: 0, A: 0}};
-    for (const l of [...quadros, ...quadros]) {
+    for (const l of quadros) {
       const jogo = criarJogo(M); let era = null, de = null, desde = 0;
       l.forEach((q, i) => {
         jogo.quadro({...q, est: {h: e, a: "equilibrado"}}, !i);
