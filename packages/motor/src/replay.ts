@@ -137,8 +137,8 @@ const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const PE = 3.4;
 /** A cena é escrita em segundos "de jogo" e mostrada mais devagar: um deles dura RITMO segundos na tela. */
 export const RITMO = 1.7;
-/** depois do gol: a corrida da comemoração (s de jogo) */
-const CAUDA = 1.5;
+/** depois do gol: a corrida da comemoração, e a festa em volta de quem marcou (s de jogo) */
+const CAUDA = 2.15;
 
 // ---------- o tempo de verdade ----------
 /** quantos metros vale uma unidade do campo (a largura, 100, são 68 m) */

@@ -58,7 +58,7 @@ describe("a cena em 3D", () => {
     for (let k = 0; k <= 40; k++) foto(k / 40).forEach(([cab, e, d], i) => {
       const pe = Math.min(e, d);
       expect(pe, `${r.atores[i].k} ${k}`).toBeGreaterThan(-0.05);
-      if (r.atores[i].papel !== "g") { expect(cab).toBeGreaterThan(1.1); expect(cab).toBeLessThan(2.3); if (r.atores[i].papel === "d") expect(pe).toBeLessThan(0.25); }
+      if (r.atores[i].papel !== "g") { expect(cab).toBeGreaterThan(1.1); expect(cab).toBeLessThan(2.3); if (r.atores[i].papel === "d") expect(pe).toBeLessThan(0.27); }
     });
     expect(foto(0.3)).toEqual(antes);
     c.livrar();

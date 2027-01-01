@@ -48,12 +48,16 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ aquecer.ts            o preparo antes do jogo: as formas, as pinturas e as cenas de molde (o replay e o campinho)
 ├─ campo.ts              o campinho ao vivo: o desenho de quem aparece, do árbitro, da bola e do radar, e a câmera
 ├─ lance.ts              um gol ou uma chance dentro do campinho: o roteiro do motor a partir de onde cada um está
+├─ angulos.ts            a câmera do replay curto, conforme o gol: de lado, atrás de quem chuta ou atrás do gol
 ├─ palco.ts              o lance no campinho de quadro em quadro, igual na web e no app: o relógio, os sons, o grito, o replay curto e a transição
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
+├─ estilo.ts             o que muda no jeito de jogar com a estratégia do time (posse, retranca, ataque total)
+├─ duelo.ts              o drible e o desarme no meio do jogo
+├─ parada.ts             o lateral, o escanteio e a falta comum, com a cobrança rápida
 ├─ sons.ts               os sons da partida, criados por conta: a torcida, o gol, o "uuh", o toque, o chute, a luva, a trave e o apito
 ├─ trilha.ts             o que se ouve, quando e em que volume: no campinho, numa cena e no relógio (sem 3D e sem tela)
 ├─ troca.ts              a cena da substituição: a placa, quem sai, quem entra e o quarto árbitro
-├─ arena.ts              o que há em volta do campo: a grama, as placas, os bancos, a arquibancada; e o radar
+├─ arena.ts              o que há em volta do campo: a grama, as placas, os bancos, a arquibancada (a torcida e os reservas vibram); e o radar
 ├─ cena.ts               o campo, os jogadores, a luz e a câmera (MEDIDAS: o tamanho dos corpos e da bola)
 └─ opcoes.ts             as camisas, os calções e as meias a partir do roteiro
 apps/web/src/            @jogo/web (JavaScript)
@@ -115,6 +119,10 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   tudo em sons e volumes, e a tela só toca. Nada disso sorteia nem muda o jogo. Na web, `ui/som.js` cria os sons na hora (Web Audio); o app
   toca os arquivos de `assets/som` (`plataforma/som.ts`). Depois de mudar `sons.ts`, rode `node apps/mobile/scripts/sons.mjs`: o teste
   `sons.test.js` falha se os arquivos ficam para trás. A escolha de ligar ou desligar fica no aparelho (`<id>-som`), e não no jogo salvo.
+- **Campinho.** O motor decide tudo, e o campinho só encena: `quadroVivo` diz a cada minuto quem tem a bola, o que houve, a estratégia e a
+  força de cada um. O que fica a cargo dele (passes, dribles, desarmes, laterais, escanteios e faltas comuns) tem de caber entre um minuto e
+  outro, acabar com a bola do time que o motor manda e ceder a vez na hora de um gol ou de um cartão. Nada disso entra nas estatísticas nem
+  no jogo salvo. Depois de um gol, a comemoração dura `LANCE_MS.festa` e dá lugar ao replay curto (`trechoDoGol`).
 - **Rever os lances.** `lancesParaRever(G, j)` lista os gols, os pênaltis perdidos e as cobranças do seu último jogo, e `cenaParaRever` devolve
   a cena: a que passou ao vivo, se o jogo ainda está na memória (`guardarCena`), ou uma refeita com o mesmo autor, passe e tipo de jogada.
 - **Elencos.** `doClube(G, s)` (em `engine/nucleo.ts`) devolve os jogadores de um clube por um índice, sem percorrer

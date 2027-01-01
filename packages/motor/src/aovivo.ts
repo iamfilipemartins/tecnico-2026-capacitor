@@ -70,8 +70,8 @@ export const DEIXA_MS = 3360;
 /** antes de um escanteio, até isto: o time ataca, e a bola sai num desvio de quem defende */
 export const DEIXA_ESC_MS = 4480;
 /** com o lance no próprio campinho, depois que a bola entra: a comemoração em campo, até o replay curto ou, sem ele, até a saída de bola; e,
- *  depois de uma chance perdida, até o relógio voltar a andar (o jogo já segue). Em ms de bola rolando */
-export const LANCE_MS = {festa: 2100, semReplay: 2450, chance: 1500} as const;
+ *  depois de uma chance perdida, até o relógio voltar a andar (o jogo já segue). Em ms de bola rolando (a comemoração: 3 s na tela, em 1x) */
+export const LANCE_MS = {festa: 3600, semReplay: 3650, chance: 1500} as const;
 /** a transição entre o campinho e o replay curto (e a substituição), nas cores do time: quanto ela leva para cobrir a tela, e o mesmo para
  *  descobri-la. Em ms de bola rolando */
 export const VINHETA_MS = 380;

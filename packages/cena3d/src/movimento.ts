@@ -48,6 +48,10 @@ export const soco = (s: number): Postura => mistura(SOCO_A, SOCO_B, 0.5 + 0.5 * 
 export const ABRACA = com({tronco: 0.16, cabeca: 0.05, omE: 1.35, omEa: 0.6, coE: 0.65, omD: 1.35, omDa: 0.6, coD: 0.65});
 export const CABISBAIXO = com({tronco: 0.2, cabeca: 0.62, omE: 0, omEa: 0.12, coE: 0.2, omD: 0, omDa: 0.12, coD: 0.2});
 export const LAMENTA = com({tronco: 0.12, cabeca: 0.42, omE: 2.15, omEa: 0.75, coE: 2.25, omD: 2.15, omDa: 0.75, coD: 2.25});
+/** o que alguém sente com um gol, de longe ou de perto: os companheiros vibram, cada um do seu jeito; quem sofreu põe a mão na cintura ou na cabeça, ou
+ *  baixa a cabeça (i: quem é; s: desde o gol) */
+export const comemora = (i: number, s: number): Postura => i % 3 === 0 ? soco(s + i) : i % 3 === 1 ? VIBRA : ABERTOS;
+export const sofre = (i: number): Postura => [CINTURA, LAMENTA, CABISBAIXO][i % 3];
 export const CINTURA = com({tronco: 0.12, cabeca: 0.42, omE: -0.42, omEa: 0.72, coE: 1.5, omD: -0.42, omDa: 0.72, coD: 1.5});
 
 const PARADO = com({tronco: 0.12, qE: 0.2, jE: 0.36, tE: 0.16, qD: 0.2, jD: 0.36, tD: 0.16, qEa: 0.12, qDa: 0.12, coE: 0.6, coD: 0.6, omEa: 0.24, omDa: 0.24, y: 0});

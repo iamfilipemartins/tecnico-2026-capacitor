@@ -51,6 +51,8 @@ export interface Lance {
   /** onde está o ator i, para onde olha e a velocidade dele */
   lugar(i: number): {x: number; z: number; dir: number; vx: number; vz: number};
   corpo(i: number): NoLanceDoCampo;
+  /** onde o ator i acaba a cena: quem marcou, no fim da corrida da comemoração */
+  fica(i: number): [number, number];
   /** quem está com a bola, ou a quem ela vai */
   readonly dono: Id | null;
   /** o caminho que a bola tem de um jogador a outro (ou até o gol), quando passa de um a outro */
@@ -154,6 +156,7 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
   const trecho = (t: number) => { const {toques} = el!; let j = toques.length - 1; while (j >= 0 && toques[j].s > t) j--; return [toques[j] ?? null, toques[j + 1] ?? null] as const; };
   const fimDe = (q: Queda) => Math.min(q.ate, q.s + 1.9);
   const o: Lance = {rot: roteiro, l, prepara, ator: id => indice.get(id) ?? -1,
+    fica(i) { const q = rot.atores[i].q, u = q[q.length - 1]; return [x(u[1], u[2]), z(u[1])]; },
     lugares() { const {atores} = pronto(); return new Map(rot.atores.flatMap((a, i) => a.id == null ? [] : [[a.id, [x(atores[i].x[0], atores[i].z[0]), z(atores[i].x[0])] as [number, number]]])); },
     get primeiro() { const q = pronto().toques[0]; return q ? rot.atores[q.i].id : null; },
     get firmes() { return new Set(rot.atores.flatMap(a => a.id != null && (a.papel === "g" || rot.barreira?.includes(a.k)) ? [a.id] : []).concat(o.primeiro ?? [])); },

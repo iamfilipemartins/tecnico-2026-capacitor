@@ -940,11 +940,13 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   };
   /** durante o lance, quem não está nele: sai do caminho da bola; num gol, comemora com quem marcou, ou para */
   const emVoltaDoLance = (p: Lance) => {
-    const gol = p.foi && golDe(p), autor = gol ? p.rot.atores.find(a => a.papel === "a")?.id : null, a = autor != null ? gente.get(autor) : null, por = gol ? [] : [0, 0.25, 0.5, 0.8, 1.1, 1.5, 2].map(s => p.bola(s)); let j = 0;
+    const gol = p.foi && golDe(p), autor = gol ? p.rot.atores.find(a => a.papel === "a")?.id : null, fim = autor != null && gente.has(autor) ? p.fica(p.ator(autor)) : null, a = fim && {x: fim[0], z: fim[1]}, por = gol ? [] : [0, 0.25, 0.5, 0.8, 1.1, 1.5, 2].map(s => p.bola(s)); let j = 0;
     for (const g of gente.values()) {
       if (p.ator(g.id) >= 0 || g.marca === "vm") continue; g.arranca = 0;
       if (gol && g.s !== "G") {
-        if (a && g.l === p.l) { const d = dist(g.x, g.z, a.x, a.z) || 1, r = 2.6 + (j++ % 3) * 0.8; g.ax = a.x + (g.x - a.x) / d * r; g.az = a.z + (g.z - a.z) / d * r; g.rapido = 5.6; } else { g.ax = mix(g.x, g.ax, 0.2); g.az = mix(g.z, g.az, 0.2); g.rapido = 1.5; } continue;
+        // os companheiros correm para onde ele vai acabar, sem ficar entre ele e a câmera (que o vê do lado de cá, z maior); e ninguém do outro time passa ali
+        if (a && g.l === p.l) { const d = dist(g.x, g.z, a.x, a.z) || 1, r = 2.6 + (j++ % 3) * 0.8, ux = (g.x - a.x) / d, uz = Math.min((g.z - a.z) / d, 0.25), n = Math.hypot(ux, uz) || 1, k = uz < (g.z - a.z) / d ? Math.sign(ux || (j % 2 ? 1 : -1)) * Math.sqrt(1 - uz * uz) : ux / n; g.ax = a.x + k * r; g.az = a.z + uz / (k === ux / n ? n : 1) * r; g.rapido = 6.8; }
+        else if (a && g.z > a.z + 0.5 && g.z < a.z + 9 && Math.abs(g.x - a.x) < 3.2) { g.ax = a.x + (g.x >= a.x ? 5 : -5); g.az = g.z; g.rapido = 2.6; } else { g.ax = mix(g.x, g.ax, 0.2); g.az = mix(g.z, g.az, 0.2); g.rapido = 1.5; } continue;
       }
       const foge = (x: number, z: number) => { let m: P3 | null = null, n = 4.4; for (const q of por) { const e = dist(x, z, q[0], q[2]); if (e < n) { n = e; m = q; } } return m && [m, n || 1] as const; }, aqui = foge(g.x, g.z), la = foge(g.ax, g.az);
       if (aqui) { const [q, n] = aqui; g.ax = q[0] + (g.x - q[0]) / n * 5.2; g.az = q[2] + (g.z - q[2]) / n * 5.2; g.rapido = 5.6; } else if (la) { const [q, n] = la; g.ax = q[0] + (g.ax - q[0]) / n * 5; g.az = q[2] + (g.az - q[2]) / n * 5; }
