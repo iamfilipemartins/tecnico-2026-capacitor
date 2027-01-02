@@ -128,14 +128,27 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
     // até onde vai o desvio de quem já não toca nela; o goleiro, até a hora em que ele se firma para o chute
     const u = D[D.length - 1], gap = Math.hypot(u[1], u[2]) / E, solto = D.length === 1, salta = goleiro ? firma() : Infinity;
     let T = Math.max(solto ? 0.6 : 0.5, 1.9 * gap / 3.2); const px = o.x.slice(), pz = o.z.slice(), tira: [number, number, number][] = [];
+    // (fica: quem não toca nela, e só chegaria ao roteiro correndo mais do que uma pessoa, faz o lance um pouco ao lado: a parte do desvio que sobra)
+    let fica = 0;
     for (let vez = 0; ; vez++) {
-      const fim = Math.min(u[0] + T, Math.max(u[0] + 0.3, salta)), l = [...D, [fim, 0, 0, 0, 0] as typeof u]; let j = 0, pico = 0; tira.length = 0;
+      const fim = Math.min(u[0] + T, Math.max(u[0] + 0.3, salta)), rx = u[1] * fica, rz = u[2] * fica, freia = solto && !goleiro && T > 1.5 && Math.hypot(u[3], u[4]) * T > 2.5 * gap * E ? FREIA * 1.4 : 0, fx = u[3] * freia, fz = u[4] * freia,
+        // (quem vinha correndo para outro lado freia primeiro, e só depois volta ao roteiro)
+        l = freia ? [[0, u[1], u[2], 0, 0] as typeof u, [fim, rx - fx, rz - fz, 0, 0] as typeof u] : [...D, [fim, rx, rz, 0, 0] as typeof u]; let j = 0, pico = 0; tira.length = 0;
       for (let k = 0; k <= n; k++) {
-        const s = k * h; while (j < l.length - 2 && l[j + 1][0] <= s) j++; const a = l[j], b = l[j + 1]; if (s >= fim) { o.x[k] = px[k]; o.z[k] = pz[k]; tira.push([0, 0, 0]); continue; }
-        const L = b[0] - a[0], q = (s - a[0]) / L, q2 = q * q, q3 = q2 * q, A = 2 * q3 - 3 * q2 + 1, B = q3 - 2 * q2 + q, C = -2 * q3 + 3 * q2, F = q3 - q2, dx = A * a[1] + B * L * a[3] + C * b[1] + F * L * b[3], dz = A * a[2] + B * L * a[4] + C * b[2] + F * L * b[4]; o.x[k] = px[k] + dx; o.z[k] = pz[k] + dz;
+        const s = k * h; while (j < l.length - 2 && l[j + 1][0] <= s) j++; const a = l[j], b = l[j + 1]; if (s >= fim) { o.x[k] = px[k] + rx; o.z[k] = pz[k] + rz; tira.push([0, 0, 0]); continue; }
+        const L = b[0] - a[0], q = (s - a[0]) / L, q2 = q * q, q3 = q2 * q, A = 2 * q3 - 3 * q2 + 1, B = q3 - 2 * q2 + q, C = -2 * q3 + 3 * q2, F = q3 - q2, x0 = freia ? (1 - Math.exp(-s / freia)) / (1 - Math.exp(-fim / freia)) : 0, dx = A * a[1] + B * L * a[3] + C * b[1] + F * L * b[3] + fx * x0, dz = A * a[2] + B * L * a[4] + C * b[2] + F * L * b[4] + fz * x0; o.x[k] = px[k] + dx; o.z[k] = pz[k] + dz;
         tira.push([dx, dz, 0]); if (k) { const p = tira[k - 1], v = Math.hypot(dx - p[0], dz - p[1]) / h; p[2] = v / E; if (s > u[0]) pico = Math.max(pico, Math.hypot(o.x[k] - o.x[k - 1], o.z[k] - o.z[k - 1]) / h / E); }
       }
-      if (pico < 7.6 || goleiro || vez > 9 || u[0] + T > dura * 1.5) break; T *= 1.25;
+      if (pico < 7.6 || goleiro) break; if (vez <= 9 && u[0] + T <= dura * 1.5) T *= 1.25; else if (solto && pico > 9.5 && fica < 0.7) fica += 0.2; else break;
+    }
+    // quem só toca na bola lá na frente, e está longe do roteiro, corre direto para esse toque, em vez de somar o desvio à corrida do roteiro
+    if (!goleiro && D.length > 1 && D[1][0] > 0.8) {
+      const J = Math.round(D[1][0] / h), L = J * h, pico = (ax: ArrayLike<number>, az: ArrayLike<number>) => { let m = 0; for (let k = 1; k <= J; k++) m = Math.max(m, Math.hypot(ax[k] - ax[k - 1], az[k] - az[k - 1]) / h / E); return m; }, m = pico(o.x, o.z);
+      if (J < n && m > 9) {
+        const cx: number[] = [], cz: number[] = [], vx1 = (o.x[J + 1] - o.x[J]) / h, vz1 = (o.z[J + 1] - o.z[J]) / h;
+        for (let k = 0; k <= J; k++) { const q = k / J, q2 = q * q, q3 = q2 * q, A = 2 * q3 - 3 * q2 + 1, B = q3 - 2 * q2 + q, C = -2 * q3 + 3 * q2, F = q3 - q2; cx.push(A * r.x + B * L * r.vx + C * o.x[J] + F * L * vx1); cz.push(A * r.z + B * L * r.vz + C * o.z[J] + F * L * vz1); }
+        if (pico(cx, cz) < m) for (let k = 0; k <= J; k++) { o.x[k] = cx[k]; o.z[k] = cz[k]; const p = tira[k] = [cx[k] - px[k], cz[k] - pz[k], 0]; if (k) p[2] = Math.hypot(p[0] - tira[k - 1][0], p[1] - tira[k - 1][1]) / h / E; }
+      }
     }
     // para onde ele olha
     const meus = o.toques.map(q => q.s), fora = tira.reduce((m, p, k) => p[0] || p[1] ? k * h : m, 0) + 0.25, roteiro = o.dir.slice(); let d = r.dir, g = r.gira; d = roteiro[0] + giro(d - roteiro[0]);

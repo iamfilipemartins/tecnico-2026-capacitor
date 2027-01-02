@@ -28,6 +28,8 @@ export interface Passada {
 
 // do tornozelo ao ponto em que a sola pisa (embaixo dos dedos), a perna esticada e a altura do quadril de pé
 const DEDO_Y = 0.08, DEDO_Z = 0.115, L1 = PERNA.coxa, L2 = PERNA.canela, ESTICADA = (L1 + L2) * 0.992, QUADRIL = 0.95, BACIA = 0.095;
+// perto de esticar, o joelho cede: a perna nunca trava nem destrava de repente. Nos últimos MOLE metros, ela vai ficando mais devagar
+const MOLE = 0.045, cede = (d: number, mole: number) => { const m = ESTICADA - mole; return d < m ? d : ESTICADA - mole * Math.exp((m - d) / mole); };
 // os ossos não são retos: o joelho e o tornozelo ficam um pouco à frente e atrás da linha da perna
 const TORTO_COXA = 0.012, TORTO_CANELA = 0.041;
 const frac = (v: number) => v - Math.floor(v), quinta = (s: number) => s * s * s * (s * (s * 6 - 15) + 10);
@@ -91,9 +93,9 @@ export function andar(s: Passada, c: Corpo, E: number, dt: number, agora = 0, j:
       // o caminho dele é visto do corpo: fica um pouco para trás ao sair, passa por baixo e espera o chão chegar
       const h2 = h * h, h3 = h2 * h, m0 = -Math.min(1, v * T * (1 - 0.5 * corre)) * E, m1 = -Math.min(0.8, v * T * (1 - 0.65 * corre)) * E, A = 2 * h3 - 3 * h2 + 1, M = (h3 - 2 * h2 + h) * m0 + (h3 - h2) * m1, passo = Math.hypot(rx - p.dx, rz - p.dz) / E;
       p.x = c.x + p.dx * A + rx * (1 - A) + ux * M; p.z = c.z + p.dz * A + rz * (1 - A) + uz * M;
-      // sobe logo ao sair e desce devagar até pisar; correndo, o calcanhar vai quase até a coxa
-      const sobe = (0.055 + 0.2 * suave((v - 0.9) / 3.2)) * lim(passo / 0.5, 0.25, 1); p.y = sobe * Math.sin(Math.PI * h ** 0.72) ** 1.15;
-      p.c = p.dc + (-0.08 - p.dc) * suave(h / 0.85) + 0.5 * corre * Math.sin(Math.PI * lim(h / 0.7)) * (h < 0.7 ? 1 : 0);
+      // sai do chão sem tranco, sobe logo e desce devagar até pisar; correndo, o calcanhar vai quase até a coxa
+      const sobe = (0.055 + 0.2 * suave((v - 0.9) / 3.2)) * lim(passo / 0.5, 0.25, 1); p.y = sobe * Math.sin(Math.PI * h ** 0.72) ** 1.7;
+      p.c = p.dc + (-0.08 - p.dc) * suave(h / 0.85) + 0.5 * corre * Math.sin(Math.PI * lim(h / 0.7)) ** 1.6 * (h < 0.7 ? 1 : 0);
     } else {
       // no fim do apoio, o calcanhar sai do chão e o pé empurra
       const u = v > 0.25 ? q / B : 0, alvo = (0.42 + 0.5 * corre) * suave((u - 0.45) / 0.6) * suave(v / 1.2); p.c += (alvo - p.c) * (1 - Math.exp(-dt * 40)); p.y = 0;
@@ -105,9 +107,14 @@ export function andar(s: Passada, c: Corpo, E: number, dt: number, agora = 0, j:
   s.pes.forEach((p, i) => {
     // o pé que está no ar só conta quando está para pisar
     const [ty, tx, tz] = tornozelo(p, S, C, E), [hx, hz] = lugar(i ? -BACIA : BACIA, 0), d = Math.hypot(tx - hx, tz - hz) / E, h = p.chao ? 1 : lim((frac(s.fase + i * 0.5) - p.de) / Math.max(0.04, 1 - p.de));
-    teto = Math.min(teto, quer + (Math.min(quer, ty + Math.sqrt(Math.max(0.12, ESTICADA * ESTICADA - d * d)) + PERNA.encaixe) - quer) * suave((h - 0.6) / 0.35));
+    teto = Math.min(teto, quer + (Math.min(quer, ty + Math.sqrt(Math.max(0.12, (ESTICADA - MOLE * 0.6 * lim(1.2 - 1.8 * d)) ** 2 - d * d)) + PERNA.encaixe) - quer) * suave((h - 0.6) / 0.35));
   });
   s.alt += (teto - s.alt) * (1 - Math.exp(-dt * (teto < s.alt ? 45 : 16)));
+  // no fim do apoio, com a perna já quase esticada, o calcanhar sobe o que for preciso para a ponta do pé não escorregar
+  s.pes.forEach((p, i) => {
+    if (!p.chao) return; const [hx, hz] = lugar(i ? -BACIA : BACIA, 0), falta = (k: number) => { const [ty, tx, tz] = tornozelo({...p, c: k}, S, C, E); return Math.hypot(Math.hypot(tx - hx, tz - hz) / E, s.alt - PERNA.encaixe - ty) - (ESTICADA - MOLE); };
+    if (falta(p.c) > 0) { let a = p.c, b = Math.min(1.15, p.c + 7 * dt); for (let n = 0; n < 5; n++) { const m = (a + b) / 2; if (falta(m) > 0) a = m; else b = m; } p.c = b; }
+  });
 }
 // o tornozelo de um pé: a altura (m) e o lugar, com o calcanhar levantado
 function tornozelo(p: {x: number; z: number; y: number; c: number}, S: number, C: number, E: number): [number, number, number] {
@@ -122,9 +129,9 @@ const desgirar = (T: number, tr: number, [x, y, z]: P3): P3 => { const c = Math.
 const bacia = (p: Postura): [number, number] => [p.tronco * 0.25 + p.rola, p.torce * -0.3];
 /** os ângulos da perna (quadril, abertura e joelho) para o tornozelo ficar em alvo (m: para a esquerda, altura e para a
  *  frente, a partir do chão embaixo do corpo), com o quadril na altura alt e o tronco da postura p */
-export function pernaAte(p: Postura, alt: number, pe: Pe, alvo: P3): [q: number, a: number, j: number] {
+export function pernaAte(p: Postura, alt: number, pe: Pe, alvo: P3, mole = 0.008): [q: number, a: number, j: number] {
   const s = pe ? -1 : 1, [T, tr] = bacia(p), o = girar(T, tr, [s * BACIA, -PERNA.encaixe, 0]), d = desgirar(T, tr, [alvo[0] - o[0], alvo[1] - alt - o[1], alvo[2] - o[2]]);
-  const D = lim(Math.hypot(...d), 0.26, ESTICADA), k = D / (Math.hypot(...d) || 1), [x, y, z] = [d[0] * k, d[1] * k, d[2] * k];
+  const D = Math.max(0.26, cede(Math.hypot(...d), mole)), k = D / (Math.hypot(...d) || 1), [x, y, z] = [d[0] * k, d[1] * k, d[2] * k];
   const jj = Math.PI - Math.acos(lim((L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2), -1, 1)), Y = -L1 - L2 * Math.cos(jj), Z = -L2 * Math.sin(jj), sen = lim(-x / Y, -0.9, 0.9), y1 = Math.sqrt(1 - sen * sen) * Y;
   // a coxa vai de bem atrás do corpo até acima da cintura, sempre na mesma volta
   const al = giro(Math.atan2(z, y) - Math.atan2(Z, y1) + 0.6) - 0.6 + TORTO_COXA; return [-al - p.tronco * 0.25, s * Math.asin(sen), Math.max(0.02, jj - TORTO_COXA - TORTO_CANELA)];
@@ -153,7 +160,7 @@ export function apoiar(p: Postura, s: Passada, c: Corpo, E: number, solta: [numb
   for (const pe of [0, 1] as const) {
     const w = solta[pe], u = s.pes[pe], q = pe ? p.qD : p.qE, a = pe ? p.qDa : p.qEa, j = pe ? p.jD : p.jE, t = pe ? p.tD : p.tE; let g: [number, number, number] = [q, a, j], tt = t;
     if (w < 1) {
-      const [y, x, z] = tornozelo(u, S, C, E), n = pernaAte(p, alt, pe, local(x, y + Math.max(0, p.y), z)); g = [n[0] + (q - n[0]) * w, n[1] + (a - n[1]) * w, n[2] + (j - n[2]) * w];
+      const [y, x, z] = tornozelo(u, S, C, E), n = pernaAte(p, alt, pe, local(x, y + Math.max(0, p.y), z), MOLE); g = [n[0] + (q - n[0]) * w, n[1] + (a - n[1]) * w, n[2] + (j - n[2]) * w];
       tt = lim(n[2] - n[0] - u.c, -0.75, 0.5); tt += (t - tt) * w;
     }
     // o pé do gesto não entra na grama

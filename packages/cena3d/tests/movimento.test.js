@@ -23,9 +23,11 @@ const pct = (l, p) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.f
 // o ponto da sola em que o pé pisa e, para o toque, a distância da chuteira à bola (m)
 const sola = (j, n, E) => { j.ossos[n].localToWorld(v.set(0, -0.08, 0.115)); return [v.x / E, v.y / E, v.z / E]; };
 const folga = (j, pe, [x, y, z], raio, E) => { let m = 9; for (let k = -0.08; k <= 0.19; k += 0.03) { j.ossos[pe ? "peD" : "peE"].localToWorld(v.set(0, -0.03, k)); m = Math.min(m, Math.hypot(v.x - x, v.y - y, v.z - z)); } return Math.max(0, (m - raio) / E - 0.04); };
-const novas = () => ({apoio: [], junta: [], giro: [], v: [], ac: [], toque: [], bote: []});
+const naTela = (campo, g) => [0, 1.8 * M.corpo].some(y => { v.set(g.x, y, g.z).project(campo.camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1; });
+const novas = () => ({tranco: [], estalos: 0, pernas: 0, apoio: [], junta: [], giro: [], v: [], ac: [], toque: [], bote: []});
 
 function confere(P) {
+  if (process.env.VER) console.log('NUM apoio', pct(P.apoio, 0.5).toFixed(3), pct(P.apoio, 0.9).toFixed(3), 'junta', pct(P.junta, 0.99).toFixed(1), pct(P.junta, 0.9995).toFixed(1), pct(P.junta, 1).toFixed(0), 'giro', pct(P.giro, 1).toFixed(0), 'v', pct(P.v, 1).toFixed(1), 'ac', pct(P.ac, 0.99).toFixed(1), 'toque', pct(P.toque, 0.95).toFixed(3), pct(P.toque, 1).toFixed(3));
   expect(P.apoio.length).toBeGreaterThan(5000); expect(P.toque.length).toBeGreaterThan(12);
   expect(pct(P.apoio, 0.9), "o pé de apoio (m/s)").toBeLessThan(0.22);  // (na corrida ele escorrega um pouco mais que no trote)
   expect(pct(P.junta, 0.99), "a junta mais rápida (rad/s)").toBeLessThan(16); expect(pct(P.junta, 0.9995), "a junta mais rápida (rad/s)").toBeLessThan(32); expect(pct(P.junta, 1), "salto de uma junta (rad/s)").toBeLessThan(62);
@@ -50,8 +52,13 @@ describe("o campinho", () => {
         bola = agora;
         for (const g of jogo.gente.values()) {
           const c = campo.corpo(g.id); if (!c?.raiz.visible) { antes.delete(g.id); continue; }
-          const pes = ["peE", "peD"].map(n => sola(c, n, M.corpo)), rot = JUNTAS.map(n => c.ossos[n].rotation.x), cur = {pes, rot, dir: g.dir, vx: g.vx, vz: g.vz, defesa: g.acao?.tipo === "defesa", maos: g.acao?.tipo === "segura", toque: g.toque, chao: g.passos.pes.map(p => p.chao)}, a = antes.get(g.id); antes.set(g.id, cur); if (!a || a.defesa || cur.defesa || a.maos || cur.maos) continue;
+          const pes = ["peE", "peD"].map(n => sola(c, n, M.corpo)), rot = JUNTAS.map(n => c.ossos[n].rotation.x), cur = {pes, rot, dir: g.dir, vx: g.vx, vz: g.vz, defesa: g.acao?.tipo === "defesa", maos: g.acao?.tipo === "segura", toque: g.toque, chao: g.passos.pes.map(p => p.chao), cena: !!jogo.noLance && jogo.noLance.ator(g.id) >= 0, perto: naTela(campo, g), x: g.x, z: g.z}, a = antes.get(g.id); antes.set(g.id, cur); if (!a || a.defesa || cur.defesa || a.maos || cur.maos) continue;
+          // só quem está fora da tela pode ser posto em outro lugar
+          if (Math.hypot(g.x - a.x, g.z - a.z) > 2) { if (cur.perto || a.perto) saltos.push(`${g.id} apareceu em outro lugar`); continue; }
           P.v.push(Math.hypot(g.vx, g.vz) / g.e); P.ac.push(Math.hypot(g.vx - a.vx, g.vz - a.vz) * 60 / g.e); P.giro.push(volta(g.dir, a.dir) * 60 * 180 / Math.PI); rot.forEach((r, i) => P.junta.push(Math.abs(r - a.rot[i]) * 60));
+          // na tela e fora de um lance: a mudança da aceleração (m/s³) e os estalos do joelho (a velocidade dele muda mais de 14 rad/s de um quadro para o outro)
+          cur.ac = [(g.vx - a.vx) * 60 / g.e, (g.vz - a.vz) * 60 / g.e]; cur.joelho = [1, 4].map(i => (rot[i] - a.rot[i]) * 60);
+          if (a.ac && cur.perto && a.perto && !cur.cena && !a.cena && Math.hypot(g.vx, g.vz) / g.e < 9) { P.tranco.push(Math.hypot(cur.ac[0] - a.ac[0], cur.ac[1] - a.ac[1]) * 60); cur.joelho.forEach((w, i) => { P.pernas++; if (Math.abs(w - a.joelho[i]) > 14) P.estalos++; }); }
           for (const e of [0, 1]) if (cur.chao[e] && a.chao[e] && !(g.prox?.pe === e && g.prox.t - jogo.tempo < 0.24) && !(g.toque?.pe === e && jogo.tempo - g.toque.t < 0.24) && !(g.acao?.direita != null && +g.acao.direita === e)) P.apoio.push(Math.hypot(pes[e][0] - a.pes[e][0], pes[e][2] - a.pes[e][2]) * 60);
           if (g.toque && g.toque !== a.toque && jogo.tempo - g.toque.t < 1 / 60 + 1e-6) P.toque.push(folga(c, g.toque.pe, [g.toque.x, g.toque.y, g.toque.z], M.bola, M.corpo));
         }
@@ -61,6 +68,10 @@ describe("o campinho", () => {
     campo.livrar();
   }, 60000);
   test("os corpos se mexem como gente, e o pé encosta na bola", () => confere(P));
+  test("ninguém arranca, freia ou vira de um quadro para o outro, e o joelho amortece a pisada", () => {
+    const s = P.pernas / 60; if (process.env.VER) console.log("NUM tranco", pct(P.tranco, 0.9).toFixed(0), pct(P.tranco, 0.99).toFixed(0), "estalos", (P.estalos / s).toFixed(2), "em", s.toFixed(0), "s de perna");
+    expect(s).toBeGreaterThan(250); expect(pct(P.tranco, 0.99), "a mudança da aceleração (m/s³)").toBeLessThan(150); expect(P.estalos / s, "estalos do joelho, por segundo e perna").toBeLessThan(0.7);
+  });
   test("a bola só muda de velocidade no pé de alguém", () => expect(saltos).toEqual([]));
 });
 

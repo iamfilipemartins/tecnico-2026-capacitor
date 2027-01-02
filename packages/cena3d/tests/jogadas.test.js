@@ -11,7 +11,7 @@ import {BASE, setG} from "@jogo/motor/estado";
 import {MEDIDAS_CAMPO} from "../src/campo.ts";
 import {criarJogo} from "../src/jogadas.ts";
 
-const {larg: W, alt: H} = CAMPINHO, DT = 1 / 60, PARTIDAS = 8;
+const {larg: W, alt: H} = CAMPINHO, DT = 1 / 60, PARTIDAS = 32;
 // a soma de tudo o que aconteceu em n partidas, conferindo cada quadro
 const T = {partidas: 0, passes: 0, certos: 0, cortes: 0, botes: 0, chutes: 0, defesas: 0, cruzamentos: 0, lancamentos: 0}; let ruim, quadros = 0, juntos = 0, maior = 0, bolaMaior = 0, corridas = 0, fora = 0, chutesMotor = 0; const posses = [];
 beforeAll(() => {

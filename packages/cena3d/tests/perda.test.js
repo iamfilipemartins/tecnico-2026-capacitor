@@ -37,18 +37,19 @@ describe("o módulo", () => {
 const perdas = [], saltos = [], jeitos = new Set(), PASSE = j => !["desarme", "dominio", "drible", "fora"].includes(j); let parado = 0, quadros = 0;
 beforeAll(async () => {
   let v = null, b = null, tem = null;
-  await joga(7, {quadro({jogo}, cortou) {
+  await joga(21, {quadro({jogo}, cortou) {
     const {bola, fase, dono} = jogo, gente = [...jogo.gente.values()]; if (cortou || jogo.noLance || jogo.caso) { v = b = tem = null; return; } quadros++; if (jogo.perda) jeitos.add(jogo.perda);
     if (b && fase === "voo" && b.fase === "voo") { const s = Math.hypot(bola.x - b.x, bola.z - b.z) / (jogo.tempo - b.t || 1); if (s > 44) saltos.push(s); } b = {x: bola.x, z: bola.z, t: jogo.tempo, fase};
     // de quem passa até quem fica com ela
     if (fase === "arma" && dono) v = {de: dono, l: dono.l, x: bola.x, z: bola.z, aperto: Math.min(...gente.filter(g => g.l !== dono.l).map(g => Math.hypot(g.x - bola.x, g.z - bola.z)))};
     else if (fase === "voo" && v && !v.para && dono) { v.para = dono; v.x = bola.x; v.z = bola.z; }
     else if (v?.para && fase !== "voo") {
-      if (dono && dono === v.para && dono.l !== v.l && v.de.s !== "G" && PASSE(jogo.perda)) { const meus = gente.filter(g => g.l === v.l && g !== v.de), n = Math.hypot(bola.x - v.x, bola.z - v.z) || 1, ux = (bola.x - v.x) / n, uz = (bola.z - v.z) / n; perdas.push({jeito: jogo.perda, n, aperto: v.aperto, perto: Math.min(...meus.map(g => Math.hypot(g.x - bola.x, g.z - bola.z))), adiante: Math.min(99, ...meus.map(g => { const k = (g.x - bola.x) * ux + (g.z - bola.z) * uz; return k > 0 && k < 24 ? Math.abs((g.x - bola.x) * uz - (g.z - bola.z) * ux) - 0.25 * k : 99; }))}); } v = null;
+      if (dono && dono === v.para && dono.l !== v.l && v.de.s !== "G" && dono.s !== "G" && PASSE(jogo.perda)) {  // (o goleiro que sai num cruzamento e o pega não conta)
+        const meus = gente.filter(g => g.l === v.l && g !== v.de), n = Math.hypot(bola.x - v.x, bola.z - v.z) || 1, ux = (bola.x - v.x) / n, uz = (bola.z - v.z) / n; perdas.push({jeito: jogo.perda, n, aperto: v.aperto, perto: Math.min(...meus.map(g => Math.hypot(g.x - bola.x, g.z - bola.z))), adiante: Math.min(99, ...meus.map(g => { const k = (g.x - bola.x) * ux + (g.z - bola.z) * uz; return k > 0 && k < 24 ? Math.abs((g.x - bola.x) * uz - (g.z - bola.z) * ux) - 0.25 * k : 99; }))}); } v = null;
     }
     if (dono && fase === "pe" && !jogo.deixa?.pronta) { if (tem?.dono !== dono) tem = {dono, t: jogo.tempo}; else if (jogo.tempo - tem.t > 2.5 && Math.hypot(dono.vx, dono.vz) < 0.5) parado++; }
   }});
-}, 60000);
+}, 200000);
 const parte = (l, f) => l.filter(f).length / l.length;
 describe("partidas inteiras", () => {
   test("quem perde a bola num passe tocava para um companheiro: ela não vai no pé do adversário", () => {

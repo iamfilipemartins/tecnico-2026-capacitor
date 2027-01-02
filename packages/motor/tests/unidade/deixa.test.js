@@ -26,7 +26,7 @@ describe("a deixa", () => {
     for (const s of [3, 8, 21, 40]) {
       const {G, P, cenas} = partida(s);
       for (const {g, t, antes} of cenas) {
-        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: Math.round(A.duraDeixa(i) / A.RITMO_CAMPO[1])}); expect(d.dur).toBeLessThanOrEqual(i.parada === "esc" ? 3800 : i.parada === "pen" ? 13000 : 2800); expect(d.max).toBeGreaterThan(d.dur + 8000); expect(d.max).toBeLessThan(d.dur + 9000); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
+        total++; const {deixa: d, rep} = g, i = d.inicio; expect(d).toMatchObject({t0: t, dur: Math.round(A.duraDeixa(i) / A.RITMO_CAMPO[1])}); expect(d.dur).toBeLessThanOrEqual(i.parada === "esc" ? 3800 : i.parada === "pen" ? 13000 : 2800); expect(d.max).toBeGreaterThan(d.dur + 8000); expect(d.max).toBeLessThan(d.dur + 9500); expect(rep.t0).toBe(t + d.dur); expect(g.ate).toBe(rep.t0 + rep.dur + 150);
         expect(i.bola[0]).toBeGreaterThanOrEqual(0); expect(i.bola[0]).toBeLessThanOrEqual(100); expect(i.bola[1]).toBeGreaterThanOrEqual(0); expect(i.bola[1]).toBeLessThanOrEqual(64);
         // no campo de ataque de quem faz a jogada
         expect(rep.rot.l === "h" ? i.bola[0] : 100 - i.bola[0]).toBeGreaterThanOrEqual(50); expect(["h", "a"]).toContain(i.l);

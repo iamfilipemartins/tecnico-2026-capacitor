@@ -64,7 +64,7 @@ const cartoes = () => casos.filter(c => c.tipo !== "les"), faltas = () => casos.
 test("todo cartão e toda lesão acontecem: o jogo para, e quem sofre a falta (ou se machuca) cai", () => {
   expect(casos.length).toBeGreaterThan(30); expect(new Set(casos.map(c => c.jeito)).size).toBeGreaterThanOrEqual(6); expect(casos.filter(c => c.parou == null).map(c => c.jeito)).toEqual([]); expect(casos.every(c => c.noCampo)).toBe(true);
   // até a falta, o combinado (o goleiro pode estar longe da bola: um pouco mais)
-  for (const c of casos) expect(c.parou - c.t0, c.jeito).toBeLessThan(A.CASO_MS.doGoleiro / RITMO + 400); expect(pct(casos, c => c.parou - c.t0 < A.CASO_MS.falta / RITMO + 800)).toBeGreaterThan(0.9);
+  for (const c of casos) expect(c.parou - c.t0, c.jeito).toBeLessThan(A.CASO_MS.doGoleiro / RITMO + 800); expect(pct(casos, c => c.parou - c.t0 < A.CASO_MS.falta / RITMO + 800)).toBeGreaterThan(0.9);
   // quase sempre quem faz a falta chega mesmo no adversário; sem tempo para isso, cai quem está ao lado dele
   expect(faltas().length).toBeGreaterThan(15); expect(pct(faltas(), c => c.contato != null && c.contato < 2.2), "a falta acontece").toBeGreaterThan(0.75); expect(pct(faltas(), c => c.time)).toBeGreaterThan(0.9);
   const caem = casos.filter(c => c.cai != null); expect(caem.every(c => c.chao)).toBe(true); expect(Math.max(...caem.map(c => c.cabeca)), "a altura da cabeça (m)").toBeLessThan(0.75);

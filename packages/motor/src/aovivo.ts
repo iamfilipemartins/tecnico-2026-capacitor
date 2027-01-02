@@ -75,7 +75,7 @@ export const LANCE_MS = {festa: 3600, semReplay: 3650, chance: 1500} as const;
  *  descobri-la. Em ms de bola rolando */
 export const VINHETA_MS = 380;
 /** o quanto o relógio ainda espera, no máximo, o lance começar no campinho, depois da deixa dele: isto vezes a deixa comum */
-const ESPERA_LANCE = 3;
+const ESPERA_LANCE = 3.3;
 /** um cartão ou uma lesão do seu jogo, como acontece no campinho: a jogada vai até a falta (ou a queda), o jogo para, o árbitro chega e
  *  mostra o cartão (ou chama o atendimento), e a bola volta a rolar: depois de um cartão, com a cobrança da falta */
 export interface Caso {
