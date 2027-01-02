@@ -1,8 +1,9 @@
 // O goleiro no lance: o que ele faz depende de onde a bola vai e de quanto tempo ele tem. Na ponte, carrega na perna do lado
 // da bola, empurra o chão e voa; o quadril faz uma curva só, do impulso à queda, e as mãos chegam à bola na hora em que ela
-// passa (movimento.ts leva os braços até lá). No gol, a bola passa a um palmo das luvas, ou ele salta para o outro lado (no
-// contrapé, na paradinha) e a vê entrar do chão, ou só olha. De lado, ele só anda devagar: para chegar longe, salta. Tempos em
-// segundos da cena; distâncias em metros do corpo.
+// passa (movimento.ts leva os braços até lá). No gol, a bola passa a um palmo das luvas: ele se joga sempre para o lado dela,
+// atrasado. Para o outro lado, só quando a narração diz que ele foi enganado (no contrapé, no desvio, na paradinha, no drible). Fora do
+// gol, cara a cara, cai aos pés de quem chuta, com o braço esticado para onde a bola passa. De lado, ele só anda devagar: para chegar
+// longe, salta. Tempos em segundos da cena; distâncias em metros do corpo.
 import type {Roteiro} from "@jogo/motor/replay";
 import type {P3} from "./estadio.ts";
 import {com, espelho, lim, mistura, sequencia, suave, type Postura} from "./postura.ts";
@@ -14,48 +15,57 @@ const FRENTE = 1, ALCANCE = 1.02, DEITADO = 0.19, GRAV = 9.81, REAGE = 0.2;
 // ini: quando ele sai; leva: quanto demora do começo do salto até o corpo todo esticado
 interface Ponte {tipo: "ponte"; lado: 1 | -1; x0: number; z0: number; x: number; z: number; alto: number; giro: number; ini: number; leva: number; alvo: P3; uma: boolean; pega: boolean; /** saltou para o lado errado */ erra: boolean}
 interface EmPe {tipo: "empe"; pega: boolean; x0: number; z0: number; x: number; z: number; alto: number; ini: number; alvo: P3}
-interface Fecha {tipo: "fecha"; lado: 1 | -1; ini: number}
 /** a bola passa por cima dele, em quando: ele se estica e não alcança */
 interface Encobre {tipo: "encobre"; ini: number; quando: number; alvo: P3}
 /** pega a bola no alto, de costas para o gol, e fica com ela no peito */
-interface Segura {tipo: "segura"; ini: number}
+interface Segura {tipo: "segura"; ini: number; /** salta para pegá-la (m) */ pulo?: number}
+/** sai do gol e soca a bola no alto, com os dois punhos */
+interface Soca {tipo: "soca"; ini: number}
 interface Olha {tipo: "olha"}
-export type Plano = Ponte | EmPe | Fecha | Encobre | Segura | Olha;
+export type Plano = Ponte | EmPe | Encobre | Segura | Soca | Olha;
 /** o instante do lance dele (0 a 1): o do gol ou da defesa; no chute que dá rebote, o da primeira defesa */
 export const lanceDele = (rot: Pick<Roteiro, "tGol" | "salto">) => rot.salto?.bola ?? rot.tGol;
+/** a narração diz que ele foi para o outro lado */
+const ENGANA = /:(ctr|desvio)\b|^pen:(desloca|meio|cav|parad)\b/, /** e que nem deu tempo de se mexer: o salto sai tarde, e curto */ TARDE = /^pen:alto\b|^fal:cima\b/, /** a partir de quanto do gol ele está cara a cara com quem chuta */ FORA = 4.6;
+type Dele = Pick<Roteiro, "tGol" | "fim" | "segura" | "salto"> & Partial<Pick<Roteiro, "dribles" | "jogada">>;
+const enganado = (rot: Dele) => ENGANA.test(rot.jogada ?? "") || !!rot.dribles?.some(d => d.de === "g");
+/** por onde a bola passa por ele: na linha do gol (ou onde ele a defende) ou, com ele fora do gol, na altura dele. [x, z, altura, quando] */
+function passa(rot: Dele, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number]): [number, number, number, number] {
+  const tg = lanceDele(rot), z0 = pos(voo.chute)[1]; if (z0 > FORA && !rot.salto && rot.fim !== "def") for (let k = 1; k < 48; k++) { const t = voo.chute + (tg - voo.chute) * k / 48, [x, z, h] = voo.bola(t); if (z <= pos(t)[1]) return [x, z, h, t]; }
+  return [...voo.bola(tg) as [number, number, number], tg];
+}
+/** no gol, a bola não passa por dentro dele: o passo que ele dá antes do chute, para ter de se jogar nela (no x da cena) */
+export function passoDoGoleiro(rot: Dele, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], E: number): number {
+  if (rot.fim === "def" || rot.segura || rot.salto?.bola != null || enganado(rot)) return 0; const [bx, , bh] = passa(rot, voo, pos), falta = (bx - pos(rot.salto ? Math.min(rot.salto.t, voo.chute) : voo.chute)[0]) / E;
+  return (bh / E > 1.7 && !TARDE.test(rot.jogada ?? "")) || Math.abs(falta) > 0.95 ? 0 : (falta - (falta >= 0 ? 0.95 : -0.95)) * E;
+}
 /** o que o goleiro faz. pos: onde ele está em cada instante no roteiro (x, z), até o salto; dur: a duração da cena (s);
  *  antes: quanto antes do chute ele já pode sair (s) */
-export function planoDoGoleiro(rot: Pick<Roteiro, "tGol" | "fim" | "segura" | "salto"> & Partial<Pick<Roteiro, "dribles">>, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number, antes = 0.3): Plano {
-  const pulo = rot.salto, tg = lanceDele(rot), [bx, bz, bh] = voo.bola(tg), [x0, z0] = pos(pulo ? Math.min(pulo.t, voo.chute) : voo.chute), [x1, z1] = pulo ? [pulo.x, pulo.y] : pos(Math.min(1, tg + 0.08 / dur)), pega = rot.fim === "def" || pulo?.bola != null, tempo = pulo?.bola != null ? (tg - pulo.t) * dur + 0.1 : (tg - voo.chute) * dur;
+export function planoDoGoleiro(rot: Dele, voo: Pick<Voo, "chute" | "bola">, pos: (t: number) => [number, number], dur: number, E: number, antes = 0.3): Plano {
+  const pulo = rot.salto, tg = lanceDele(rot), [bx, bz, bh, tb] = passa(rot, voo, pos), [x0, z0] = pos(pulo ? Math.min(pulo.t, voo.chute) : voo.chute), [x1, z1] = pulo ? [pulo.x, pulo.y] : pos(Math.min(1, tg + 0.08 / dur)), pega = rot.fim === "def" || pulo?.bola != null, tempo = pulo?.bola != null ? (tg - pulo.t) * dur + 0.1 : (tg - voo.chute) * dur;
   if (rot.segura) return {tipo: "segura", ini: -0.5};
-  if (z0 > 4.6 && !pulo) {
-    // fora do gol: se a bola vai por cima, ele estica os braços quando ela passa; senão, fecha o ângulo na hora do chute
-    for (let k = 1; k < 24; k++) { const t = voo.chute + (tg - voo.chute) * k / 24, [x, z, h] = voo.bola(t), p = pos(t); if (z > p[1]) continue; if (h < 1.9 * E) break; const quando = (t - tg) * dur; return {tipo: "encobre", ini: quando - 0.5, quando, alvo: [x, h - 0.45 * E, z]}; }
-    return {tipo: "fecha", lado: bx >= x1 ? 1 : -1, ini: -(tempo + 0.2)};
+  if (z0 > FORA && !pulo && !pega && tb < tg) {
+    // fora do gol: se a bola vai por cima, ele estica os braços quando ela passa; senão, cai aos pés de quem chuta, para o lado dela
+    const quando = (tb - tg) * dur; if (bh > 1.9 * E) return {tipo: "encobre", ini: quando - 0.5, quando, alvo: [bx, bh - 0.45 * E, bz]};
+    const falta = (bx - x0) / E, lado: 1 | -1 = falta >= 0 ? 1 : -1, H = lim(bh / E, 0.1, 1.5), giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = Math.max(0.5, Math.abs(falta) - 0.4), sai = -tempo - 0.1, leva = lim(quando + 0.05 - sai, 0.34, 0.5);
+    return {tipo: "ponte", lado, x0, z0, x: x0 + lado * lim(dx - ALCANCE * Math.sin(giro), -0.25, 2.2) * E, z: z0, alto: lim(H - ALCANCE * Math.cos(giro), 0.24, 1.55), giro, ini: sai, leva, alvo: [x0 + lado * dx * E, Math.max(0.12 * E, bh - 0.1 * E), bz], uma: false, pega, erra: false};
   }
   // quanto mais longe a bola, mais demorado o salto: ele reage ao chute, mas, para chegar a tempo num chute de perto, sai antes
   const vai = (x1 - x0) / E, falta = (bx - x0) / E, L = lim(Math.max(tempo - REAGE, 0.34 + 0.13 * Math.hypot(falta, (z0 - Math.max(FRENTE, bz)) / E)), 0.34, Math.min(0.68, Math.max(0.34, tempo + antes))), alto = lim(bh / E, 0.1, 2.35);
   // em cima dele: defende em pé (ou agachado); no gol, chega atrasado e a bola passa por cima (ou por baixo) das mãos
-  if (pega && Math.abs(falta) < 0.55) return {tipo: "empe", pega, x0, z0, x: bx, z: Math.max(FRENTE, bz - 0.42 * E), alto, ini: -L, alvo: [bx, bh, bz]};
-  // no gol, para que lado o roteiro o manda: no da bola, ele chega atrasado; no outro (ou passando dela), foi enganado
-  // driblado, ele se joga nos pés de quem ainda vai chutar, para o lado errado
-  const drible = rot.dribles?.some(d => d.de === "g"), cima = alto > 1.7, vao = alto < 0.6 ? 1.02 : 0.66, meio = !drible && !pega && !cima && Math.abs(falta) < vao - 0.4;  // no meio do gol, rente a ele: adivinhou um canto
-  const erra = meio || drible || (!!pulo && !pega && Math.abs(vai) >= 0.35 && (Math.sign(vai) !== Math.sign(falta) || Math.abs(vai) > Math.abs(falta) + 0.9));
-  if (!pega && !erra && Math.abs(falta) < 0.8) {
-    // a bola alta passa por cima das mãos; a outra, ao lado do corpo: ele tinha dado o passo para o lado errado
-    const l = falta >= 0 ? 1 : -1, x = cima ? x0 + (bx - x0) * 0.6 : Math.abs(falta) > vao ? x0 : bx - l * vao * E;
-    return {tipo: "empe", pega, x0, z0, x, z: Math.max(FRENTE, z0 - 0.4 * E), alto, ini: -Math.max(L, 0.55), alvo: cima ? [bx, bh - 0.12 * E, FRENTE + 0.35 * E] : [bx - l * (vao - 0.3) * E, bh + 0.12 * E, FRENTE + 0.45 * E]};
-  }
-  // no gol sem defesa possível: o roteiro deixa o goleiro parado, ou o manda para o outro lado
-  if (!pega && !meio && Math.abs(vai) < 0.35) return {tipo: "olha"};
-  const lado: 1 | -1 = (pega ? falta : meio && Math.abs(vai) < Math.abs(falta) + 0.9 ? -falta : vai) >= 0 ? 1 : -1, certo = pega || (!erra && Math.sign(falta) === lado), H = certo ? alto : 0.62;
+  // (cara a cara, com a bola no chão, ele se joga nela)
+  const pes = pega && z0 > FORA && alto < 0.6 && !pulo; if (pega && Math.abs(falta) < 0.55 && !pes) return {tipo: "empe", pega, x0, z0, x: bx, z: Math.max(FRENTE, bz - 0.42 * E), alto, ini: -L, alvo: [bx, bh, bz]};
+  // por cima dele, a bola passa das mãos
+  const erra = !pega && enganado(rot), tarde = !pega && TARDE.test(rot.jogada ?? ""), cima = alto > 1.7 && !tarde; if (!pega && !erra && cima && Math.abs(falta) < 0.8) return {tipo: "empe", pega, x0, z0, x: x0 + (bx - x0) * 0.6, z: Math.max(FRENTE, z0 - 0.4 * E), alto, ini: -Math.max(L, 0.55), alvo: [bx, bh - 0.12 * E, FRENTE + 0.35 * E]};
+  // para o lado da bola; enganado, para onde o roteiro o manda (se não é o dela) ou para o outro
+  const outro = Math.abs(vai) >= 0.35 && (Math.sign(vai) !== Math.sign(falta) || Math.abs(vai) > Math.abs(falta) + 0.9), lado: 1 | -1 = (!erra ? falta : outro ? vai : -falta) >= 0 ? 1 : -1, H = !erra ? alto : 0.62;
   // para baixo, o corpo cai deitado (um pouco além da horizontal); para o ângulo, sobe inclinado
-  const giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = certo ? Math.max(0.5, Math.abs(falta) - (pega ? 0 : 0.47)) : lim(Math.abs(vai) + 0.35, 1.3, 2.05);
-  const x = lim(dx - ALCANCE * Math.sin(giro), -0.25, 2.2), y = lim(H - ALCANCE * Math.cos(giro), 0.24, 1.55), z = certo ? Math.max(FRENTE, bz - 0.3 * E) : pulo ? Math.max(FRENTE, z1) : z0;
+  const giro = 1.78 - 0.92 * suave((H - 0.25) / 1.75), dx = erra ? lim(Math.abs(vai) + 0.35, 1.3, 2.05) : tarde ? lim(Math.abs(falta) - 0.47, 0.5, 1.5) : Math.max(pes ? 0 : 0.5, Math.abs(falta) - (pega ? 0 : 0.47));
+  const x = lim(dx - ALCANCE * Math.sin(giro), pes ? -0.9 : -0.25, 2.2), y = lim(H - ALCANCE * Math.cos(giro), 0.24, 1.55), z = !erra ? Math.max(FRENTE, bz - 0.3 * E) : pulo ? Math.max(FRENTE, z1) : z0;
   // quando sai: para pegar, a tempo de chegar com a bola; no gol, depois de ver o chute, e chega um nada depois dela; enganado, na hora
   // em que o roteiro diz (na paradinha, antes do chute)
-  const leva = certo ? L : 0.52, sai = pulo ? (pulo.t - tg) * dur : 0.12 - tempo, ini = pega ? -L : certo ? lim(sai, 0.05 - L, 0.2 - L) : meio ? Math.min(sai, -0.5) : sai;
-  return {tipo: "ponte", lado, x0, z0, x: x0 + lado * x * E, z, alto: y, giro, ini, leva, alvo: certo ? [pega ? bx : x0 + lado * dx * E, pega ? bh : Math.max(0.12 * E, bh - 0.1 * E), bz] : [x0 + lado * dx * E, H * E, z + 0.3 * E], uma: H > 1.45, pega, erra: !certo};
+  const leva = erra ? 0.52 : L, sai = pulo ? (pulo.t - tg) * dur : 0.12 - tempo, ini = pega ? -L : erra ? (pulo && outro ? sai : Math.min(sai, -0.5)) : lim(sai, 0.05 - L, 0.2 - L) + (tarde ? 0.12 : 0);
+  return {tipo: "ponte", lado, x0, z0, x: x0 + lado * x * E, z, alto: y, giro, ini, leva, alvo: !erra ? [pega ? bx : x0 + lado * dx * E, pega ? bh : Math.max(0.12 * E, bh - 0.1 * E), bz] : [x0 + lado * dx * E, H * E, z + 0.3 * E], uma: H > 1.45, pega, erra};
 }
 
 // as posturas da ponte, para +x (o lado esquerdo dele): a perna de baixo empurra e fica esticada para trás, a de cima dobra
@@ -70,9 +80,9 @@ const ABATE = com({tronco: 0.05, tomba: -0.1, cabeca: 0.3, omE: 2, omEa: 0.2, co
 const AGACHA = com({tronco: 1.05, cabeca: -0.45, omE: 0.95, omEa: 0.1, coE: 0.35, omD: 0.95, omDa: 0.1, coD: 0.35, qE: 1.25, qEa: 0.32, jE: 1.95, tE: 0.6, qD: 0.95, qDa: 0.3, jD: 1.9, tD: 0.3});
 const PEITO = com({tronco: 0.3, cabeca: 0.05, omE: 1.2, omEa: 0.05, coE: 0.75, omD: 1.2, omDa: 0.05, coD: 0.75, qE: 0.5, qEa: 0.2, jE: 0.8, tE: 0.3, qD: 0.5, qDa: 0.2, jD: 0.8, tD: 0.3});
 const ALTA = com({tronco: -0.08, cabeca: -0.35, omE: 2.75, omEa: 0.12, coE: 0.25, omD: 2.75, omDa: 0.12, coD: 0.25, qE: 0.1, qEa: 0.08, jE: 0.3, tE: -0.4, qD: 0.35, qDa: 0.08, jD: 0.75, tD: -0.4});
+// os punhos juntos na altura do rosto, um joelho à frente
+const PUNHOS = com({tronco: 0.16, cabeca: -0.3, omE: 1.5, omEa: 0.02, coE: 2, omD: 1.5, omDa: 0.02, coD: 2, qE: 0.2, qEa: 0.08, jE: 0.5, tE: -0.2, qD: 0.85, qDa: 0.1, jD: 1.3, tD: -0.2});
 const NO_PEITO = com({tronco: 0.12, cabeca: 0.1, omE: 0.75, omEa: 0.1, coE: 1.5, omD: 0.75, omDa: 0.1, coD: 1.5, qE: 0.16, qEa: 0.12, jE: 0.3, tE: 0.12, qD: 0.16, qDa: 0.12, jD: 0.3, tD: 0.12});
-// fecha o ângulo: um joelho quase no chão, a outra perna aberta, os braços abertos e baixos
-const CRUZ = com({tronco: 0.35, cabeca: -0.2, omE: 0.45, omEa: 1.15, coE: 0.15, omD: 0.45, omDa: 1.15, coD: 0.15, qE: 0.95, qEa: 0.62, jE: 0.75, tE: 0.1, qD: 0.6, qDa: 0.3, jD: 1.75, tD: -0.5});
 
 /** o que cada mão procura (no mundo) e quanto (0 a 1): a esquerda e a direita dele. bola: as duas em volta dela (0 a 1) */
 export interface Maos {E: [P3, number]; D: [P3, number]; bola: number}
@@ -85,11 +95,6 @@ function tapa(pl: Ponte | EmPe, u: number, bola: P3): P3 {
 /** o goleiro u segundos depois do lance; p: a postura de espera; bola: onde ela está no mundo (x, altura, z). null: ainda (ou só) na espera */
 export function goleiroEm(pl: Plano, u: number, p: Postura, bola: P3, E: number): NoLance | null {
   if (pl.tipo === "olha") return null;
-  if (pl.tipo === "fecha") {
-    if (u < pl.ini) return null;
-    const k = suave((u - pl.ini) / 0.26), sai = suave((u - 0.7) / 0.6), q = pl.lado > 0 ? CRUZ : espelho(CRUZ);
-    return {x: NaN, z: NaN, postura: mistura(mistura(p, q, k), p, sai), frente: 0};
-  }
   if (u < pl.ini) return null;
   if (pl.tipo === "encobre") {
     const d = u - pl.quando, k = suave((u - pl.ini) / 0.4) * (1 - suave((d - 0.12) / 0.5)), m = suave((d + 0.3) / 0.25) * (1 - suave((d - 0.05) / 0.2));
@@ -97,7 +102,11 @@ export function goleiroEm(pl: Plano, u: number, p: Postura, bola: P3, E: number)
   }
   if (pl.tipo === "segura") {
     const k = suave((u - pl.ini) / 0.42), m = suave((u + 0.24) / 0.2), peito = suave(u / 0.45);
-    return {x: NaN, z: NaN, postura: mistura(p, mistura(ALTA, NO_PEITO, peito), k), maos: {E: [bola, m], D: [bola, m], bola: 1}, frente: k};
+    const q = mistura(p, mistura(ALTA, NO_PEITO, peito), k); return {x: NaN, z: NaN, postura: pl.pulo ? {...q, y: pl.pulo * Math.max(0, 1 - ((u + 0.02) / 0.26) ** 2)} : q, maos: {E: [bola, m], D: [bola, m], bola: 1}, frente: pl.pulo ? 0 : k};
+  }
+  if (pl.tipo === "soca") {
+    const k = suave((u - pl.ini) / 0.3), bate = suave((u + 0.13) / 0.12), m = suave((u + 0.12) / 0.09) * (1 - suave((u - 0.02) / 0.06));
+    return {x: NaN, z: NaN, postura: {...mistura(mistura(p, mistura(PUNHOS, ALTA, bate), k), p, suave((u - 0.14) / 0.42)), y: 0.3 * Math.max(0, 1 - ((u + 0.01) / 0.26) ** 2)}, maos: {E: [bola, m], D: [bola, m], bola: 1}, frente: 0};
   }
   if (pl.tipo === "empe") {
     const k = suave((u - pl.ini) / (-pl.ini * 0.68)), q = pl.alto < 0.75 ? mistura(AGACHA, PEITO, suave((pl.alto - 0.35) / 0.5)) : mistura(PEITO, ALTA, suave((pl.alto - 1.35) / 0.5)), pulo = Math.max(0, pl.alto - 1.95) * Math.max(0, 1 - (u / 0.3) ** 2), volta = suave((u - 0.3) / 0.5), m = suave((u + 0.16) / 0.14) * (1 - suave((u - 0.05) / 0.22));

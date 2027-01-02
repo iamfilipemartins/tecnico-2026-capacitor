@@ -17,7 +17,7 @@ const fora = (b, x, z) => Math.max(0, Math.min(1, (Math.max(Math.abs(x - b.x) - 
 beforeAll(() => {
   globalThis.reiniciarSorte(9); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G);
   let agora = 0;
-  for (let n = 0; n < 6;) {
+  for (let n = 0; n < 12;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; } n++; A.iniciarAoVivo(vv); const P = minhaPartida(G), q = []; partidas.push(q);
     for (let k = 0, v = -1; k < 400 && G.partida && G.partida.min < 88; k++) { if (v !== G.partida.min) { v = G.partida.min; q.push(quadroVivo(G, P, quadroDoCampo(G, P, v))); } A.passo(G, vv, agora += 10000); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } } if (G.partida) A.pularParaOFim(G, vv);
   }

@@ -1,10 +1,13 @@
 // O goleiro e quem chuta nele, em todas as jogadas de gol, chances e cobranças: ele vai na bola de salto (nunca deslizando de
-// lado, em pé), quem é enganado cai para o lado errado, os chutes entram em alturas diferentes, e cada batida tem o gesto dela.
-import {describe, expect, test} from "vitest";
+// lado, em pé) e para o lado dela, quem a narração diz que foi enganado cai para o lado errado, os chutes entram em alturas diferentes, e cada batida tem o gesto dela.
+import {joga} from "./joga.js";
+import {describe, expect, test, vi} from "vitest";
 import {CAMPO, JOGADAS_CHANCE, frasesComJogada, montarChance, montarCena, montarCobranca} from "@jogo/motor/replay";
 import {MEDIDAS, vooDa} from "../src/cena.ts";
 import {instante, prepararElenco} from "../src/elenco.ts";
 import {CINTURA, chutando} from "../src/movimento.ts";
+import {MEDIDAS_CAMPO as M} from "../src/campo.ts";
+vi.mock("../../motor/src/data/base.ts", async original => ({...await original(), REPLAY_GOL: true}));
 
 const E = MEDIDAS.corpo, com = c => ({...c, i: 1, l: "h"}), VARIAS = ["ang", "alto", "meio", "desloca", "firme", "parad", "cav", "quase", "dist"];
 const gols = frasesComJogada().map((f, i) => com(montarCena(f.jogada, i + 3, true)));
@@ -32,6 +35,34 @@ describe("o goleiro", () => {
   test("num pênalti, ele nunca fica em pé vendo a bola entrar no canto", () => {
     for (const v of VARIAS) for (let sd = 1; sd <= 6; sd++) { const {el} = abre(com(montarCobranca("gol", v, sd))); expect(["ponte", "encobre"], `${v} ${sd}`).toContain(el.plano.tipo); }
   });
+  test("no gol, ele se joga para o lado da bola, e a mão passa perto dela; para o outro lado, só quando a narração diz", () => {
+    const ENGANA = /:(ctr|desvio)\b|^pen:(desloca|meio|cav|parad)\b|\bdriG\b/, longe = []; let n = 0;
+    for (const [i, f] of frasesComJogada().entries()) for (const sd of [i * 7 + 3, i * 7 + 34]) {
+      const nome = `${f.jogada} ${sd}`, r = com(montarCena(f.jogada, sd, true)), {el, g, voo, s} = abre(r), p = el.plano; n++;
+      expect(p.tipo, nome).not.toBe("olha"); if (ENGANA.test(f.jogada)) { if (p.tipo === "ponte") expect(p.erra, nome).toBe(true); continue; }
+      expect(p.erra ?? false, nome).toBe(false); if (p.tipo === "ponte" && !f.jogada.startsWith("reb")) expect(Math.sign(voo.bola(r.salto?.bola ?? r.tGol)[0] - p.x0), nome).toBe(p.lado);
+      // a mão mais perto da bola, e o corpo (do quadril à cabeça), que ela não atravessa
+      if (f.jogada.startsWith("reb")) continue; let mao = 9, corpo = 9;
+      for (let t = voo.chute + 0.02 / s; t <= Math.min(1, r.tGol + 0.1 / s); t += 0.008 / s) { const [x, z, h] = el.bola(t), m = instante(el, g, t); if (m.maos) for (const q of [m.maos.E, m.maos.D]) if (q[1] > 0.3) mao = Math.min(mao, Math.hypot(q[0][0] - x, q[0][1] - h, q[0][2] - z) / E); const d = m.postura.deita ?? 0, y = m.quadril?.[1] > 0.5 ? m.quadril[0] : 0.9; if (t < r.tGol) for (const k of [0, 0.25, 0.5]) corpo = Math.min(corpo, Math.hypot(m.x + Math.sin(d) * k * E - x, (y + Math.cos(d) * k) * E - h, m.y - z) / E); }
+      longe.push(mao); expect(corpo, `${nome}: pelo corpo dele`).toBeGreaterThan(0.1);
+    }
+    expect(pct(longe, 0.5), "a mão, da bola (m)").toBeLessThan(0.6); expect(pct(longe, 0.95), "a mão de quem chega atrasado (m)").toBeLessThan(1.35); expect(n).toBeGreaterThan(200);
+  });
+  test("cara a cara, ele cai aos pés de quem chuta, e não fica de pé com as pernas abertas", () => {
+    const l = frasesComJogada().filter(f => /x:saida\b/.test(f.jogada)); expect(l.length).toBeGreaterThan(3);
+    for (const [i, f] of l.entries()) for (let sd = 1; sd <= 3; sd++) { const r = com(montarCena(f.jogada, i * 7 + sd, true)), {el, g, voo, s} = abre(r); expect(el.plano.tipo, f.jogada).toBe("ponte"); expect(Math.abs(instante(el, g, voo.chute + 0.55 / s).postura.deita ?? 0), f.jogada).toBeGreaterThan(1.2); }
+  });
+  test("no jogo, ele se joga em todo chute no gol ou rente a ele, e sai para socar (ou segurar) a bola alta", async () => {
+    let tiro = null, b0 = null, n0 = 0, ac = null; const perto = [], altas = [];
+    await joga(6, {quadro({jogo}, corte) {
+      const c = jogo.contas.chutes, b = {...jogo.bola}; if (corte || c < n0) { tiro = ac = b0 = null; n0 = c; return; } if (c > n0) { tiro = {plano: null}; n0 = c; }
+      for (const g of jogo.gente.values()) if (g.s === "G" && g.acao?.tipo === "defesa" && !jogo.noLance) {
+        const {t, plano: {tipo}} = g.acao; if (tipo !== "soca" && tipo !== "segura") { if (tiro) tiro.plano = tipo; } else if (ac !== g.acao && jogo.tempo >= t - 0.02) { ac = g.acao; const d = jogo.defesa(g); altas.push(Math.hypot(d.x - b.x, d.z - b.z) / E); }
+      }
+      if (tiro && b0 && !jogo.noLance && (b.x > 99.7 || b.x < 0.3) && b0.x <= 99.7 && b0.x >= 0.3) { if (Math.abs(b.z - 32) < M.gol / 2 + 1.5 && b.y < M.trave + 0.8) perto.push(tiro.plano); tiro = null; } else if (tiro && jogo.fase !== "voo" && jogo.fase !== "arma") tiro = null; b0 = b;
+    }});
+    expect(perto.length).toBeGreaterThan(3); for (const p of perto) expect(["ponte", "empe"]).toContain(p); for (const d of altas) expect(d, "do corpo dele até a bola alta (m)").toBeLessThan(0.9);
+  }, 60000);
 });
 
 describe("o chute", () => {

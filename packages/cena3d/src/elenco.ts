@@ -7,7 +7,7 @@
 import {ALTURA, PE as NO_PE, lugarEm, peBom, quadroEm, type Papel, type Roteiro} from "@jogo/motor/replay";
 import {DERROTA, noChao, type Queda} from "./chao.ts";
 import {encontroDaPedalada, noDrible, peDoDrible, pedaladas, porCima, type NoDrible} from "./drible.ts";
-import {goleiroEm, lanceDele, planoDoGoleiro, type Maos, type Plano} from "./goleiro.ts";
+import {goleiroEm, lanceDele, passoDoGoleiro, planoDoGoleiro, type Maos, type Plano} from "./goleiro.ts";
 import {ABERTOS, ABRACA, CABISBAIXO, CINTURA, LAMENTA, NAS_MAOS, VIBRA, soco, alturaDe, emPe, naEspera, type Batida, type Gesto} from "./movimento.ts";
 import {NA_ESPERA, SOLTO, andar, apoio, cadencia, criarMemoria, criarPassada, noContato, peNaBola, pontoDo, virado, type Contato, type Encontro, type Guia, type Memoria, type Passada, type Pe} from "./passada.ts";
 import {base, com, giro, janela, lim, mistura, suave, type Postura} from "./postura.ts";
@@ -175,9 +175,15 @@ export function* elencoAosPoucos(roteiro: Roteiro, escala: number, voo: Voo, alt
   };
   const atores: Ator[] = []; for (let i = 0; i < rot.atores.length; i++) { atores.push(faz(rot.atores[i], i)); yield; }
   yield* semBater(rot, atores, n, dt, E, (i, desvios) => { const o = atores[i]; [o.x, o.z] = caminho(Q.map(q => q[i]), o.toques.filter(q => !q.solto), n, dt, E, desvios); });
-  const g = atores[rot.atores.findIndex(a => a.papel === "g")], planeja = (): Plano => g ? planoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], dura, g.e) : {tipo: "olha"}; let plano = planeja();
-  // na ponte e na defesa em pé, ele sai de onde está quando começa (goleiro.ts), que pode ser um pouco antes do chute
-  if (plano.tipo === "ponte" || plano.tipo === "empe") { const k = noTempo(Math.min(voo.chute * dura, lance * dura + plano.ini)); for (let j = k + 1; j <= n; j++) { g.x[j] = g.x[k]; g.z[j] = g.z[k]; } plano = planeja(); }
+  const g = atores[rot.atores.findIndex(a => a.papel === "g")], planeja = (): Plano => g ? planoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], dura, g.e) : {tipo: "olha"};
+  let plano = planeja();
+  // na ponte e na defesa em pé, ele sai de onde está quando começa (goleiro.ts), que pode ser um pouco antes do chute. Antes disso, dá um
+  // passo para o lado: no gol, a bola não passa por dentro dele
+  if (plano.tipo === "ponte" || plano.tipo === "empe") {
+    const k = noTempo(Math.min(voo.chute * dura, lance * dura + plano.ini)); for (let j = k + 1; j <= n; j++) { g.x[j] = g.x[k]; g.z[j] = g.z[k]; }
+    const d = passoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], g.e); if (d) for (let j = 0; j <= n; j++) g.x[j] += d * suave(((j - k) * dt + 0.95) / 0.9);
+    plano = planeja();
+  }
   const bola = aBola(toques.map(q => ({...q})), voo, dura);  // (no campinho, os toques mudam de lugar depois)
   // quem vai ao chão
   for (const q of toques) {
