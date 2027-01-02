@@ -90,12 +90,10 @@ export interface Contas {passes: number; certos: number; cortes: number; botes: 
 
 // velocidades (unidades por segundo): o trote, o pique e a de quem conduz a bola
 /** com que pressa quem está numa cena vai para o lugar dele nela (por unidade, e por segundo) */
-/** antes de um lance: quanto o time sobe por segundo, junto com a bola, e o quanto a mais ele pode levar (s) */
 /** antes de um lance: a que velocidade quem vai tocar na bola chega ao lugar dele (unidades por segundo) */
 const JUNTO = 7;
 /** na ultrapassagem, por quanto tempo ele segura a bola à espera do companheiro (s) */
 const PACIENCIA = 1;
-const SOBE_JUNTO = 7.5, MAIS_TEMPO = 1.4;
 /** quem defende recua com a bola: chega ao lugar dele na cena um pouco depois dela (s) */
 const RECUA = -2.5;
 const NA_HORA = 6.5, CHEGA = 6;
@@ -1082,7 +1080,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
       // espera ele chegar perto, com a bola no pé
       const meio = d.sai ? null : peloMeio(d, g); if (meio) { contas.passes++; return manda(g, meio); }
       // ninguém no meio do caminho: ele leva a bola um pouco, e o time sobe
-      if (peca && !caso && !d.sai && g.s !== "G" && dist(bola.x, bola.z, d.x, d.z) > MUITO + 4 && (d.levou ?? 0) < (t < d.ate + ATRASO ? 2.4 : 0) && pertoDe(outro(l), g.x, g.z)[1] > (d.ate - t > 1.2 ? 2.2 : 4)) { d.levou = (d.levou ?? 0) + 0.3; return conduz(g, t + 0.3); }
+      if (peca && !caso && !d.sai && g.s !== "G" && dist(bola.x, bola.z, d.x, d.z) > MUITO + 4 && (d.levou ?? 0) < (t < d.ate + ATRASO ? 0.6 : 0) && pertoDe(outro(l), g.x, g.z)[1] > (d.ate - t > 1.2 ? 2.2 : 4)) { d.levou = (d.levou ?? 0) + 0.3; return conduz(g, t + 0.3); }
       const w = passeDaDeixa(d, bola.x, bola.z, arma()), vale = peca && !caso && !d.i.parada, hora = vale ? faltaPro(d, w.px, w.pz) : d.ate - t, cedo = vale ? hora - arma() - w.dur - 0.2 : Math.min(atraso(w, bola.x, bola.z) - 0.2, hora - arma() - w.dur - 0.1);
       if (vale && cedo > 0.5 && t < d.ate) { const v = maisUm(d, g, hora); if (v) { contas.passes++; return manda(g, v); } }
       if (cedo > 0.12 && (t < d.ate + ATRASO || !peca || caso || d.sai) && pertoDe(outro(l), g.x, g.z)[1] > 1.8) return conduz(g, t + Math.min(cedo, 0.4) * 0.5);
@@ -1147,9 +1145,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     const f = fase; if (!f) return;
     // o campo é grande: com a bola longe de onde ela tem de chegar (ou com o outro time), a jogada passa um pouco mais depressa
     { const deles = "dono" in f ? f.dono.l !== i.l : f.tipo !== "voo" || f.v.para?.l !== i.l, precisa = i.parada === "esc" ? 0.6 + praSair(leva, bola.x, bola.z) : Math.max(0.6 + noAr(dist(bola.x, bola.z, leva.x, leva.z), true), leva.quem ? demora(leva.quem, leva.x, leva.z) - (deles ? 1.1 : 0) : 0);
-      leva.corre = lim(((deles ? 1.7 : 0.6) + precisa) / dur, 1, i.parada === "esc" ? 1.35 : 1.25); leva.ate = t + dur * leva.corre - 0.1 * (leva.corre - 1);
-      // e com ela longe, a jogada leva o tempo de o time subir junto
-      if (i.parada !== "lat" && !caso && peca) leva.ate = Math.max(leva.ate, t + Math.min((deles ? 1.9 : 0.9) + Math.max(0, avanco(i.l, leva.x) - avanco(i.l, bola.x)) / SOBE_JUNTO, dur + MAIS_TEMPO)); }
+      leva.corre = lim(((deles ? 1.7 : 0.6) + precisa) / dur, 1, i.parada === "esc" ? 1.35 : 1.25); leva.ate = t + dur * leva.corre - 0.1 * (leva.corre - 1); }
     // na saída e no tiro de meta, quem ainda corre até a bola chega a ela antes; o goleiro que se jogou se levanta primeiro
     const vem = f.tipo === "saida" && dist(f.dono.x, f.dono.z, bola.x, bola.z) > 1.6 * E ? demora(f.dono, bola.x - frente(f.dono.l) * 1.1 * E, bola.z) : 0;
     const cai = f.tipo === "saida" && f.dono.acao?.tipo === "defesa" ? f.dono.acao.t + LEVANTA - t : 0;
@@ -1166,7 +1162,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   // ---------- um lance do motor, no meio do jogo (lance.ts) ----------
   const golDe = (p: Lance) => !p.rot.fim || p.rot.fim === "gol";
   /** o mais que um lance espera, depois da hora, por quem ainda vem com a bola de longe (s): sem isso, ela voaria até o gol para recuperar o caminho */
-  const DEMORA = 9, /* daí em diante, antes de um lance, quem tem a bola não espera mais ninguém */ ATRASO = 5, /* (o motor espera até 11 s) */ FOLGUINHA = 1.8;
+  const DEMORA = 10, /* daí em diante, antes de um lance, quem tem a bola não espera mais ninguém */ ATRASO = 5, /* (o motor espera até 11 s) */ FOLGUINHA = 1.8;
   /** quanto depois de uma chance perdida (s) o jogo segue sem o roteiro */
   const DEPOIS = 1.05;
   /** a bola parada antes de um lance: ela vai para o lugar, quem está nele também, e os outros se ajeitam em volta */

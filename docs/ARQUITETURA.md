@@ -39,9 +39,9 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ postura.ts            o que é uma postura (o ângulo de cada junta) e como uma passa para a outra
 ├─ passada.ts            andar, trotar e correr: o pé de apoio preso no chão, a inclinação e a passagem de um gesto para outro
 ├─ elenco.ts             por onde anda cada um num lance: o caminho até a bola, do toque para trás, no limite do que alguém corre
-├─ compasso.ts           o tempo de cada quadro, sem o tremor das horas da tela, e quando um aparelho que engasgou já se recuperou
+├─ compasso.ts           o tempo de cada quadro, sem o tremor das horas da tela nem pulo depois de um engasgo, e o quanto o desenho alivia
 ├─ movimento.ts          as posturas: chutar, cabecear, comemorar, a partir do roteiro do motor; as mãos que buscam a bola
-├─ goleiro.ts            o goleiro no lance: a ponte, a defesa em pé, fechar o ângulo, a bola que o encobre ou que ele segura no alto
+├─ goleiro.ts            o goleiro no lance: a ponte para o lado da bola, cair aos pés do atacante, sair no alto e socar, a bola que o encobre
 ├─ voo.ts                o caminho da bola: o do roteiro até o chute (as altas, em parábolas) e, dali em diante, a mesma direção e velocidade até a rede
 ├─ estadio.ts            o gol e a rede, que cede em volta da bola; as linhas do campo
 ├─ camisa.ts             as pinturas: a camisa com o desenho do clube, o nome e o número, a bola, a grama, a rede, a torcida
@@ -138,6 +138,16 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   Com a bola, cada posse tenta uma ideia (`ideia.ts`), que dá preferência ao próximo passe e diz quem corre; se o caminho fecha, vale a
   escolha normal (`escolhe`). No meio do ataque a jogada acaba ali: se o lance começa na ponta ou mais atrás, a defesa trava a bola, e a
   sobra é de quem o começa (`segundaBola`).
+  Sem a bola, o time joga junto: a última linha sobe e desce com ela, e só entra na área quando a bola chega perto; o meio fica a até
+  `FRENTE_DA_ZAGA` dela, e todos andam no ritmo da bola (`NO_RITMO`). Uma bola mais longa do que `LONGO` precisa de um motivo, e antes de um
+  lance que começa longe o time sobe com mais passes (`maisUm`, `aoMeio`) em vez de um lançamento, o que custa cerca de um segundo a mais. Quem
+  começa o lance recebe a bola quando os outros já estão chegando (`faltaPro`). Ninguém muda de velocidade de repente (`TRANCO`), e dois que se
+  cruzam abrem caminho antes de encostar (`VE` e `DESVIA`). Os testes `bloco`, `goleiro`, `movimento` e `compasso` guardam os limites.
+- **Quadros por segundo.** De longe, o corpo e a cabeça são uma malha só (`inteiro`, em `corpo.ts`), e um material com esqueleto não serve também a uma
+  malha sem ele: o three refaria as contas do material a cada quadro. O que é caro é feito antes do jogo (`aquecer.ts`) ou aos poucos
+  (`prepara`, em `lance.ts`), nunca no quadro em que um lance chega. Abaixo de uns 45 por segundo, a web desce um degrau de cada vez
+  (`criarQualidade`: nitidez, sombra leve, nitidez) e, se chega ao último sem ganho, volta ao melhor; o app usa a sombra leve e, depois, 30
+  quadros por segundo. Um engasgo é recuperado aos poucos (`compasso(300)`).
 - **Curva da bola.** O desvio da reta sai da física: a força do efeito vezes o quadrado do tempo no ar, sobre oito (`desvioDaCurva`, em
   `replay.ts`, com um efeito por tipo de chute em `EFEITO`). O lado vem do pé de quem bate (`peBom`). A cena do gol, o campinho e o "rever os
   gols" usam a mesma conta.

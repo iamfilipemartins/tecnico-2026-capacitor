@@ -201,8 +201,8 @@ ele contou (nem todos cabem no tempo da cena). O campinho, a deixa e a cena de u
 velocidade do jogo (`RITMO_CAMPO`, em `aovivo.ts`): 1,2 segundo de bola rolando por segundo de tela em 1x, 2 em 2x e 2,8 em 4x. O minuto do
 relógio é `MIN_MS`, no mesmo arquivo: 0,6 s em 1x (0,3 em 2x e 0,15 em 4x). Para o jogo todo andar mais depressa ou mais devagar, é
 só mudar esse número. A câmera segue a bola aos poucos, vai para onde ela vai chegar e ignora idas e voltas curtas (`SEGUE`, `FOLGA` e
-`ARRANQUE`, em `campo.ts`). Só quem aparece na tela é calculado e desenhado, e a tela baixa os quadros por segundo (no app) ou a nitidez (na web) se o
-aparelho não acompanha, e volta quando ele se recupera (`compasso.ts`). Na saída de bola e na volta de um replay
+`ARRANQUE`, em `campo.ts`). Só quem aparece na tela é calculado e desenhado, e a tela alivia o desenho aos poucos (a nitidez e a sombra
+na web; a sombra e os quadros por segundo no app) se o aparelho não acompanha, e volta quando ele se recupera (`compasso.ts`). Na saída de bola e na volta de um replay
 (`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
