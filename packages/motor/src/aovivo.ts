@@ -11,11 +11,12 @@ import {concluirPerna} from "./engine/temporada.ts";
 import {penaltis} from "./engine/lances.ts";
 import {empateCopa} from "./engine/copa.ts";
 import {REPLAY_CHANCES, REPLAY_DESLIGADO, REPLAY_MEUS, decidirPenaltis, fecharJogos, proximaVelocidade} from "./comandos.ts";
-import {jeitoDoCaso, narracao, registrarNarracao, rodarNarrando, type JeitoDoCaso, type Narrado} from "./narrador.ts";
+import {jeitoDoCaso, narracao, registrarNarracao, rodarNarrando, viuJogada, type JeitoDoCaso, type Narrado} from "./narrador.ts";
 import {DEIXA_MS, PENALTI_MS, quadroDoCampo, saidaDeBola} from "./campo.ts";
 import {REPLAY_GOL} from "./data/base.ts";
 import {inicioDaCena, roteiroChance, roteiroCobranca, roteiroGol, roteiroPenaltiPerdido, trechoDoGol, type Inicio, type Onde, type Roteiro, type Trecho} from "./replay.ts";
 import {guardarCena} from "./rever.ts";
+import {escritorDaChance, escritorDoGol, jogadaVista, zagueiroSobe, type Escritor} from "./escrever.ts";
 import type {Escalacao, Id, Indices, Jogador, Jogo, Lado, Partida, PorSetor} from "./tipos.ts";
 
 // ---------- relógio e estado da tela ----------
@@ -40,7 +41,7 @@ const naTela = (G: Jogo, ms: number) => Math.round(ms / ritmoDoCampo(G));
 export const TROCA_2X = 0.72;
 /** a cena na tela: o roteiro, quando começou, quanto dura e quanto ela já esperou pelo aparelho (ms). trecho: o replay curto de um gol que
  *  já aconteceu no campinho, só o fim da jogada (dur é a dele) */
-export interface CenaNaTela {rot: Roteiro; t0: number; dur: number; atraso?: number; trecho?: Trecho}
+export interface CenaNaTela {rot: Roteiro; t0: number; dur: number; atraso?: number; trecho?: Trecho; /** no campinho, quem escreve a jogada a partir do jogo (escrever.ts); sem ele, vale a do roteiro */ escreve?: Escritor}
 /** gol em comemoração: até quando (no relógio de quem chama) e o lado que marcou; com replay, o roteiro da cena, quando ela
  *  começou e quanto dura (ms) */
 export interface Festa {
@@ -111,7 +112,7 @@ export const EXPULSO = "Expulso deixa o campo";
 /** quanto dura cada parte (ms de bola rolando): até a falta, no máximo (a bola pode estar longe do goleiro); dela até o cartão (ou, numa lesão, até o árbitro chegar e chamar o atendimento: atende); e daí
  *  até a bola voltar a rolar (fim, numa lesão) ou até a cobrança começar a ser preparada (ler). Numa expulsão, antes dela, até ele deixar
  *  o campo, no máximo (sair); e, no máximo, até ela ser batida */
-export const CASO_MS = {falta: 3600, doGoleiro: 4800, cartao: 1900, atende: 2600, fim: 1300, ler: 150, sair: 7200, cobranca: 4300} as const;
+export const CASO_MS = {falta: 4600, doGoleiro: 5400, cartao: 1900, atende: 2600, fim: 1300, ler: 150, sair: 7200, cobranca: 4300} as const;
 /** a saída de bola: numa tela que não diz quando a bola saiu do meio, o relógio espera isto (ms de bola rolando); nas outras, espera a
  *  bola, até SAIDA_MAX_MS */
 export const SAIDA_MS = 1000, SAIDA_MAX_MS = 5000;
@@ -439,6 +440,11 @@ function noCampinho(G: Jogo, rot: Roteiro, agora: number, chance: boolean, repla
   const campo: CenaNaTela = {rot, t0: agora, dur: naTela(G, rot.dur)}, fim = agora + naTela(G, rot.tGol * rot.dur + (chance ? LANCE_MS.chance : replay ? LANCE_MS.festa : LANCE_MS.semReplay)), vin = naTela(G, VINHETA_MS); if (chance || !replay) return {ate: fim, l: rot.l, campo, vin, ...(chance ? {chance} : {})};
   const trecho = trechoDoGol(rot), dur = naTela(G, trecho.dur + 2 * VINHETA_MS); return {ate: fim + dur, l: rot.l, campo, vin, rep: {rot, t0: fim, dur, trecho}};
 }
+/** o campinho escreveu a jogada do lance a partir do jogo: a cena, o replay, o "rever" e a frase do narrador passam a ser os dela */
+export function mudaJogada(G: Jogo, vv: AoVivo, rot: Roteiro): void {
+  const g = vv.gol, c = g?.campo, P = minhaPartida(G); if (!g || !c || !P || c.rot === rot) return; const n = noCampinho(G, rot, c.t0, !!g.chance, !!g.rep);
+  c.rot = rot; c.dur = n.campo!.dur; g.ate = n.ate; if (g.rep && n.rep) Object.assign(g.rep, n.rep); guardarCena(P, rot); jogadaVista(rot.jogada); if (rot.como) viuJogada(G, P, rot, rot.como);
+}
 // substituições novas no seu jogo: o relógio para e o campinho mostra quem sai e quem entra. As do intervalo não param o jogo
 function trocaNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {
   if (!P) return false;
@@ -463,9 +469,9 @@ function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: 
     let i = P.ev.length - 1; while (i >= 0 && P.ev[i][1] !== "gol") i--;
     l = i >= 0 ? P.ev[i][3] : "h";
     // com replay, a comemoração dura a cena (a jogada e a corrida de quem marcou)
-    const replay = temReplay(G, vv, P, i), noCampo = i >= 0 && temLances(G, vv), rot = replay || noCampo ? roteiroGol(G, P, i, ondeNaTela(G, vv, P, P.ev[i][0])) : null, dur = rot ? naTela(G, rot.dur) : 0;
-    if (rot) guardarCena(P, rot);
-    vv.gol = rot && noCampo ? noCampinho(G, rot, agora, false, replay) : rot ? {ate: agora + dur + 150, l, rep: {rot, t0: agora, dur}} : {ate: agora + festaMs, l};
+    const replay = temReplay(G, vv, P, i), noCampo = i >= 0 && temLances(G, vv); if (noCampo) zagueiroSobe(G, P, i); const rot = replay || noCampo ? roteiroGol(G, P, i, ondeNaTela(G, vv, P, P.ev[i][0])) : null, dur = rot ? naTela(G, rot.dur) : 0;
+    if (rot) guardarCena(P, rot); const escreve = noCampo ? escritorDoGol(G, P, i) : null;
+    vv.gol = rot && noCampo ? noCampinho(G, rot, agora, false, replay) : rot ? {ate: agora + dur + 150, l, rep: {rot, t0: agora, dur}} : {ate: agora + festaMs, l}; if (escreve && vv.gol.campo) vv.gol.campo.escreve = escreve;
   }
   vv.golP = P; vv.golN = n;
   return l;
@@ -475,12 +481,12 @@ function golNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: 
 function lanceNoPainel(G: Jogo, vv: AoVivo, P: Partida | null | undefined, agora: number): boolean {
   const noCampo = temLances(G, vv); if (!P || !(noCampo || temReplayChance(G, vv))) return false;
   const m = G.partida!.min, ch = P.ch || [];
-  let ord = -1, rot: Roteiro | null = null;
-  for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j, ondeNaTela(G, vv, P, m)); break; }
-  for (let i = P.ev.length - 1; i >= 0 && P.ev[i][0] === m; i--) if (P.ev[i][1] === "pp") { if (i + 1 > ord) { ord = i + 1; rot = roteiroPenaltiPerdido(G, P, i); } break; }
+  let ord = -1, rot: Roteiro | null = null, qual = -1;
+  for (let j = ch.length - 1; j >= 0 && ch[j][0] === m; j--) if (ch[j][5] > ord) { ord = ch[j][5]; rot = roteiroChance(G, P, j, ondeNaTela(G, vv, P, m)); qual = j; break; }
+  for (let i = P.ev.length - 1; i >= 0 && P.ev[i][0] === m; i--) if (P.ev[i][1] === "pp") { if (i + 1 > ord) { ord = i + 1; rot = roteiroPenaltiPerdido(G, P, i); qual = -1; } break; }
   if (!rot) return false;
   const dur = naTela(G, rot.dur); guardarCena(P, rot);
-  vv.gol = noCampo ? noCampinho(G, rot, agora, true, false) : {ate: agora + dur + 150, l: rot.l, rep: {rot, t0: agora, dur}, chance: true};
+  vv.gol = noCampo ? noCampinho(G, rot, agora, true, false) : {ate: agora + dur + 150, l: rot.l, rep: {rot, t0: agora, dur}, chance: true}; const escreve = noCampo && qual >= 0 ? escritorDaChance(G, P, qual) : null; if (escreve && vv.gol.campo) vv.gol.campo.escreve = escreve;
   return true;
 }
 // fim do tempo: o seu jogo da Copa empatado vai para a disputa de pênaltis ao vivo; senão, apito final

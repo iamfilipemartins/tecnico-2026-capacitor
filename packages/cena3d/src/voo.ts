@@ -65,7 +65,7 @@ export function criarVoo(rot: Roteiro, gol: MedidasGol, alto: number, rb: number
         impacto ??= {p: [x, h, z], t: tg + u / s1}; const f = Math.exp(-ROCA * dt);
         if (pf > 0) { const c = Math.min(chao, canto); vz = -segura(-vz, pf, c); z += traz(pf, c); vx *= f; vh *= f; } if (pt > 0) { const c = Math.min(trave, canto); vh = segura(vh, pt, c); h -= traz(pt, c); vx *= f; vz *= f; } if (pl > 0) { const c = Math.min(chao, trave, haste); vx = s * segura(s * vx, pl, c); x -= s * traz(pl, c); vz *= f; vh *= f; }
       }
-    } else if (z < PLACA && h < 1.5 + rb) { z = PLACA; vz = Math.abs(vz) * 0.35; vx *= 0.7; }  // as placas atrás do gol
+    } else if (z < PLACA && Z[i] >= PLACA && h < 1.5 + rb) { z = PLACA; vz = Math.abs(vz) * 0.35; vx *= 0.7; }  // as placas atrás do gol
     if (fim === "fora" && z < -14) { vz = vx = 0; }
   }
   // o passe rasteiro sai mais depressa do pé e perde força até chegar

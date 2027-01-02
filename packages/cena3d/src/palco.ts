@@ -2,7 +2,7 @@
 // (campo.ts), diz ao relógio em que ponto ele está, toca os sons dele, mostra depois o replay curto do gol e diz o que vai por cima do
 // campo: o grito, o rodapé do replay e a transição (a vinheta) nas cores do time. Quem chama desenha isso e redesenha a tela quando a
 // etapa muda.
-import {acertarLance, cenaNaTela, deixa, emSuspense, festa, instanteDoReplay, pularEtapa, vinheta, type AoVivo, type CenaNaTela} from "@jogo/motor/aovivo";
+import {acertarLance, cenaNaTela, deixa, emSuspense, festa, instanteDoReplay, mudaJogada, pularEtapa, vinheta, type AoVivo, type CenaNaTela} from "@jogo/motor/aovivo";
 import {coresDaCena, type BolaParada} from "@jogo/motor/replay";
 import {rotulosDaCena} from "@jogo/motor/rotulos";
 import type {Jogo, Partida} from "@jogo/motor/tipos";
@@ -45,7 +45,7 @@ export function criarPalco(G: Jogo, P: Partida, campo: Campo3D, vv: AoVivo, vist
   let atual: CenaNaTela | null = null, trilha: ReturnType<typeof trilhaDaCena> | null = null, replay: ReturnType<typeof trilhaDaCena> | null = null, rotulos: ReturnType<typeof rotulosDaCena> = null, comecou = false, resolveu = false, avisou = false, n = 0;
   const cores = {h: coresDaCena(P, "h").at, a: coresDaCena(P, "a").at}, seg = (c: CenaNaTela) => c.rot.dur / 1000, ehGol = (c: CenaNaTela) => !c.rot.fim || c.rot.fim === "gol";
   const abre = (c: CenaNaTela | null, agora: number) => {
-    const d = c && deixa(vv, agora); if (d) campo.levaAte(d.inicio, Math.max(0.2, (d.dur - (agora - d.t0)) / 1000 * c.rot.dur / c.dur), c.rot);
+    const d = c && deixa(vv, agora); if (d) campo.levaAte(d.inicio, Math.max(0.2, (d.dur - (agora - d.t0)) / 1000 * c.rot.dur / c.dur), c.rot, c.escreve);
     atual = c; trilha = replay = rotulos = null; comecou = resolveu = avisou = false;
   };
   const resolve = (visto: boolean) => { if (resolveu) return; resolveu = true; if (ehGol(atual!)) vista.gol(visto); };
@@ -53,7 +53,7 @@ export function criarPalco(G: Jogo, P: Partida, campo: Campo3D, vv: AoVivo, vist
     quadro(dt, agora) {
       const g = festa(vv, agora), c = g?.campo ?? null;
       if (c !== atual) { const era = atual; abre(c, agora); if (era) { vista.mudou(); return true; } } if (!c || !atual) return false;
-      const S = seg(c), R = c.rot.dur / c.dur, tGol = c.rot.tGol * S, r = cenaNaTela(vv, agora);
+      let S = seg(c), tGol = c.rot.tGol * S; const R = c.rot.dur / c.dur, r = cenaNaTela(vv, agora);
       if (r?.trecho) {
         // o mesmo gol, de novo: a bola se ouve mais longe, e a torcida não explode outra vez
         if (!campo.lance) campo.encena(c.rot, S); comecou = true; resolve(false); const s = instanteDoReplay(r, agora); campo.repete(s); campo.ouvir();
@@ -61,7 +61,7 @@ export function criarPalco(G: Jogo, P: Partida, campo: Campo3D, vv: AoVivo, vist
       }
       // o relógio passou à frente (a tela ficou escondida, ou quem começaria a jogada não chegou): um corte até onde ele está
       const l0 = campo.lance, s0 = (agora - c.t0) * R / 1000; if (!deixa(vv, agora) && (!l0 || (l0.s == null ? s0 > ATRASO : s0 >= tGol && l0.s < tGol - ATRASO && !emSuspense(vv, agora)))) campo.encena(c.rot, Math.min(S, Math.max(0, s0)));
-      campo.passo(dt * R); const l = campo.lance, d = campo.deixa, ouviu = campo.ouvir(); if (l && !l.acabou) acertarLance(vv, c, l.s == null ? null : l.s * 1000 / R, agora);
+      campo.passo(dt * R); const l = campo.lance, d = campo.deixa; if (l && l.s != null && l.rot !== c.rot) { mudaJogada(G, vv, l.rot); S = seg(c); tGol = c.rot.tGol * S; rotulos = null; } const ouviu = campo.ouvir(); if (l && !l.acabou) acertarLance(vv, c, l.s == null ? null : l.s * 1000 / R, agora);
       if (l?.s == null) { if (ouviu.length) vista.toca(ouviu.map(b => doCampo(P, b, n++))); if (d?.aviso && !avisou) { avisou = true; vista.avisa(d.aviso); } return true; }
       trilha ??= trilhaDaCena(P, c.rot, vista.toca, l.s / S - 0.02); trilha.ate(l.s / S); if (l.acabou) { if (ouviu.length) vista.toca(ouviu.map(b => doCampo(P, b, n++))); } vista.fundo(l.acabou ? fundo(P, +campo.jogo.perigo) : fundoDaCena(P, c.rot, l.s / S));
       const era = comecou, resolvido = resolveu; comecou = true; if (l.s >= tGol) resolve(true); if (!era || resolvido !== resolveu) vista.mudou(); return true;

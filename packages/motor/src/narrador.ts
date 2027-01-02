@@ -132,12 +132,20 @@ export const NARRA = {
   // grandes chances perdidas (não entram na súmula, só no narrador)
   chance: {
     trave: {tit: ["Na trave!", "Uh, na trave!", "Bola no poste!"], txt: ["{a} bate cruzado e a bola explode na trave.", "{a} acerta o travessão! Quase o gol {d}.", "{a} chuta, a bola bate na trave e sai."],
+      vivo: ["{a} dribla o marcador na entrada da área e acerta a trave.", "{a} gira em cima do zagueiro e carimba a trave.", "{a} mata no peito, emenda de voleio, e a bola explode na trave.", "{a} corta para dentro, coloca, e a bola beija a trave.",
+        "{a} sai cara a cara, desvia do goleiro, e a bola bate na trave.", "{a} arranca no contra-ataque, e a trave salva.", "{a} tenta a curva do bico da área e acerta a trave.", "{a} pega a sobra da zaga de primeira, e a bola bate na trave.", "{a} completa o cruzamento rasteiro, e a trave evita o gol."],
       zag: ["{a} sobe na bola parada e cabeceia no travessão.", "Escanteio, {a} ganha pelo alto e a bola explode na trave.", "{a} pega a sobra na área e chuta; a bola bate na trave."]},
     def: {tit: ["Que defesa!", "Defesaça de {g}!", "{g} salva!"], txt: ["{a} sai cara a cara, mas {g} faz grande defesa.", "Que defesa de {g}! {a} chutou no ângulo e ele buscou.", "{g} evita o gol num chute à queima-roupa de {a}."],
+      vivo: ["{a} dribla o marcador, bate rasteiro, e {g} defende.", "{a} corta para dentro e tenta colocar, mas {g} voa e espalma.", "{a} emenda de voleio, e {g} salva.", "{a} gira em cima do zagueiro, chuta, e {g} defende.",
+        "{a} bate de primeira da entrada da área, e {g} espalma.", "{a} completa o cruzamento rasteiro, e {g} salva à queima-roupa.", "{a} arranca no contra-ataque, e {g} fecha o ângulo.", "{a} arrisca de longe, com efeito, e {g} busca.", "{a} aproveita a sobra da zaga, bate firme, e {g} defende.", "{a} recebe a virada de jogo, bate cruzado, e {g} espalma."],
       zag: ["{a} sobe mais que todos no escanteio, cabeceia firme, e {g} faz grande defesa.", "Na cobrança de falta, {a} desvia de cabeça e {g} se estica para salvar.", "{a} bate de perto na sobra da bola parada, e {g} defende com o corpo."]},
     fora: {tit: ["Perdeu!", "Inacreditável!", "Que chance!"], txt: ["{a} sai na cara do gol e manda para fora.", "{a} perde gol feito, sozinho na pequena área.", "{a} cabeceia livre, mas a bola passa raspando."],
+      vivo: ["{a} arrisca de longe e manda por cima do gol.", "{a} dribla o marcador e bate rente à trave.", "{a} corta para dentro, tenta colocar, e a bola sai perto do ângulo.", "{a} mata no peito, emenda de voleio, e manda para fora.",
+        "{a} gira em cima do zagueiro e bate cruzado, para fora.", "{a} arranca no contra-ataque, mas chuta ao lado do gol.", "{a} tenta a curva do bico da área, e a bola passa perto.", "{a} finaliza o cruzamento rasteiro de primeira, para fora.", "{a} recebe a virada de jogo, bate cruzado, e erra por pouco."],
       zag: ["{a} cabeceia livre na bola parada, mas manda por cima.", "Escanteio na cabeça de {a}, que testa para fora, raspando a trave.", "A bola sobra para {a} na pequena área, e ele isola."]},
     linha: {tit: ["Salvo em cima da linha!", "Tirou em cima da linha!"], txt: ["{a} chuta e a zaga salva em cima da linha.", "A bola de {a} ia entrando, mas um zagueiro tira em cima da linha."],
+      vivo: ["{a} bate de primeira, e um zagueiro salva em cima da linha.", "{a} aproveita a sobra na área, e a zaga tira em cima da linha.", "{a} gira e bate rasteiro: um defensor salva em cima da linha.", "{a} completa o cruzamento rasteiro, e a zaga tira em cima da linha.",
+        "{a} corta para dentro e coloca, mas um zagueiro salva em cima da linha.", "{a} emenda de voleio, e a zaga salva em cima da linha."],
       zag: ["{a} cabeceia no canto depois do escanteio, e a zaga tira em cima da linha.", "{a} desvia de cabeça a cobrança de falta, e um defensor salva em cima da linha."]}
   },
   // lembranças nas grandes chances: o mesmo jogador de novo, o goleiro que segue salvando, o lance que valia o empate ou a vitória
@@ -402,11 +410,14 @@ export function narraFase(G: Jogo, P: Partida, tipo: TipoFase): Narrado {
   return fase("90'", um(F.fim, "tit"), ld ? (P.cl && um([0, 1], "cl") ? fc(um(F.fimClassico, "txt")) : f(um(ld[1] - ld[2] >= 3 ? F.fimGoleada : F.fimVence, "txt")))
     : P.pen ? f(um(F.fimPen, "txt")) : pl.gh === 0 ? um(F.fimZero, "txt") : f(um(F.fimEmp, "txt")));
 }
+/** as frases de uma grande chance: lance de jogo; o defensor na bola parada; e as que só saem quando a jogada se viu no campinho */
+export type ListaChance = "txt" | "zag" | "vivo";
+const chaveDaChance = ([m, , , autor, , nev]: Chance): string => `c${m}.${autor}.${nev}`;
 /** a frase de uma grande chance: a lista (txt, lance de jogo; zag, o defensor na bola parada) e a posição nela. A cena
  *  da chance (replay.ts, roteiroChance) sai daqui, então combina com o narrador */
-export function comoDaChance(G: Jogo, P: Partida, [m, l, tipo, autor, , nev]: Chance): {lista: "txt" | "zag"; k: number; frase: string} {
-  const C = NARRA.chance[tipo] || NARRA.chance.fora, lista = G.P[autor].s === "D" && C.zag ? "zag" : "txt";  // defensor: na bola parada, de cabeça ou de perto
-  const frases: readonly string[] = C[lista], k = semente(semente(P.h, P.a, "ch", m, l, autor, nev), "txt") % frases.length;
+export function comoDaChance(G: Jogo, P: Partida, [m, l, tipo, autor, , nev]: Chance): {lista: ListaChance; k: number; frase: string} {
+  const C = NARRA.chance[tipo] || NARRA.chance.fora, vi = P.como?.[chaveDaChance([m, l, tipo, autor, null, nev])], viu = vi && C[vi[0] as ListaChance]?.[vi[1]]; if (viu) return {lista: vi[0] as ListaChance, k: vi[1], frase: viu};
+  const lista = G.P[autor].s === "D" && C.zag ? "zag" : "txt", frases: readonly string[] = C[lista], k = semente(semente(P.h, P.a, "ch", m, l, autor, nev), "txt") % frases.length;  // defensor: na bola parada, de cabeça ou de perto
   return {lista, k, frase: frases[k]};
 }
 // grande chance perdida (trave, defesa, para fora, em cima da linha): não entra na súmula, só no narrador
@@ -472,6 +483,8 @@ export const daCopa = (P: Partida, t: string) => P.kc ? t.replace("próximo jogo
 type Jeito = "cab" | "fin" | "dri" | "zag" | "comum";
 /** as listas de frases de "como saiu o gol" (NARRA.gol): as cinco de quem marcou, com e sem passe, e as quatro à parte */
 export type GrupoGol = `${Jeito}.${"com" | "sem"}` | "pas" | "driAst" | "pen" | "fal";
+/** uma jogada pela frase dela no narrador: a lista e a posição nela (JOGADAS e JOGADAS_CHANCE, em replay.ts, têm as mesmas posições) */
+export type Como = {grupo: GrupoGol; k: number} | {lista: ListaChance; k: number};
 /** a frase de um gol: de que lista saiu, a posição nela e o modelo; quem deu o passe e quem estava no gol */
 export interface ComoGol {
   grupo: GrupoGol;
@@ -480,10 +493,12 @@ export interface ComoGol {
   ast: Jogador | null;
   gid: Id | null;
 }
-/** como saiu o gol do lance i: o sorteio do narrador (o mesmo lance tem sempre a mesma frase) */
+const frasesDoGrupo = (g: GrupoGol): readonly string[] => { const N = NARRA.gol, [jeito, com] = g.split(".") as [Jeito, "com" | "sem" | undefined]; return (com ? N[jeito]?.[com] : N[g as "pas" | "driAst" | "pen" | "fal"]) ?? []; };
+/** como saiu o gol do lance i: a jogada que se viu no campinho ou, sem ela, o sorteio do narrador (o mesmo lance tem sempre a mesma frase) */
 export function comoDoGol(G: Jogo, P: Partida, i: number): ComoGol {
   const e = P.ev[i], [min, t, id, l, seg] = e, p = G.P[id], o: Lado = l === "h" ? "a" : "h", sd = semente(P.h, P.a, i, min, t, id);
-  const N = NARRA.gol, ast = seg != null ? G.P[seg] : null, hab = p.hab || [], gid = goleiroAte(G, P, o, i);
+  const N = NARRA.gol, ast = seg != null ? G.P[seg] : null, hab = p.hab || [], gid = goleiroAte(G, P, o, i), vi = P.como?.[i], viu = vi && frasesDoGrupo(vi[0] as GrupoGol)[vi[1]];
+  if (viu) return {grupo: vi[0] as GrupoGol, k: vi[1], modelo: viu, ast, gid};
   // o jeito do gol sai das características de quem marcou: cabeceio, chute, drible ou uma jogada comum
   const pesos: [Jeito, number][] = p.s === "D" ? [["cab", 2.2 + (hab.includes("Cab") ? 2 : 0)], ["zag", 1.6]]  // defensor: de cabeça ou de perto, dentro da área
     : [["cab", hab.includes("Cab") ? 2 : 0], ["fin", hab.includes("Fin") ? 2 : 0], ["dri", hab.includes("Dri") ? 2 : 0], ["comum", 1]];
@@ -634,6 +649,15 @@ export function registrarNarracao(G: Jogo, P: Partida | null | undefined, fim = 
   if (m >= 46 || (m === 45 && (fim || !festa))) fase("t", "int");  // gol aos 45': o intervalo entra depois da festa
   if (m >= 46) fase("s", "2t");
   if (fim) { fase("f", "fim"); if (P.pen && !st.f.includes("p")) { st.f += "p"; add(narraPen(G, P)); } }
+}
+/** a jogada que se viu no campinho (o gol do lance i ou, com ch, a grande chance ch): a frase do narrador passa a ser a dela, também no
+ *  registro, se ele já a tinha escrito */
+export function viuJogada(G: Jogo, P: Partida, {i, ch}: {i: number; ch?: number}, como: Como): void {
+  const x = ch != null ? P.ch?.[ch] : null; if (ch != null ? !x : P.ev[i]?.[1] !== "gol") return;
+  const narra = () => x ? narraChance(G, P, x) : narraEvento(G, P, i, true), era = narra();
+  (P.como ||= {})[x ? chaveDaChance(x) : i] = ["grupo" in como ? como.grupo : como.lista, como.k];
+  const nova = narra(), R = P.narr; if (!era || !nova || !R) return;
+  for (let j = R.length - 1; j >= 0; j--) if (R[j][0] === era.min && R[j][6] === era.txt) { R[j][6] = nova.txt; return; }
 }
 /** pular ao fim do seu jogo: minuto a minuto, para registrar a narração do que acontece até o apito */
 export function rodarNarrando(G: Jogo, ate: number): void {

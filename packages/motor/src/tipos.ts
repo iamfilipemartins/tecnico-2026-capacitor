@@ -307,11 +307,14 @@ export interface Partida {
   narr?: Narracao[];
   /** até onde o registro do narrador já foi (narrador.ts) */
   nst?: EstadoNarracao;
+  /** as jogadas que se viram no campinho, pela posição do lance em ev (ou a chave da grande chance): a lista de frases e a posição nela */
+  como?: JogadasVistas;
   /** disputa de pênaltis ao vivo (seu jogo): cobranças já mostradas e minutos do relógio desde o começo dela */
   penK?: number;
   penT?: number;
 }
 
+export type JogadasVistas = Record<string, [lista: string, k: number]>;
 /** uma linha do registro do narrador: [minuto ("45'"), classe, ícone, cor, clube, título, texto] */
 export type Narracao = [min: string, cls: string, ic: string, c1: string, kick: string, tit: string, txt: string];
 /** até onde o registro do narrador foi: eventos, mudanças de estratégia e grandes chances já narrados, e as fases ("i"
@@ -371,6 +374,8 @@ export interface JogoFeito {
   agr?: number[];
   /** registro do narrador (seu jogo) */
   narr?: Narracao[];
+  /** as jogadas que se viram no campinho (seu jogo) */
+  como?: JogadasVistas;
 }
 
 /** resultado resumido de um jogo da Copa */

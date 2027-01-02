@@ -16,8 +16,8 @@ export async function joga(jogos, ouve, semente = +(process.env.SEMENTE ?? 7)) {
       let cortou = false; t += 1000 / 60; if (t >= prox) { prox = t + A.msPorMinuto(G); A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } } if (!G.partida) break; }
       if (A.cenaNaTela(vv, t)) A.pularFesta(vv, t); const d = A.deixa(vv, t), c = vv.gol?.campo, na = (d && c) || A.encenando(vv, t) || null, m = G.partida.min, T = A.partidaNaTela(G, vv, t), acabou = !na && foi ? foi : null, chave = `${m}|${T.ev.length}`; foi = na ? {chance: !!vv.gol.chance} : null;
       if (era == null || (!na && (acabou || chave !== vista))) for (const {q, corte} of quadrosDaCena(G, T, m, era, !!acabou && !acabou.chance, !!acabou && acabou.chance)) { campo.jogada(q, corte || era == null); cortou ||= corte; era = q.lance; } vista = chave;
-      if (d && c && levou !== d) { levou = d; campo.levaAte(d.inicio, d.dur / 1000 * R, c.rot); ouve.deixa?.(x, d.inicio, c.rot); }
-      campo.passo(R / 60); const l = campo.lance; if (na && l && !l.acabou) A.acertarLance(vv, c, l.s == null ? null : l.s * 1000 / R, t); ouve.quadro?.(x, cortou);
+      if (d && c && levou !== d) { levou = d; campo.levaAte(d.inicio, d.dur / 1000 * R, c.rot, c.escreve); ouve.deixa?.(x, d.inicio, c.rot); }
+      campo.passo(R / 60); const l = campo.lance; if (na && l?.s != null && l.rot !== c.rot) A.mudaJogada(G, vv, l.rot); if (na && l && !l.acabou) A.acertarLance(vv, c, l.s == null ? null : l.s * 1000 / R, t); ouve.quadro?.(x, cortou);
     }
     campo.livrar();
   }

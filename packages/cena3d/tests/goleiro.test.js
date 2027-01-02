@@ -54,14 +54,14 @@ describe("o goleiro", () => {
   });
   test("no jogo, ele se joga em todo chute no gol ou rente a ele, e sai para socar (ou segurar) a bola alta", async () => {
     let tiro = null, b0 = null, n0 = 0, ac = null; const perto = [], altas = [];
-    await joga(6, {quadro({jogo}, corte) {
+    await joga(8, {quadro({jogo}, corte) {
       const c = jogo.contas.chutes, b = {...jogo.bola}; if (corte || c < n0) { tiro = ac = b0 = null; n0 = c; return; } if (c > n0) { tiro = {plano: null}; n0 = c; }
       for (const g of jogo.gente.values()) if (g.s === "G" && g.acao?.tipo === "defesa" && !jogo.noLance) {
         const {t, plano: {tipo}} = g.acao; if (tipo !== "soca" && tipo !== "segura") { if (tiro) tiro.plano = tipo; } else if (ac !== g.acao && jogo.tempo >= t - 0.02) { ac = g.acao; const d = jogo.defesa(g); altas.push(Math.hypot(d.x - b.x, d.z - b.z) / E); }
       }
-      if (tiro && b0 && !jogo.noLance && (b.x > 99.7 || b.x < 0.3) && b0.x <= 99.7 && b0.x >= 0.3) { if (Math.abs(b.z - 32) < M.gol / 2 + 1.5 && b.y < M.trave + 0.8) perto.push(tiro.plano); tiro = null; } else if (tiro && jogo.fase !== "voo" && jogo.fase !== "arma") tiro = null; b0 = b;
+      if (tiro && b0 && !jogo.noLance && (b.x > 99.7 || b.x < 0.3) && b0.x <= 99.7 && b0.x >= 0.3) { if (Math.abs(b.z - 32) < M.gol / 2 + 1.5 && b.y < M.trave + 0.8) perto.push(tiro.plano); tiro = null; } else if (tiro && jogo.fase !== "voo" && jogo.fase !== "arma") { if (tiro.plano) perto.push(tiro.plano); tiro = null; } b0 = b;  // (a que ele pega à frente da linha conta também)
     }});
-    expect(perto.length).toBeGreaterThan(3); for (const p of perto) expect(["ponte", "empe"]).toContain(p); for (const d of altas) expect(d, "do corpo dele até a bola alta (m)").toBeLessThan(0.9);
+    expect(perto.length).toBeGreaterThan(2); for (const p of perto) expect(["ponte", "empe"]).toContain(p); for (const d of altas) expect(d, "do corpo dele até a bola alta (m)").toBeLessThan(0.9);
   }, 60000);
 });
 

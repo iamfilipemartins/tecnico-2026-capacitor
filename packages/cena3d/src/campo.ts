@@ -6,6 +6,7 @@
 // Mundo: x e z são o x e o y do campinho (100 × 64, o mandante à esquerda), y para cima.
 import {BoxGeometry, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, SphereGeometry, Vector3, type BufferGeometry, type DataTexture, type Material} from "three";
 import {CAMPINHO, type QuadroVivo} from "@jogo/motor/campo";
+import type {Escritor} from "@jogo/motor/escrever";
 import type {Inicio, Roteiro} from "@jogo/motor/replay";
 import type {Id, Lado} from "@jogo/motor/tipos";
 import {angulo, type Vista} from "./angulos.ts";
@@ -19,6 +20,7 @@ import {noChao} from "./chao.ts";
 import {noDrible, pedaladas, porCima} from "./drible.ts";
 import {criarJogo, type Atleta, type CasoNoCampo, type JogoDoCampo, type TemposDoCaso} from "./jogadas.ts";
 import {criarLance, type Lance} from "./lance.ts";
+import {novaProcura} from "./livre.ts";
 import {APITA, CHAMA, LAMENTA, MOSTRA, RECLAMA, alcancar, alturaDe, assentar, comemora, deCima, emPe, erguendo, naEspera, posar, segurando, sofre, type Gesto} from "./movimento.ts";
 import type {Veste} from "./opcoes.ts";
 import {ABAIXA, ABRE, APONTA, HORA, abaixado, aponta, deBracosAbertos, lugarDoJuiz, reclama, type Penalti} from "./penalti.ts";
@@ -67,12 +69,12 @@ export interface Campo3D {
   nome(): {id: Id; x: number; y: number} | null;
   /** a deixa: o jogo vai, em até dur segundos, para o começo da cena de um lance. Com o roteiro dele, o lance acontece aqui mesmo, assim que a
    *  bola chega: depois de um gol, o campinho espera a saída de bola (um corte); depois de uma chance perdida, o jogo segue */
-  levaAte(i: Inicio, dur: number, rot?: Roteiro): void;
+  levaAte(i: Inicio, dur: number, rot?: Roteiro, escreve?: Escritor): void;
   /** o lance já começou há s segundos (a tela acabou de abrir, ou alguém pulou a deixa): um corte, com todos no lugar deles */
   encena(rot: Roteiro, s?: number): void;
   /** o lance de levaAte (ou de encena): há quantos segundos o roteiro dele começou (null: a bola, ou alguém, ainda está a caminho), quando a
    *  bola entra (ou a chance se perde) e se ele já acabou. null: não há nenhum */
-  readonly lance: {s: number | null; tGol: number; acabou: boolean} | null;
+  readonly lance: {rot: Roteiro; s: number | null; tGol: number; acabou: boolean} | null;
   /** a chance perdida acaba já, e o jogo segue */
   pulaLance(): void;
   /** o replay: o gol que acabou de acontecer aqui, no instante s do roteiro dele, visto de trás do gol, só com quem estava na jogada. null: volta a
@@ -353,9 +355,9 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
       fimDaTroca(); if (!l.length) return desenha(); for (const d of l) { const i = indo.findIndex(g => g.c.id === d.sai.id); if (i >= 0) indo.splice(i, 1); }
       const c = encenarTroca(l, E, id => cara(id).altura); numeros = l.map(d => pintarPlaca(op.numero(d.sai.id), op.numero(d.entra.id))); troca = {c, ritmo: c.dur / dur}; c.passo(0.001); desenha();
     },
-    levaAte(i, dur, rot) { fimDaTroca(); jogo.levaAte(i, dur, rot && criarLance(rot, i.parada != null, id => cara(id).altura)); },
+    levaAte(i, dur, rot, escreve) { fimDaTroca(); const faz = (rot: Roteiro) => criarLance(rot, i.parada != null, id => cara(id).altura); jogo.levaAte(i, dur, rot && faz(rot), rot && escreve && !i.parada ? novaProcura(escreve, e => faz(e.rot)) : null); },
     encena(rot, s = 0) { fimDaTroca(); jogo.jaNoLance(criarLance(rot, false, id => cara(id).altura), s); segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; },
-    get lance() { const p = jogo.peca; return p && {s: p.rolando ? p.s : null, tGol: p.rot.tGol * p.rot.dur / 1000, acabou: jogo.feito}; }, pulaLance() { jogo.pulaLance(); },
+    get lance() { const p = jogo.peca; return p && {rot: p.rot, s: p.rolando ? p.s : null, tGol: p.rot.tGol * p.rot.dur / 1000, acabou: jogo.feito}; }, pulaLance() { jogo.pulaLance(); },
     get deixa() { return jogo.deixa; },
     ocorre(c, tempos) { fimDaTroca(); jogo.ocorre(c, tempos); },
     cobra(dur) { jogo.cobra(dur); },

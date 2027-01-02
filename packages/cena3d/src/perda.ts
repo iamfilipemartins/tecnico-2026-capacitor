@@ -5,7 +5,7 @@ import {lim} from "./postura.ts";
 
 /** o passe cortado no caminho (ou, já no ar, a bola em que alguém se antecipa), o que sai errado, a bola longa disputada pelo alto, o chutão de
  *  quem está apertado, o domínio que escapa, o drible que não passa, o desarme e a bola que sai pela lateral */
-export type JeitoDaPerda = "corte" | "antecipa" | "errado" | "aerea" | "chutao" | "dominio" | "drible" | "desarme" | "fora";
+export type JeitoDaPerda = "corte" | "antecipa" | "errado" | "aerea" | "chutao" | "dominio" | "drible" | "desarme" | "fora" | /* a bola comprida demais, que o goleiro pega */ "goleiro";
 /** alguém em campo */
 export interface EmCampo {x: number; z: number; vx: number; vz: number; s: string}
 /** quem: quem fica com ela (ou a ganha de cabeça); alvo: o companheiro para quem ela ia; (px, pz): onde, dur segundos depois do toque */

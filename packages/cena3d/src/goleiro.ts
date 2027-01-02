@@ -27,6 +27,11 @@ export type Plano = Ponte | EmPe | Encobre | Segura | Soca | Olha;
 export const lanceDele = (rot: Pick<Roteiro, "tGol" | "salto">) => rot.salto?.bola ?? rot.tGol;
 /** a narração diz que ele foi para o outro lado */
 const ENGANA = /:(ctr|desvio)\b|^pen:(desloca|meio|cav|parad)\b/, /** e que nem deu tempo de se mexer: o salto sai tarde, e curto */ TARDE = /^pen:alto\b|^fal:cima\b/, /** a partir de quanto do gol ele está cara a cara com quem chuta */ FORA = 4.6;
+/** o quanto ele fica à frente da linha, pela distância da bola ao meio do gol (m): perto, colado; com ela longe, quase fora da área */
+const ADIANTA: readonly (readonly [bola: number, sai: number])[] = [[0, 1.2], [8, 1.9], [16, 2.7], [24, 4], [32, 6.4], [42, 8.6], [55, 11.6], [70, 14.4], [110, 15]];
+export const adiantado = (m: number): number => { let i = 1; while (i < ADIANTA.length - 1 && m > ADIANTA[i][0]) i++; const [a, b] = [ADIANTA[i - 1], ADIANTA[i]]; return a[1] + (b[1] - a[1]) * lim((m - a[0]) / (b[0] - a[0])); };
+/** cara a cara com quem leva a bola, a m metros do gol: ele sai para fechar o ângulo */
+export const fechaOAngulo = (m: number): number => lim(m * 0.42 + 0.9, 1.8, 6.2);
 type Dele = Pick<Roteiro, "tGol" | "fim" | "segura" | "salto"> & Partial<Pick<Roteiro, "dribles" | "jogada">>;
 const enganado = (rot: Dele) => ENGANA.test(rot.jogada ?? "") || !!rot.dribles?.some(d => d.de === "g");
 /** por onde a bola passa por ele: na linha do gol (ou onde ele a defende) ou, com ele fora do gol, na altura dele. [x, z, altura, quando] */

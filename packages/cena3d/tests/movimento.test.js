@@ -48,7 +48,7 @@ describe("o campinho", () => {
         campo.passo(1 / 60); campo.cena.updateMatrixWorld(true); const {x, y, z} = jogo.bola, agora = {p: [x, y, z], fase: jogo.fase, v: null};
         // longe de todos (e do gol), a bola não muda de velocidade de repente (no bote, o pé vai buscá-la longe do corpo)
         if (jogo.fase === "bote") bote = jogo.tempo;
-        if (bola) { agora.v = [(x - bola.p[0]) * 60 / M.corpo, (z - bola.p[2]) * 60 / M.corpo]; const d = bola.v && bola.fase === agora.fase && !["fora", "maos"].includes(agora.fase) ? Math.hypot(agora.v[0] - bola.v[0], agora.v[1] - bola.v[1]) : 0; if (d > 3 && jogo.tempo - bote > 0.06 && x > 2 && x < 98 && [...jogo.gente.values()].every(g => Math.hypot(g.x - x, g.z - z) / M.corpo > 1.1 && !(g.toque && jogo.tempo - g.toque.t < 0.04))) saltos.push(`${agora.fase} ${d.toFixed(1)}`); }
+        if (bola) { agora.v = [(x - bola.p[0]) * 60 / M.corpo, (z - bola.p[2]) * 60 / M.corpo]; const d = bola.v && bola.fase === agora.fase && !["fora", "maos"].includes(agora.fase) ? Math.hypot(agora.v[0] - bola.v[0], agora.v[1] - bola.v[1]) : 0; if (d > 3 && jogo.tempo - bote > 0.06 && x > 2 && x < 98 && [...jogo.gente.values()].every(g => Math.hypot((jogo.defesa(g) ?? g).x - x, (jogo.defesa(g) ?? g).z - z) / M.corpo > (jogo.defesa(g) ? 1.8 : 1.1) && !(g.toque && jogo.tempo - g.toque.t < 0.04))) saltos.push(`${agora.fase} ${d.toFixed(1)}`); }
         bola = agora;
         for (const g of jogo.gente.values()) {
           const c = campo.corpo(g.id); if (!c?.raiz.visible) { antes.delete(g.id); continue; }

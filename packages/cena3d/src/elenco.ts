@@ -180,9 +180,10 @@ export function* elencoAosPoucos(roteiro: Roteiro, escala: number, voo: Voo, alt
   // na ponte e na defesa em pé, ele sai de onde está quando começa (goleiro.ts), que pode ser um pouco antes do chute. Antes disso, dá um
   // passo para o lado: no gol, a bola não passa por dentro dele
   if (plano.tipo === "ponte" || plano.tipo === "empe") {
-    const k = noTempo(Math.min(voo.chute * dura, lance * dura + plano.ini)); for (let j = k + 1; j <= n; j++) { g.x[j] = g.x[k]; g.z[j] = g.z[k]; }
+    const comeca = (q: {ini: number}) => noTempo(Math.min(voo.chute * dura, lance * dura + q.ini)), para = (k: number) => { for (let j = k + 1; j <= n; j++) { g.x[j] = g.x[k]; g.z[j] = g.z[k]; } }; let k = comeca(plano); para(k);
     const d = passoDoGoleiro(rot, voo, t => [em(g.x, t), em(g.z, t)], g.e); if (d) for (let j = 0; j <= n; j++) g.x[j] += d * suave(((j - k) * dt + 0.95) / 0.9);
-    plano = planeja();
+    // (ele ainda vinha correndo, e o salto sai mais cedo do que se pensava: é de lá que ele sai)
+    plano = planeja(); for (let vez = 0; vez < 4 && "ini" in plano; vez++) { const q = comeca(plano as {ini: number}); if (q >= k) break; k = q; para(k); plano = planeja(); }
   }
   const bola = aBola(toques.map(q => ({...q})), voo, dura);  // (no campinho, os toques mudam de lugar depois)
   // quem vai ao chão

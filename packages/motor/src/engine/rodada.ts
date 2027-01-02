@@ -145,7 +145,7 @@ export function encerrarPartidas(G: Jogo): RodadaFeita {
   }
   const eu = (P: Partida) => P.h === G.clube || P.a === G.clube;
   const pub = (P: Partida): JogoFeito => ({h: P.h, a: P.a, gh: P.gh, ga: P.ga, ev: P.ev, L: {h: {ini: P.L.h.ini, fora: P.L.h.fora, cap: P.L.h.cap}, a: {ini: P.L.a.ini, fora: P.L.a.fora, cap: P.L.a.cap}}, st: P.st!,
-    ...(P.pen ? {pen: P.pen} : {}), ...(P.pi ? {pi: P.pi} : {}), ...(P.cl ? {cl: P.cl} : {}), ...(P.pub ? {pu: P.pub, rd: P.renda, cp: P.cap, mt: P.mot} : {}), ...(P.neutro ? {neutro: 1} : {}), ...(eu(P) ? {nt: Object.fromEntries(Object.entries(P.nt!).map(([id, x]) => [id, x[0]])), df: (P.ch || []).reduce<PorId<number>>((o, c) => { if (c[2] === "def" && c[4] != null) o[c[4]] = (o[c[4]] || 0) + 1; return o; }, {})} : {}), ...(P.narr ? {narr: P.narr} : {})});
+    ...(P.pen ? {pen: P.pen} : {}), ...(P.pi ? {pi: P.pi} : {}), ...(P.cl ? {cl: P.cl} : {}), ...(P.pub ? {pu: P.pub, rd: P.renda, cp: P.cap, mt: P.mot} : {}), ...(P.neutro ? {neutro: 1} : {}), ...(eu(P) ? {nt: Object.fromEntries(Object.entries(P.nt!).map(([id, x]) => [id, x[0]])), df: (P.ch || []).reduce<PorId<number>>((o, c) => { if (c[2] === "def" && c[4] != null) o[c[4]] = (o[c[4]] || 0) + 1; return o; }, {})} : {}), ...(P.narr ? {narr: P.narr} : {}), ...(P.como ? {como: P.como} : {})});
   G.partida = null; EM.compSus = null; EM.diaJogo = null;
   return {A: V.A.map(pub), B: V.B.map(pub), tipo: V.tipo, rot: V.rot};
 }

@@ -67,7 +67,7 @@ function confere(cena, onde) {
 
 describe("tabela das chances", () => {
   test("uma jogada para cada frase de chance, combinando com ela", () => {
-    for (const [tipo, L] of Object.entries(N.NARRA.chance)) for (const lista of ["txt", "zag"]) {
+    for (const [tipo, L] of Object.entries(N.NARRA.chance)) for (const lista of ["txt", "zag", "vivo"]) {
       const frases = L[lista], jogadas = R.JOGADAS_CHANCE[tipo][lista];
       expect(jogadas.length, `${tipo}.${lista}`).toBe(frases.length);
       frases.forEach((frase, k) => {
@@ -83,7 +83,7 @@ describe("tabela das chances", () => {
   });
   test("todo roteiro fecha e termina como deve, vindo da esquerda ou da direita", () => {
     const lados = {e: 0, d: 0};
-    for (const [tipo, L] of Object.entries(R.JOGADAS_CHANCE)) for (const lista of ["txt", "zag"]) L[lista].forEach((jogada, k) => {
+    for (const [tipo, L] of Object.entries(R.JOGADAS_CHANCE)) for (const lista of ["txt", "zag", "vivo"]) L[lista].forEach((jogada, k) => {
       for (let sd = 1; sd <= 12; sd++) {
         const cena = R.montarChance(jogada, tipo, N.semente("chance", tipo, lista, k, sd));
         expect(cena.fim).toBe(tipo);
