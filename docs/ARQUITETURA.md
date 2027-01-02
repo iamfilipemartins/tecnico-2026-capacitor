@@ -131,6 +131,7 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   dura, e o relógio espera um pouco mais se a bola vem de longe. A de um pênalti (`PENALTI_MS`) tem a falta dentro da área (`inicio.falta`),
   a área vazia e a cobrança. Numa bola pelo alto, quem recebe nunca muda a altura dela: se ele está longe, ela cai antes e quica
   (`lancamento.ts`). E todos se posicionam por onde ela vai cair (`aonde`, em `jogadas.ts`), para o time subir junto.
+  Com o lance longe demais para um passe (`LONGE_DEMAIS`, 44 m), a deixa não atravessa o campo com a bola: ela passa por quem estiver no caminho, ou é conduzida enquanto o time sobe.
   Quando o motor quer a bola com o outro time, ninguém a entrega no pé dele: `perda.ts` acha o jeito mais natural de perdê-la dali, sempre
   com um adversário na disputa. Antes de um lance do outro time, quem a tem livre toca para um companheiro marcado, se der tempo, e é em cima
   deste que ela se perde (`aoMarcado`); o goleiro quase só a perde num lançamento. Fora isso, uma posse quase sempre passa por vários jogadores antes

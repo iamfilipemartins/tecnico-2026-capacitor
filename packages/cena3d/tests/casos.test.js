@@ -88,7 +88,7 @@ test("depois, a bola volta a rolar com o time que sofreu a falta", () => {
   const l = casos.filter(c => c.volta); expect(l.length / casos.length).toBeGreaterThan(0.7); expect(pct(l, c => c.volta.l === c.l0)).toBeGreaterThan(0.95); for (const c of l) expect(c.volta.t - (c.fim ?? c.volta.t), "da volta do relógio à bola rolando (ms)").toBeLessThan(2600);
 });
 test("no caminho, ninguém corre ou vira mais do que uma pessoa, e a bola não salta", () => {
-  expect(Math.max(...corre), "a corrida (m/s)").toBeLessThan(9.5); expect(giro, "o giro (graus por segundo)").toBeLessThan(450); expect(saltos, "a bola saltou").toEqual([]);
+  expect(corre.reduce((a, b) => Math.max(a, b), 0), "a corrida (m/s)").toBeLessThan(9.5); expect(giro, "o giro (graus por segundo)").toBeLessThan(450); expect(saltos, "a bola saltou").toEqual([]);
 });
 test("o relógio só anda quando a bola sai do meio-campo: no começo de cada tempo e depois de um gol", () => {
   expect(saidas.length).toBeGreaterThan(15); for (const s of saidas) { expect(s.noMeio).toBe(true); expect(s.saiu, "ela já tinha saído").toBe(true); expect(s.durou).toBeGreaterThan(900); expect(s.durou).toBeLessThan(A.SAIDA_MAX_MS / RITMO + 700); }

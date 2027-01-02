@@ -71,7 +71,7 @@ export type Desvio = "cruzamento" | "chute" | "cabeca" | "defesa" | "corte";
 /** a deixa: a jogada que leva a bola até o começo da cena de um lance. Onde (x, z) e com quem ela tem de estar, até quando, onde
  *  fica cada um que está na cena, e desde quando ela está pronta (na bola parada, desde quando o jogo parou). sai: no escanteio e no
  *  lateral, de que lado a bola sai do campo, o desvio que se quer e quem vai cobrar; desvio: o que houve */
-interface Leva {/** quantos quadros faz que a deixa começou */ quadros?: number; i: Inicio; x: number; z: number; quem: Atleta | null; marca: Atleta | null; ate: number; onde: Map<Id, [number, number]>; pronta: number | null; sai: {lado: number; jeito: Desvio; cobra: Id | null} | null; desvio: {id: Id; jeito: Desvio; x: number; z: number; t: number} | null; t: number; corre: number; /** com a bola no outro time: desde quando ele espera o bote, e quantas vezes ela já foi para alguém marcado */ espera?: number; toques?: number; /** por quanto tempo ele já levou a bola, sem ninguém no meio do caminho (s) */ levou?: number; /** e quantas vezes ela já passou por mais alguém, para não ir num lançamento só */ extra?: number; /** na bola parada, antes de um lance: a bola a caminho do lugar dela, ou posta nele */ vem: {t: number; x: number; z: number; dur: number} | null}
+interface Leva {/** quantos quadros faz que a deixa começou */ quadros?: number; /** com o lance longe demais para um passe: quantas vezes alguém serviu de ponte, e por quanto tempo a bola foi conduzida (s) */ pontes?: number; lado?: boolean; sobe?: number; i: Inicio; x: number; z: number; quem: Atleta | null; marca: Atleta | null; ate: number; onde: Map<Id, [number, number]>; pronta: number | null; sai: {lado: number; jeito: Desvio; cobra: Id | null} | null; desvio: {id: Id; jeito: Desvio; x: number; z: number; t: number} | null; t: number; corre: number; /** com a bola no outro time: desde quando ele espera o bote, e quantas vezes ela já foi para alguém marcado */ espera?: number; toques?: number; /** por quanto tempo ele já levou a bola, sem ninguém no meio do caminho (s) */ levou?: number; /** e quantas vezes ela já passou por mais alguém, para não ir num lançamento só */ extra?: number; /** na bola parada, antes de um lance: a bola a caminho do lugar dela, ou posta nele */ vem: {t: number; x: number; z: number; dur: number} | null}
 /** a bola parada no meio do jogo: de quem é, onde e desde quando; bate: quem cobra; vem: a bola já está no lugar; maos: desde quando ela
  *  está nas mãos de quem cobra o lateral; cai: quem sofreu a falta; onde: os lugares na área, antes de um escanteio */
 export interface Parada {tipo: TipoDeParada; l: Lado; x: number; z: number; t: number; bate: Atleta | null; vem: boolean; maos: number | null; cai: Atleta | null; onde: Map<Id, [number, number]> | null}
@@ -103,7 +103,7 @@ const TROTE = 3.3, PIQUE = 6.5, /* quem está fora do lugar: anda, e corre mais 
 // quanto o goleiro que se jogou leva para estar de pé de novo (s)
 const LEVANTA = 2.12;
 /** a velocidade média da bola: num passe rasteiro, num lançamento, num chute e, na deixa, com pressa, num passe */
-const LONGO = 27, /* num jogo, uma bola mais longa do que isto precisa de um motivo */ MUITO = 28, /* de mais longe do que isto, ninguém cruza nem lança para a área */ DE_LONGE = 36, PASSE = 24, LANCE = 23, CHUTE = 27, PRESSA = 29;
+const LONGO = 27, /* num jogo, uma bola mais longa do que isto precisa de um motivo */ MUITO = 28, /* de mais longe do que isto, ninguém cruza nem lança para a área */ DE_LONGE = 36, /* e isto, nem antes de um lance */ LONGE_DEMAIS = 42, PASSE = 24, LANCE = 23, CHUTE = 27, PRESSA = 29;
 /** a distância a que dois corpos ficam um do outro */
 const PERTO = 0.85;
 /** e a que distância os outros ficam de onde o jogo parou para um cartão ou uma lesão */
@@ -1087,6 +1087,16 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
       // ainda assim longe demais para um passe: mais um toque, por perto
       if (peca && !caso && dist(bola.x, bola.z, w.px, w.pz) > (d.sai ? 44 : MUITO + 3)) { const v = maisUm(d, g, Math.max(hora, 4.5)) ?? (dist(bola.x, bola.z, w.px, w.pz) > DE_LONGE ? maisUm(d, g, Math.max(hora, 4.5), -6) : null); if (v) { contas.passes++; return manda(g, v); } }
       const r = caso || (d.extra ?? 0) > 5 ? null : aoMeio(d, bola.x, bola.z); if (r && r !== g) { d.extra = (d.extra ?? 0) + 1; contas.passes++; const [px, pz] = aoAlcance(r, r.x, r.z, bola.x, bola.z, arma()), n = dist(px, pz, bola.x, bola.z); return manda(g, {tipo: "lanca", para: r, px, pz, ...voa(n, tempoDaBola(n, demora(r, px, pz) - arma(), TENSA))}); }
+      // e um lançamento de um lado ao outro do campo, só em último caso: quem estiver um pouco à frente (ou, uma vez, ao lado) serve de ponte; sem ninguém, ele a conduz enquanto o time sobe
+      if ((peca || caso) && !d.sai && dist(bola.x, bola.z, w.px, w.pz) > LONGE_DEMAIS) {
+        const D = dist(bola.x, bola.z, d.x, d.z), falta = (o: Atleta) => dist(o.x, o.z, d.x, d.z), serve = (menos: number) => time(l).filter(o => { const n = dist(o.x, o.z, bola.x, bola.z); return o.s !== "G" && o !== g && o !== q && !noSolo(o) && n > 7 && n < 38 && falta(o) < D - menos; }).sort((a, b) => falta(a) - falta(b))[0];
+        const ponte = (d.pontes ?? 0) > 2 ? null : serve(6) ?? (d.lado ? null : serve(-5));
+        if (ponte) {
+          if (falta(ponte) >= D - 6) d.lado = true; d.pontes = (d.pontes ?? 0) + 1; contas.passes++; const [px, pz] = aoAlcance(ponte, ponte.x, ponte.z, bola.x, bola.z, arma()), n = dist(px, pz, bola.x, bola.z), T = demora(ponte, px, pz) - arma();
+          return manda(g, {tipo: n > LONGO ? "lanca" : "passe", para: ponte, px, pz, ...(n > LONGO ? voa(n, tempoDaBola(n, T, TENSA)) : {py: RB, dur: Math.max(lim(0.17 + n / PRESSA, 0.28, 1.4), T), alto: 0})});
+        }
+        if (g.s !== "G" && (d.sobe ?? 0) < 1.8 && pertoDe(outro(l), g.x, g.z)[1] > 2.2) { d.sobe = (d.sobe ?? 0) + 0.3; return conduz(g, t + 0.3); }
+      }
       return manda(g, w);
     }
     // a bola é do outro time: ele a perde, do jeito mais natural que não atrase o lance
