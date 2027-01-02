@@ -27,9 +27,9 @@ const altos = []; let pior = 0;
 beforeAll(async () => {
   let antes = null, alta = null, para = null; await joga(3, {quadro({jogo}, corte) {
     // do pé até o toque seguinte (também o de cabeça, que a manda para outro): a altura e a distância de cada bola alta, com a bola rolando. E
-    // ela nunca salta de um quadro para o outro
+    // ela nunca salta de um quadro para o outro (o chute que sai por cima do gol não é um passe)
     if (corte || (alta && jogo.dono !== para)) { if (!corte) antes = null; alta = null; } para = jogo.dono; if (corte) antes = null; const b = jogo.bola, voa = jogo.fase === "voo" && !jogo.noLance; if (voa && antes?.voa) pior = Math.max(pior, Math.hypot(b.x - antes.x, b.y - antes.y, b.z - antes.z) / jogo.pressa);
-    if (voa) { alta ??= {x: b.x, z: b.z, m: 0}; alta.m = Math.max(alta.m, b.y); } if (alta && !voa) { if (alta.m > 1) altos.push([Math.hypot(b.x - alta.x, b.z - alta.z), alta.m]); alta = null; } antes = {x: b.x, y: b.y, z: b.z, voa};
+    if (voa) { alta ??= {x: b.x, z: b.z, m: 0}; alta.m = Math.max(alta.m, b.y); } if (alta && !voa) { if (alta.m > 1 && jogo.fase !== "fora") altos.push([Math.hypot(b.x - alta.x, b.z - alta.z), alta.m]); alta = null; } antes = {x: b.x, y: b.y, z: b.z, voa};
   }});
 }, 90000);
 if (process.env.VER) test("números", () => console.log(altos.length, pior.toFixed(2), altos.map(([d, m]) => `${d.toFixed(0)}:${m.toFixed(1)}`).join(" ")));

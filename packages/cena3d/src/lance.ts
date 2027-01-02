@@ -162,8 +162,11 @@ export function criarLance(roteiro: Roteiro, parada: boolean, altura: (id: Id) =
     get firmes() { return new Set(rot.atores.flatMap(a => a.id != null && (a.papel === "g" || rot.barreira?.includes(a.k)) ? [a.id] : []).concat(o.primeiro ?? [])); },
     get rumo(): [number, number] { const q = pronto().toques[0]; if (!q) return [casa ? 1 : -1, 0]; const [a, b] = vel0(q.i); return [vx(a, b), vz(a)]; },
     custo(quem, b, aparece) {
-      pronto(); const reais = reaisDe(quem, aparece), g = rot.atores.findIndex(a => a.papel === "g"), r = reais[g], o = el!.atores[g], longe = r ? Math.hypot(r.x - o.x[0], r.z - o.z[0]) / E - 5 * firma() : 0, l = desvio(reais, [cx(b[2]), ch(b[1]), cz(b[0])]), m = l.slice(1).map(p => Math.hypot(p[1], p[2]) / E), c = l.findLastIndex(p => p[0] <= voo.chute * el!.dura + 0.01); 
-      return [c > 0 ? m[c - 1] : 0, Math.max(0, longe > 0 ? 4 + longe : 0, ...m.slice(0, Math.max(0, c - 1)))];
+      pronto(); const reais = reaisDe(quem, aparece), g = rot.atores.findIndex(a => a.papel === "g"), r = reais[g], o = el!.atores[g], longe = r ? Math.hypot(r.x - o.x[0], r.z - o.z[0]) / E - 5 * firma() : 0, l = desvio(reais, [cx(b[2]), ch(b[1]), cz(b[0])]), m = l.slice(1).map(p => Math.hypot(p[1], p[2]) / E), longes: number[] = [], c = l.findLastIndex(p => p[0] <= voo.chute * el!.dura + 0.01);
+      // quem toca nela depois do chute (o zagueiro que a afasta) tem de chegar lá correndo como uma pessoa: dali em diante, ela já não muda de caminho
+      if (c > 0) { const [s0, x0, z0] = l[c], D = el!.dura, b0 = base(s0 / D), t1 = l[c + 1]?.[0] ?? rot.tGol * D, b1 = base(t1 / D), v = Math.hypot(b1[0] - b0[0] - x0, b1[1] - b0[1] - z0) / E / Math.max(0.05, t1 - s0); if (v > 36 && (x0 || z0)) longes.push(4 + (v - 36) * 1.5); }
+      for (const q of el!.toques) { const r = reais[q.i], a = el!.atores[q.i]; if (!r || q.s <= voo.chute * el!.dura + 0.01 || el!.toques.some(w => w.i === q.i && w.s < q.s)) continue; const J = Math.min(a.x.length - 1, Math.round(q.s / dt())), e = (Math.hypot(r.x - a.x[J], r.z - a.z[J]) / E - PIQUE * 0.9 * q.s); if (e > 0) longes.push(e * 2 + 3); }
+      return [c > 0 ? m[c - 1] : 0, Math.max(0, longe > 0 ? 4 + longe : 0, ...longes, ...m.slice(0, Math.max(0, c - 1)))];
     },
     comeca(quem, b, aparece) {
       pronto(); const reais = reaisDe(quem, aparece);

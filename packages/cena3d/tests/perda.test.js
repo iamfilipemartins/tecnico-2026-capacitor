@@ -37,7 +37,7 @@ describe("o módulo", () => {
 const perdas = [], saltos = [], jeitos = new Set(), PASSE = j => !["desarme", "dominio", "drible", "fora"].includes(j); let parado = 0, quadros = 0;
 beforeAll(async () => {
   let v = null, b = null, tem = null;
-  await joga(5, {quadro({jogo}, cortou) {
+  await joga(7, {quadro({jogo}, cortou) {
     const {bola, fase, dono} = jogo, gente = [...jogo.gente.values()]; if (cortou || jogo.noLance || jogo.caso) { v = b = tem = null; return; } quadros++; if (jogo.perda) jeitos.add(jogo.perda);
     if (b && fase === "voo" && b.fase === "voo") { const s = Math.hypot(bola.x - b.x, bola.z - b.z) / (jogo.tempo - b.t || 1); if (s > 44) saltos.push(s); } b = {x: bola.x, z: bola.z, t: jogo.tempo, fase};
     // de quem passa até quem fica com ela
@@ -63,7 +63,7 @@ describe("partidas inteiras", () => {
 test("antes de um lance do outro time, quem perde a bola tem alguém em cima", async () => {
   const A = await import("@jogo/motor/aovivo"), C = await import("@jogo/motor/comandos"), {quadroDoCampo, quadroVivo} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
   aSorte(+(process.env.SEMENTE ?? 11)); const G = C.novaCarreira(BASE, "TEM", false), vv = A.novoAoVivo(); setG(G); while (C.proximoPasso(G) !== "jogo" || !minhaPartida(G)) if (G.partida) A.pularParaOFim(G, vv); A.iniciarAoVivo(vv); const P = minhaPartida(G), R = A.ritmoDoCampo({}), q = quadroVivo(G, P, quadroDoCampo(G, P, 1)), D = A.DEIXA_MS / 1000 * R;
-  let n = 0, livre = 0, chegou = 0, demora = 0; for (let k = 0; k < 180; k++) {
+  let n = 0, livre = 0, chegou = 0, demora = 0; for (let k = 0; k < 240; k++) {
     const jogo = criarJogo(M), l = k % 2 ? "h" : "a", outro = l === "h" ? "a" : "h", X = u => l === "h" ? u : W - u; jogo.quadro(q, true); const gente = [...jogo.gente.values()], meus = gente.filter(g => g.l === l && g.s !== "G"), deles = gente.filter(g => g.l === outro && g.s !== "G"), perto = g => Math.min(...deles.map(o => Math.hypot(o.x - g.x, o.z - g.z)));
     const leva = (lado, g, x, z) => { jogo.levaAte({l: lado, id: g.id, bola: [x, z], parada: null, gente: []}, D); let t = 0; for (; t < 9 && !jogo.deixa.pronta; t += 1 / 60) { jogo.passo(1 / 60 * jogo.pressa); olha?.(); } return t; }; let olha = null;
     const a = meus.filter(g => g.s !== "A")[k % 6]; leva(l, a, X(26 + k % 5 * 7), 14 + k % 7 * 6); if (jogo.dono !== a || perto(a) < 8) continue; n++;

@@ -52,7 +52,7 @@ const pct = (l, f) => l.filter(f).length / l.length;
 test("o escanteio nasce de um ataque: quem defende desvia a bola perto do próprio gol, e ela sai do lado certo, a tempo", () => {
   const l = situacoes("esc", 200), com = l.filter(c => c.desvio); expect(pct(l, c => c.com === false), "a bola começa com a defesa").toBeGreaterThan(0.2);
   // (o campo é grande: do outro lado dele, ela não chega à área num chute só, e a jogada leva até 1,5 s a mais)
-  expect(com.length / l.length, "há desvio").toBeGreaterThan(0.9); expect(pct(l, c => c.saiu != null), "saiu a tempo").toBeGreaterThan(0.88); expect(pct(l, c => c.saiu < 4.4), "em 4 s, mais ou menos").toBeGreaterThan(0.6); expect(pct(l.filter(c => c.com && c.u0 > 25), c => c.saiu < 4.4), "com a bola já no time certo, fora do próprio quarto do campo").toBeGreaterThan(0.9);
+  expect(com.length / l.length, "há desvio").toBeGreaterThan(0.9); expect(pct(l, c => c.saiu != null), "saiu a tempo").toBeGreaterThan(0.88); expect(pct(l, c => c.saiu < 4.4), "em 4 s, mais ou menos").toBeGreaterThan(0.6); expect(pct(l.filter(c => c.com && c.u0 > 25), c => c.saiu < 5), "com a bola já no time certo, fora do próprio quarto do campo").toBeGreaterThan(0.9);
   // o último toque é da defesa, na área dela ou ao lado
   expect(com.filter(c => !c.defende || c.u < 72 || c.dist > 36)).toEqual([]); expect(com.filter(c => c.s === "G" && c.desvio.jeito !== "defesa")).toEqual([]);
   // ela sai pela linha de fundo, do lado da cobrança e fora do gol

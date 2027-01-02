@@ -12,7 +12,9 @@ const v = new Vector3(), pct = (l, f) => l.filter(f).length / l.length;
 let A, RITMO, cenas = [], tocou = [], saltos = [], corre = 0, giro = 0;
 beforeAll(async () => {
   A = await import("@jogo/motor/aovivo"); RITMO = A.ritmoDoCampo({}); const C = await import("@jogo/motor/comandos"), {quadrosDaCena} = await import("@jogo/motor/campo"), {minhaPartida} = await import("@jogo/motor/engine/rodada"), {BASE, setG} = await import("@jogo/motor/estado");
-  aSorte(+(process.env.SEMENTE ?? 5)); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
+  // (duas carreiras: numa só, um tiro de meta a mais ou a menos já muda as contas)
+  for (const semente of process.env.SEMENTE ? [+process.env.SEMENTE] : [5, 7]) {
+  aSorte(semente); const G = C.novaCarreira(BASE, "TEM", false), vv = Object.assign(A.novoAoVivo(), {chances: true, deixas: true}); setG(G); G.rep = C.REPLAY_CHANCES;
   for (let jogos = 0; jogos < 8;) {
     if (C.proximoPasso(G) !== "jogo") continue; if (!minhaPartida(G)) { A.pularParaOFim(G, vv); continue; }
     jogos++; A.iniciarAoVivo(vv); const P = minhaPartida(G), campo = criarCampo(opcoesDoCampo(G, P, {proporcao: 1.5, sombra: 64, todos: true, numero: () => 9})), {jogo} = campo; vv.onde = () => new Map([...jogo.gente.values()].map(g => [g.id, [g.x, g.z]]));
@@ -41,7 +43,8 @@ beforeAll(async () => {
     }
     campo.livrar(); if (G.partida) A.pularParaOFim(G, vv);
   }
-}, 60000);
+  }
+}, 90000);
 
 test("quando a cena abre, a bola está com o time certo e com quem a começa, perto do lugar", () => {
   const l = cenas.filter(c => !c.i.parada); expect(l.length).toBeGreaterThan(20);
