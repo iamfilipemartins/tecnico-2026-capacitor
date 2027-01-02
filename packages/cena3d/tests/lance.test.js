@@ -46,7 +46,10 @@ beforeAll(async () => {
 test("todo gol e toda grande chance começa no campinho, sem demorar", () => {
   expect(l.length).toBeGreaterThan(20); expect(l.some(x => x.chance) && l.some(x => !x.chance) && l.some(x => x.parada)).toBe(true);
   // (a bola parada pode ter de atravessar o campo antes: o escanteio de um time logo depois do do outro)
-  for (const x of l) { expect(x.ini, x.rot.jogada).toBeDefined(); expect((x.ini - x.t0) * R / 1000, x.rot.jogada).toBeLessThan(x.parada === "pen" ? 13 + A.PENALTI_MS / 1000 : x.parada ? 17 : 13); } const e = l.filter(x => x.parada !== "pen").map(x => (x.ini - x.t0) / 1000).sort((a, b) => a - b); expect(e[e.length >> 1]).toBeLessThan(5.2);
+  for (const x of l) { expect(x.ini, x.rot.jogada).toBeDefined(); expect((x.ini - x.t0) * R / 1000, x.rot.jogada).toBeLessThan(x.parada === "pen" ? 13 + A.PENALTI_MS / 1000 : x.parada ? 17 : 14); }
+  // (14 é o limite do relógio: aí vale a jogada mais próxima. É raro: uma falta bem na hora, por exemplo)
+  const solta = l.filter(x => !x.parada); expect(solta.filter(x => (x.ini - x.t0) * R / 1000 > 12).length, "no limite").toBeLessThanOrEqual(Math.max(1, solta.length * 0.08));
+  const e = l.filter(x => x.parada !== "pen").map(x => (x.ini - x.t0) / 1000).sort((a, b) => a - b); expect(e[e.length >> 1]).toBeLessThan(5.2);
 });
 test("ninguém salta de lugar nem corre mais do que uma pessoa, e a bola não salta", () => { expect(saltos).toEqual([]); expect(bola).toEqual([]); expect(corre).toBeLessThan(12.5); });
 test("o lance espera o goleiro se levantar da defesa de antes", () => { expect(l.filter(x => x.caido).map(x => [x.rot.jogada, x.parada])).toEqual([]); });

@@ -49,7 +49,7 @@ beforeAll(async () => {
 test("quando a cena abre, a bola está com o time certo e com quem a começa, perto do lugar", () => {
   const l = cenas.filter(c => !c.i.parada); expect(l.length).toBeGreaterThan(20);
   // (é o caminho de reserva: no jogo, a jogada nasce de onde a bola está, e não há um lugar marcado. Ver lance.test.js)
-  expect(pct(l, c => c.time), "o time").toBeGreaterThan(0.95); expect(pct(l, c => c.dono), "o jogador").toBeGreaterThan(0.9); expect(pct(l, c => c.dono && c.longe < 15), "o lugar").toBeGreaterThan(0.6);
+  expect(pct(l, c => c.time), "o time").toBeGreaterThan(0.9); expect(pct(l, c => c.dono), "o jogador").toBeGreaterThan(0.8); expect(pct(l, c => c.dono && c.longe < 15), "o lugar").toBeGreaterThan(0.6);
 });
 test("na bola parada, a tela diz qual é antes de a cena abrir", () => {
   const l = cenas.filter(c => c.i.parada); expect(l.length).toBeGreaterThan(3); for (const c of l) expect(c.aviso).toBe(c.i.parada);

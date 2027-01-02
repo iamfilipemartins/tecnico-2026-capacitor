@@ -175,7 +175,8 @@ export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
   // os sorteios valem para a jogada inteira (LANCE minutos); um gol ou uma chance tem a sua, e a jogada que sai do meio
   // depois de uma saída de bola também
   const doMinuto = P.ev.filter(e => e[0] === m && e[1] === "gol"), chance = (P.ch || []).filter(c => c[0] === m);
-  const ks = [m - 1, m - 2].find(k => k >= 0 && saidaDeBola(P, k)) ?? -1, depois = ks >= 0 && !doMinuto.length && !chance.length ? saidaDeBola(P, ks) : null;
+  // (com uma chance no meio, a jogada que saiu do meio do campo já acabou: o jogo não volta para lá)
+  const ks = [m - 1, m - 2].find(k => k >= 0 && saidaDeBola(P, k) && !(k < m - 1 && (P.ch || []).some(c => c[0] === m - 1))) ?? -1, depois = ks >= 0 && !doMinuto.length && !chance.length ? saidaDeBola(P, ks) : null;
   const lance = doMinuto.length || chance.length ? `m${m}` : depois ? `p${ks + 1}` : `t${Math.ceil(m / LANCE)}`;
   const sd = (...xs: (string | number)[]) => sorteio(P.h, P.a, "campo", lance, ...xs);
   // pressão: a posse dos últimos minutos (0,5 é equilíbrio); quem tem mais, joga mais adiantado

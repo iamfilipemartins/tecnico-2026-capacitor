@@ -32,8 +32,8 @@ beforeAll(() => {
         else if (p && p.dura == null) { p.dura = jogo.tempo - p.t0; p.sai = jogo.posse; }
         jogo.barulhos.length = 0;
         if (b && Math.hypot(B.x - b.x, B.y - b.y, B.z - b.z) > 1.6 && !(a?.tipo === "esc" && a.vem) && b.fase !== "fora") saltos.push(`${b.fase} ${jogo.fase} ${Math.hypot(B.x - b.x, B.z - b.z).toFixed(1)}`); b = {...B, fase: jogo.fase};
-        // na segunda vez, um lance do motor interrompe cada cobrança no meio
-        if (volta && a && jogo.tempo - p.t0 > 0.3 + 0.3 * (corta % 5)) { corta++; const g = [...jogo.gente.values()].find(g => g.l === a.l && g.s === "M"); jogo.levaAte({l: a.l, id: g.id, bola: [W / 2, H / 2], parada: null, gente: []}, 2); cortadas.push(jogo.parada == null && jogo.fase !== "morta"); p.dura = -1; for (let k = 0; k < 200 && !jogo.deixa?.pronta; k++) jogo.passo(DT); cortadas.push(!!jogo.deixa?.pronta || jogo.dono?.l === a.l); jogo.quadro(x, true); b = null; p = null; }
+        // na segunda vez, um lance do motor interrompe cada cobrança no meio (a da falta ele espera: ninguém cobra sem os adversários longe)
+        if (volta && a && jogo.tempo - p.t0 > 0.3 + 0.3 * (corta % 5)) { corta++; const g = [...jogo.gente.values()].find(g => g.l === a.l && g.s === "M"); jogo.levaAte({l: a.l, id: g.id, bola: [W / 2, H / 2], parada: null, gente: []}, 2); cortadas.push(a.tipo === "fal" ? jogo.parada === a : jogo.parada == null && jogo.fase !== "morta"); p.dura = -1; for (let k = 0; k < (a.tipo === "fal" ? 560 : 200) && !jogo.deixa?.pronta; k++) jogo.passo(DT); cortadas.push(!!jogo.deixa?.pronta || jogo.dono?.l === a.l); jogo.quadro(x, true); b = null; p = null; }
       }
     });
   }
@@ -50,7 +50,7 @@ test("a bola volta com o time certo, de onde saiu, com os adversários longe", (
   expect(c.filter(p => p.tipo === "lat" && p.alto > 1.7 * M.corpo).length, "com as mãos, acima da cabeça").toBeGreaterThan(0); expect(c.filter(p => p.deles > 2.5).length / c.length).toBeGreaterThan(0.85); expect(saltos).toEqual([]);
 });
 test("o árbitro apita a falta; o lateral e o escanteio, não", () => { for (const p of l) expect(p.apito, p.tipo).toBe(p.tipo === "fal"); });
-test("se um lance vem aí, a cobrança acaba na hora e a bola chega a ele", () => { expect(cortadas.length).toBeGreaterThan(8); expect(cortadas.filter(x => !x)).toEqual([]); });
+test("se um lance vem aí, a cobrança acaba na hora (a da falta, não: ele espera), e a bola chega a ele", () => { expect(cortadas.length).toBeGreaterThan(8); expect(cortadas.filter(x => !x)).toEqual([]); });
 test("os lugares: falta comum longe das áreas, todos dentro do campo, e o arremesso é curto", () => {
   expect([5, 15, 75, 95].some(cabeFalta)).toBe(false); expect(cabeFalta(50)).toBe(true); const gente = (x, n) => Array.from({length: n}, (_, i) => ({id: x * 100 + i, x, z: 10 + i * 5}));
   for (const s of ["h", "a"]) for (const lado of [-1, 1]) { const x = s === "h" ? 85 : 15, r = naArea(s, lado, gente(x, 6), gente(x + 1, 8)); expect(r.size).toBeGreaterThan(8); for (const [a, b] of r.values()) { expect(s === "h" ? W - a : a).toBeLessThan(20); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(W); expect(Math.abs(b - H / 2)).toBeLessThan(14); } }

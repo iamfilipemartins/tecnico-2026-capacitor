@@ -319,6 +319,8 @@ function zagueiro(c: Ctx, x: number, y: number, t: number): string {
 
 // ---------- como a bola chega ----------
 const DE: Record<string, [number, number]> = {ponta: [9, 25], fundo: [8.5, 6.5], esc: [1.4, 1.6], fal: [15, 37], lat: [1.6, 21], inter: [24, 41]};
+/** na bola parada, a cabeçada é fora do alcance do goleiro: mais perto do gol, ele sairia e ficaria com a bola */
+const LONGE_DO_GOLEIRO: Record<string, [number, number]> = {"1": [42, 12.8], "2": [59.6, 12.8]};
 const ALVO: Record<string, [number, number]> = {"1": [43, 10.4], "2": [59, 10.4], m: [50.5, 13.8], pa: [52.5, 10.2], pen: [50, 16.2]};
 // quem levanta a bola na área: parado (escanteio, falta, lateral) ou vindo com ela pela ponta; devolve a hora do cruzamento
 function levanta(c: Ctx, de: string, q: string): number {
@@ -337,7 +339,7 @@ function levanta(c: Ctx, de: string, q: string): number {
 function cruz(c: Ctx, de: string, alt: string, alvo: string, v = "") {
   const {C} = c, alto = alt === "A";
   if (de === "bp") de = c.r("bp") < 0.5 ? "esc" : "fal";
-  const [ox, oy] = DE[de], [ax, ay] = ALVO[alvo], parada = de === "esc" || de === "fal" || de === "lat";
+  const [ox, oy] = DE[de], parada = de === "esc" || de === "fal" || de === "lat", [ax, ay] = parada && alto && LONGE_DO_GOLEIRO[alvo] || ALVO[alvo];
   C.novo("g", 48.6, 2.6);
   let t0: number, t1: number;
   if (v === "curto") {  // escanteio curto: da bandeira para b, que cruza de mais perto

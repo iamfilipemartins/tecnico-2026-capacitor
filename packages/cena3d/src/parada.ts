@@ -7,7 +7,7 @@ import {lim} from "./postura.ts";
 const {larg: W, alt: H} = CAMPINHO, MEIO = H / 2;
 export type TipoDeParada = "lat" | "esc" | "fal";
 /** quanto a cobrança demora, no mínimo e no máximo (s), desde que a bola saiu ou o árbitro apitou */
-export const TEMPO: Record<TipoDeParada, readonly [min: number, max: number]> = {lat: [0.9, 2.3], esc: [1.6, 2.9], fal: [1.2, 3.4]};
+export const TEMPO: Record<TipoDeParada, readonly [min: number, max: number]> = {lat: [0.9, 2.3], esc: [1.6, 2.9], fal: [1.2, 4.4]};
 /** a que distância da bola os adversários ficam, e quanto a grama (ou a placa) a segura quando ela para */
 export const LONGE: Record<TipoDeParada, number> = {lat: 3.5, esc: CAMPINHO.raio, fal: CAMPINHO.raio}, PRENDE: Record<TipoDeParada, number> = {lat: 5.5, esc: 3.2, fal: 3.6};
 /** quanto tempo o jogo corre, no mínimo, entre uma bola parada e outra (s) */

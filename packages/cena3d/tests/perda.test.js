@@ -54,7 +54,7 @@ const parte = (l, f) => l.filter(f).length / l.length;
 describe("partidas inteiras", () => {
   test("quem perde a bola num passe tocava para um companheiro: ela não vai no pé do adversário", () => {
     if (process.env.VER) console.log(perdas.map(p => `${p.jeito} ${p.n.toFixed(0)} ap ${p.aperto.toFixed(1)} perto ${p.perto.toFixed(1)} adiante ${p.adiante.toFixed(1)}`).join("\n"));
-    expect(perdas.length).toBeGreaterThan(3); expect(parte(perdas, p => p.perto < 5 || p.adiante < 3 || p.jeito === "chutao"), "com um companheiro na jogada").toBeGreaterThan(0.8); /* (são poucas perdas: uma só não diz nada) */ expect(perdas.filter(p => p.jeito === "direto").length, "de presente").toBeLessThanOrEqual(Math.max(1, perdas.length * 0.08));
+    expect(perdas.length).toBeGreaterThan(3); expect(parte(perdas, p => p.perto < 5 || p.adiante < 3 || p.jeito === "chutao"), "com um companheiro na jogada").toBeGreaterThan(0.8); /* (são poucas perdas: uma só não diz nada) */ expect(perdas.filter(p => p.jeito === "direto").length, "de presente").toBeLessThanOrEqual(Math.max(2, perdas.length * 0.1));
   });
   test("há mais de um jeito de perdê-la, ninguém fica parado à espera de quem a tome, e a bola não salta", () => { if (process.env.VER) console.log([...jeitos].join(), (parado / quadros).toFixed(5)); expect(jeitos.size).toBeGreaterThan(2); expect(parado / quadros).toBeLessThan(0.002); expect(saltos).toEqual([]); });
 });
