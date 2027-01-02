@@ -1,6 +1,6 @@
 // Campinho ao vivo: o campo inteiro, deitado, logo abaixo do placar, com os 22 nas camisas da partida e a bola. Onde cada um
 // está vem do motor (@jogo/motor/campo, quadroDoCampo: a posse, a pressão, a estratégia e os lances do minuto); aqui só se
-// desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura LANCE minutos do relógio: a cada
+// desenha. O mandante começa à esquerda, e os times trocam de lado no intervalo (comoSeVe; em 3D, a câmera). Cada jogada dura LANCE minutos do relógio: a cada
 // jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a recebe, nesse mesmo tempo, o que dá o
 // movimento contínuo. Em 4x e com movimento reduzido, os jogadores pulam de um quadro para o outro. Com WebGL, o campinho é
 // em 3D (campinho3d.js), e este desenho fica escondido. Numa substituição, o jogo para e uma tarja diz quem entra e quem sai;
@@ -9,7 +9,7 @@
 // o relógio volta a andar.
 import {G} from "../estado.js";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, CASO_DE_CIMA, COBRA_DE_CIMA, LANCE, SAI_DE_CIMA, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDaCobranca, quadroDoExpulso, quadroDoCampo, quadroNoCaso, quadrosDaCena} from "@jogo/motor/campo";
+import {CAMPINHO, CASO_DE_CIMA, COBRA_DE_CIMA, LANCE, SAI_DE_CIMA, avisoDaDeixa, comoSeVe, quadrosDaDeixa, quadroDepois, quadroDaCobranca, quadroDoExpulso, quadroDoCampo, quadroNoCaso, quadrosDaCena} from "@jogo/motor/campo";
 import {DESENHO, coresDaCena} from "@jogo/motor/replay";
 import {COBRANCAS, EXPULSO, foiFalta, msPorMinuto, nomeDoCaso, ritmoDoCampo} from "@jogo/motor/aovivo";
 import {lanceNoCampinho} from "@jogo/cena3d/palco";
@@ -101,7 +101,7 @@ export function campinhoNaTela(P, T, m, {esconder, replay, rola, parada, segura,
     if (indo) { const total = SAI_DE_CIMA / ritmoDoCampo(G); if (raiz.dataset.sai !== String(c.t0)) { raiz.dataset.sai = c.t0; setTimeout(saiu, Math.max(0, total - (performance.now() - c.sai))); } desenhar(raiz, P, quadroDoExpulso(q, c), `${total * .9}ms`); return; }
     // depois do cartão, cada um vai para o lugar dele na cobrança
     if (c.cobra != null) { const total = COBRA_DE_CIMA / ritmoDoCampo(G); if (raiz.dataset.cobra !== String(c.t0)) { raiz.dataset.cobra = c.t0; setTimeout(() => { somDoJogo([{som: "toque", vol: .3}]); cobrou(); }, Math.max(0, total - (performance.now() - c.cobra))); } desenhar(raiz, P, quadroDaCobranca(q, c), `${total * .6}ms`); return; }
-    raiz.querySelector(".cptr").classList.toggle("alto", q.jog.some(j => j.id === c.id && j.y > 40)); desenhar(raiz, P, q, `${dur}ms`); return;
+    raiz.querySelector(".cptr").classList.toggle("alto", comoSeVe(q).jog.some(j => j.id === c.id && j.y > 40)); desenhar(raiz, P, q, `${dur}ms`); return;
   }
   if (!voltou && !trocaNova(raiz, parada) && raiz.dataset.m === minuto(T, m)) return;
   const primeiro = !raiz.dataset.m || voltou; raiz.dataset.m = minuto(T, m);
@@ -135,7 +135,8 @@ function em3D(raiz, P, T, m, {rola, parada, segura, caso, houve, saiu, cobrou}) 
   campo3D(raiz, G, P, quadros, op); if (quadros.length) raiz.dataset.lance = quadros.at(-1).q.lance;
   if (!parado) raiz.dataset.m = minuto(T, m); delete raiz.dataset.esc;
 }
-function desenhar(raiz, P, q, tempo) {
+function desenhar(raiz, P, quadro, tempo) {
+  const q = comoSeVe(quadro), virou = raiz.dataset.virado !== String(!!q.virado); raiz.dataset.virado = !!q.virado; if (virou) tempo = "0ms";  // (no intervalo, ninguém atravessa o campo)
   const jg = raiz.querySelector(".cpj"), bola = raiz.querySelector(".cpb");
   // na mesma jogada, ninguém sai do lugar (só entram e saem jogadores e mudam as marcas)
   const nova = raiz.dataset.lance !== q.lance; raiz.dataset.lance = q.lance;

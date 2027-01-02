@@ -78,6 +78,7 @@ test("o campinho de cada minuto de algumas rodadas", () => {
     for (let m = 1; m <= 90; m++) {
       Ro.rodarAte(G, m, false);
       const q = F.quadroDoCampo(G, P, m), onde = `${P.h}x${P.a} ${m}'`;
+      expect(!!q.virado, onde).toBe(m >= 45);
       quadros++; posse[q.posse]++; if (q.ataque) ataques++; confereAtaque(q, onde); confereLinhas(q, onde);
       for (const l of ["h", "a"]) {
         const ids = q.jog.filter(j => j.l === l && j.marca !== "vm").map(j => j.id).sort();
@@ -152,4 +153,11 @@ test("o que o motor diz para a cena jogar sozinha: onde cada um fica com e sem a
     ant = q; chutes = q.chutes.h[0] + q.chutes.a[0]; t += 250; A.passo(G, vv, t); if (vv.pausa) { A.continuar(G, vv); if (vv.pausa) { vv.pausa = null; P.pend.length = 0; } }
   }
   expect(chutes).toBeGreaterThan(5);
+});
+
+test("no intervalo, os times trocam de lado: as posições são as mesmas, e o que muda é como se vê", () => {
+  const q = {jog: [{id: 1, l: "h", s: "G", x: 4.5, y: 30}, {id: 2, l: "a", s: "A", x: 41.3, y: 50}], bola: {x: 60, y: 10, dono: 1}, posse: "h", ataque: false, lance: "t3"};
+  expect(F.comoSeVe(q)).toBe(q); const v = F.comoSeVe({...q, virado: true}); expect(v.jog.map(j => [j.x, j.y])).toEqual([[95.5, 34], [58.7, 14]]); expect(v.bola).toEqual({x: 40, y: 54, dono: 1});
+  // o expulso sai sempre pelo alto da tela, a lateral dos bancos
+  for (const virado of [false, true]) expect(F.comoSeVe(F.quadroDoExpulso({...q, virado}, {id: 2})).jog[1].y).toBeLessThan(0);
 });

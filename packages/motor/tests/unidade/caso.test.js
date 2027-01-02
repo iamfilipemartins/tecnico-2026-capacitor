@@ -87,7 +87,7 @@ describe("os cartões e as lesões", () => {
       if (c.cobra != null && r.lance) { if (!c.saiu) { prazo++; expect(c.cobra - c.sai).toBeGreaterThanOrEqual(Math.round(A.CASO_MS.sair / A.RITMO_CAMPO[1])); } expect(A.expulsoSaiu(vv, rel.t)).toBe(false); }
       if (!r.lance) return;
       // no campo visto de cima: ele vai para fora da lateral, e fica lá na cobrança
-      const q = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), fora = F.quadroDoExpulso(q, c), o = fora.jog.find(j => j.id === c.id); expect(o.y).toBeLessThan(0); expect(o.marca).toBe("vm"); expect(fora.lance).not.toBe(q.lance); expect(fora.jog.filter(j => j !== o)).toEqual(q.jog.filter(j => j.id !== c.id));
+      const q = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), fora = F.quadroDoExpulso(q, c), o = fora.jog.find(j => j.id === c.id); expect(F.comoSeVe(fora).jog.find(j => j.id === c.id).y).toBeLessThan(0); expect(o.marca).toBe("vm"); expect(fora.lance).not.toBe(q.lance); expect(fora.jog.filter(j => j !== o)).toEqual(q.jog.filter(j => j.id !== c.id));
       expect(F.quadroDaCobranca(q, c).jog.find(j => j.id === c.id)).toEqual(o);
       // o vermelho não muda a falta de lugar, e ninguém salta por haver um a menos
       const era = F.quadroDoCaso(F.quadroDoCampo(G, c.antes, G.partida.min), c); expect(q.bola).toEqual(era.bola); expect(q.lance).toBe(era.lance); for (const j of q.jog) { const e = era.jog.find(e => e.id === j.id); if (e) expect([j.x, j.y]).toEqual([e.x, e.y]); }
@@ -104,7 +104,7 @@ describe("os cartões e as lesões", () => {
     for (const s of [...SEMENTES, 52, 60, 71, 77]) partida(s, {viu(G, vv, rel, P, r) {
       const c = A.casoNaTela(vv, rel.t); if (!c || c.cobra == null || !r.lance) return; n++; const caso = F.quadroNoCaso(G, A.partidaNaTela(G, vv, rel.t), G.partida.min, c), q = F.quadroDaCobranca(caso, c), {x, y} = q.bola, o = q.jog.find(j => j.id === c.id); expect(q.lance).not.toBe(caso.lance); expect(q.jog.length).toBe(caso.jog.length);
       const l = c.volta === "meta" ? c.l : c.l === "h" ? "a" : "h", b = q.jog.find(j => j.id === q.bola.dono), f = l === "h" ? 1 : -1; expect(b.l).toBe(l); expect(b.id === c.id).toBe(c.volta === "meta"); expect((x - b.x) * f).toBeGreaterThan(0.9); expect(Math.hypot(b.x - x, b.y - y)).toBeLessThan(2.5);
-      for (const j of q.jog) { if (j.marca === "vm") { expect(j.y).toBeLessThan(0); continue; } expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(F.CAMPINHO.raio); }
+      for (const j of q.jog) { if (j.marca === "vm") { expect(q.virado ? 64 - j.y : j.y).toBeLessThan(0); continue; } expect(j.x).toBeGreaterThanOrEqual(1); expect(j.x).toBeLessThanOrEqual(99); if (j.l !== l && j.s !== "G" && j.x > 1 && j.x < 99 && j.y > 1 && j.y < 63) expect(Math.hypot(j.x - x, j.y - y)).toBeGreaterThan(F.CAMPINHO.raio); }
       if (c.volta === "meta") { metas++; expect(l === "h" ? x : 100 - x).toBeLessThan(6); } else expect(Math.abs(y - 32) < 19.1 && (o.l === "h" ? x : 100 - x) < 15.6, `${x} ${y}`).toBe(false);
     }}); expect(n).toBeGreaterThan(20);
   });

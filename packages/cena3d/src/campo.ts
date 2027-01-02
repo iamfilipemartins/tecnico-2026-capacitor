@@ -3,7 +3,8 @@
 // outro (os passes, a marcação, as defesas) saem de jogadas.ts; aqui eles viram corpos em movimento, e a câmera acompanha a
 // bola. Numa substituição, a cena vai para a lateral (troca.ts) e o jogo espera. Num cartão ou numa lesão, a câmera chega perto: a
 // falta, a queda e o árbitro, que mostra o cartão. Um gol ou uma grande chance acontece aqui mesmo (lance.ts), com a rede e a comemoração.
-// Mundo: x e z são o x e o y do campinho (100 × 64, o mandante à esquerda), y para cima.
+// Mundo: x e z são o x e o y do campinho (100 × 64, o mandante à esquerda), y para cima. Depois do intervalo, os times trocam de lado: o mundo fica
+// como está, e o que gira meia-volta é o estádio, com a câmera, o sol, os bancos e o radar (virado).
 import {BoxGeometry, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, SphereGeometry, Vector3, type BufferGeometry, type DataTexture, type Material} from "three";
 import {CAMPINHO, type QuadroVivo} from "@jogo/motor/campo";
 import type {Escritor} from "@jogo/motor/escrever";
@@ -114,6 +115,8 @@ const longe = (a: string, b: string) => { const p = new Color(a), q = new Color(
 
 export function criarCampo(op: OpcoesCampo): Campo3D {
   const cena = new Scene(), livres: {dispose(): void}[] = [], guarda = <T extends {dispose(): void}>(v: T) => { livres.push(v); return v; }; cena.background = new Color("#16302a");
+  /** depois do intervalo, o estádio (e quem o vê) está do outro lado: lado é para onde a câmera fica (1: z maior), e T leva z do campo para a tela, e de volta */
+  let virado = false, praCa = 1; const T = (z: number) => virado ? H - z : z, TX = (x: number) => virado ? W - x : x;
   const camera = new PerspectiveCamera(VISAO, op.proporcao, 4, 320), ponha = <G extends BufferGeometry, M extends Material>(g: G, m: M) => { const o = new Mesh(guarda(g), guarda(m)); cena.add(o); return o; };
   cena.add(camera, new HemisphereLight("#f3f7ff", "#5d8a58", 1.55));
   const sol = new DirectionalLight("#fff1d8", 2.6), S = op.sombra ?? 1024; sol.castShadow = true; sol.shadow.mapSize.set(S, S); Object.assign(sol.shadow.camera, {left: -25, right: 25, top: 27, bottom: -27, near: 10, far: 170}); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.03; cena.add(sol, sol.target);
@@ -158,7 +161,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const recuo = () => mix(mix(37, 31, perto) + 13 * abre, 13.5, zoom), meia = () => recuo() * TAN * op.proporcao;
   const olhaZ = () => mix(mix(MEIO - 3, focoZ, mix(0.68, 0.97, beira)), mix(MEIO - 1, focoZ, mix(0.75, 0.97, beira)), perto) * (1 - zoom) + (focoZ - 0.6) * zoom, inclina = () => mix(mix(mix(24, 21, perto), 15, zoom), 9.3, baixa) * Math.PI / 180;
   /** o quanto (x, z) está fora do que ela mostra: 0 na tela (e perto dela), 1 bem longe */
-  const fora = (x: number, z: number) => { const a = inclina(), dz = olhaZ() - z, f = Math.max(4, recuo() + dz * Math.cos(a)) * TAN; return lim((Math.max(Math.abs(x - foco) - f * op.proporcao, (Math.abs(dz) * Math.sin(a) - f) / Math.sin(a)) - 5.5) / 6); };
+  const fora = (x: number, z: number) => { const a = inclina(), dz = olhaZ() - T(z), f = Math.max(4, recuo() + dz * Math.cos(a)) * TAN; return lim((Math.max(Math.abs(x - foco) - f * op.proporcao, (Math.abs(dz) * Math.sin(a) - f) / Math.sin(a)) - 5.5) / 6); };
   // e se quem está em (x, z) aparece, dos pés à cabeça
   const aparece = (x: number, z: number) => [0, 1.9 * E].some(y => { v.set(x, y, z).project(camera); return Math.abs(v.x) < 1.06 && Math.abs(v.y) < 1.02; });
   // e se ele está bem enquadrado, longe das beiras
@@ -213,7 +216,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   let visto: {p: Lance; em: (s: number) => Vista} | null = null;
   const filma = (p: Lance) => {
     if (visto?.p !== p) visto = {p, em: angulo(p.rot, p, op.proporcao)}; const v = visto.em(p.s), de = dentro(p, v.de), para = dentro(p, v.mira);
-    lente(v.graus, 1); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld(); sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 34, 72, para[2] + 40);
+    lente(v.graus, 1); camera.position.set(...de); camera.lookAt(...para); camera.updateMatrixWorld(); sol.target.position.set(para[0], 0, para[2]); sol.position.set(para[0] - 34 * praCa, 72, para[2] + 40 * praCa);
   };
   /** a torcida e o banco: pulam com o gol do time deles e, de leve, com uma grande chance perdida */
   const vibram = {h: 0, a: 0, t: 0};
@@ -243,7 +246,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   };
   /** num pênalti, ele corre até a marca, aponta para ela e depois se afasta para ver a cobrança */
   const noPenalti = (P: Penalti, dt: number) => {
-    const u = jogo.tempo - P.t, [ax, az] = lugarDoJuiz(P, u), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), vm = Math.min(d * 2.2, (u < 4.1 ? 6.8 : 3.4) * (1 + 1.4 * fora(arb.x, arb.z))), k = 1 - Math.exp(-dt * 4);
+    const u = jogo.tempo - P.t, [ax, jz] = lugarDoJuiz(P, u), az = P.marca[1] + (jz - P.marca[1]) * praCa, dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), vm = Math.min(d * 2.2, (u < 4.1 ? 6.8 : 3.4) * (1 + 1.4 * fora(arb.x, arb.z))), k = 1 - Math.exp(-dt * 4);
     if (P.t < 0 && !arb.passos.nova && d > 3) { arb.x = ax; arb.z = az; arb.vx = arb.vz = 0; arb.passos.nova = true; }  // (um corte: ele já está lá)
     arb.vx += ((d ? dx / d * vm : 0) - arb.vx) * k; arb.vz += ((d ? dz / d * vm : 0) - arb.vz) * k; arb.x += arb.vx * dt; arb.z += arb.vz * dt;
     const w = Math.hypot(arb.vx, arb.vz) / E, b = u < 4.1 ? {x: P.marca[0], z: P.marca[1]} : jogo.bola, olha = Math.atan2(b.x - arb.x, b.z - arb.z); vira(arb, olha + giro(Math.atan2(arb.vx, arb.vz) - olha) * suave((w - 0.9) / 1.2), dt); anda(arb, dt); jogo.juiz.x = arb.x; jogo.juiz.z = arb.z;
@@ -253,7 +256,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     // num cartão ou numa lesão, ele corre até quem é o dono do caso, a tempo; longe da tela, um pouco mais depressa
     // na cobrança, ele fica ao lado da bola, longe da câmera
     const P = jogo.penalti; if (P) return noPenalti(P, dt);
-    const c = jogo.caso, cobra = naBola() > 0.5, parou = c?.parou != null && !cobra, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou && !cobra, ax = cobra ? lim(c!.bola![0] - f * 2, 3, W - 3) :  parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 4.6 : lim(b.x - f * 8, 12, W - 12), az = cobra ? c!.bola![1] + (c!.bola![1] > 9 ? -6.5 : 6.5) : parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) : perto ? lim(c.z + (c.z > MEIO ? -2.4 : 2.4), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
+    const c = jogo.caso, cobra = naBola() > 0.5, parou = c?.parou != null && !cobra, b = parou ? c!.o : jogo.bola, f = jogo.posse === "h" ? 1 : -1, perto = c && !parou && !cobra, ax = cobra ? lim(c!.bola![0] - f * 2, 3, W - 3) :  parou ? c!.o.x + c!.lado * c!.longe : perto ? c.x + Math.sign(arb.x - c.x || 1) * 4.6 : lim(b.x - f * 8, 12, W - 12), az = cobra ? c!.bola![1] + (T(c!.bola![1]) > 9 ? -6.5 : 6.5) * praCa : parou ? c!.o.z + (c!.longe > 2 ? -0.7 : 0.25) * praCa : perto ? lim(c.z + (c.z > MEIO ? -2.4 : 2.4), 3, H - 3) : lim(b.z + (b.z > MEIO ? -8 : 8), 8, H - 8), dx = ax - arb.x, dz = az - arb.z, d = Math.hypot(dx, dz), falta = parou ? Math.max(0.3, c!.parou! + c!.cartao - 0.75 - jogo.tempo) : 1,
       vm = cobra ? Math.min(d * 2, 4.8) : parou ? c!.jeito === "reclama" && d < 9 && jogo.tempo < c!.parou! + c!.cartao - 1 ? 0 : Math.min(d * 2.4, Math.max(5.6, d / falta) * (1 + 0.8 * fora(arb.x, arb.z)), 8 + 16 * fora(arb.x, arb.z)) : d < 2 ? 0 : Math.min(perto ? 7.8 * (1 + fora(arb.x, arb.z)) : 5.4 + Math.min(1.6, d / 14), (d - 1.6) * (perto ? 1.6 : 1)), k = 1 - Math.exp(-dt * 4);
     arb.vx += ((d ? dx / d * vm : 0) - arb.vx) * k; arb.vz += ((d ? dz / d * vm : 0) - arb.vz) * k;
     for (const g of jogo.gente.values()) { const ex = arb.x - g.x, ez = arb.z - g.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > 0.01) { arb.x += ex / e * (1.5 - e) * 4 * dt; arb.z += ez / e * (1.5 - e) * 4 * dt; } }
@@ -275,7 +278,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const embora = (dt: number) => {
     for (let i = indo.length - 1; i >= 0; i--) {
       // (o expulso que saiu pela outra lateral segue por ela, até sumir da tela)
-      const g = indo[i], la = g.z > H, dz = (la ? H + 9 : -6) - g.z, dx = W / 2 + 3 - g.x, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 4); if (g.z < -3 || (la && (g.z > H + 8 || fora(g.x, g.z) > 0.5))) { g.c.solta(); indo.splice(i, 1); continue; }
+      const g = indo[i], z = T(g.z), la = z > H, dz = ((la ? H + 9 : -6) - z) * praCa, dx = W / 2 + 3 * praCa - g.x, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 4); if (z < -3 || (la && (z > H + 8 || fora(g.x, g.z) > 0.5))) { g.c.solta(); indo.splice(i, 1); continue; }
       g.vx += (dx / d * 4.6 - g.vx) * k; g.vz += (dz / d * 4.6 - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt; g.dir += lim(giro(Math.atan2(g.vx, g.vz) - g.dir) * (1 - Math.exp(-dt * 8)), -6 * dt, 6 * dt); anda(g, dt);
     }
   };
@@ -290,14 +293,14 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     // num gol, primeiro a rede e, logo depois, quem marcou: cada vez mais perto e mais baixa, com a torcida ao fundo; no lance, ela já vem mais perto
     const festa = doGol(), deQuem = festa && festa.u > 0.5 && festa.autor ? festa.p.lugar(festa.p.ator(festa.autor.id)) : null, noLance = !!jogo.noLance, para = jogo.parada; const P = noLance && jogo.noLance!.foi ? null : jogo.penalti, uP = !P ? 0 : noLance ? 99 : jogo.tempo - P.t, c = jogo.caso, cobra = naBola(true) > 0, parou = c?.parou != null && !cobra, vai = parou && !!c!.o.embora, longe = cobra && jogo.posse === "h" ? W - c!.bola![0] : cobra ? c!.bola![0] : 99, f = jogo.posse === "h" ? 1 : -1,
       // no pênalti, primeiro a falta e o árbitro; depois a área inteira, que se esvazia; e, na hora de bater, do gol a quem vai bater
-      fixo = P ? uP < 3.3 ? {x: mix(P.caiu?.x ?? P.marca[0], P.marca[0], 0.5), z: mix(P.caiu?.z ?? P.marca[1], P.marca[1], 0.5)} : {x: P.marca[0] + (P.l === "h" ? 1 : -1) * (uP < 7.6 ? 1.8 : 1.1), z: P.marca[1] + 1} : cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * f, z: c!.bola![1]} : vai ? c!.o : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : deQuem ? {x: deQuem.x + deQuem.vx * 2 / SEGUE, z: deQuem.z + deQuem.vz * 2 / SEGUE_Z} : festa ? {x: festa.p.l === "h" ? W - 3 : 3, z: mix(MEIO, jogo.bola.z, 0.6)} :
+      fixo = P ? uP < 3.3 ? {x: mix(P.caiu?.x ?? P.marca[0], P.marca[0], 0.5), z: mix(P.caiu?.z ?? P.marca[1], P.marca[1], 0.5)} : {x: P.marca[0] + (P.l === "h" ? 1 : -1) * (uP < 7.6 ? 1.8 : 1.1), z: P.marca[1] + praCa} : cobra ? {x: c!.bola![0] + Math.min(longe < 36 ? 4.4 : 2.6, meia() * 0.45) * f, z: c!.bola![1]} : vai ? c!.o : parou ? {x: c!.o.x + c!.lado * c!.longe / 2, z: c!.cai ? mix(c!.o.z, c!.cai.z, 0.3) : c!.o.z} : deQuem ? {x: deQuem.x + deQuem.vx * 2 / SEGUE, z: deQuem.z + deQuem.vz * 2 / SEGUE_Z} : festa ? {x: festa.p.l === "h" ? W - 3 : 3, z: mix(MEIO, jogo.bola.z, 0.6)} :
         // no escanteio, o canto e a área; no lateral, a linha
         para?.tipo === "esc" ? {x: para.x - (para.l === "h" ? 1 : -1) * meia() * 0.3, z: mix(para.z, MEIO, 0.12)} : para?.tipo === "lat" ? {x: mix(jogo.bola.x, foco, 0.25), z: jogo.bola.z} : null, ap = !parou && jogo.perigo && !(P && uP < 7.6) ? 1 : 0, aa = parou ? 0 : P && uP >= 3.3 ? 0.4 : lim((jogo.vai - 18) / 18), l = meia(), alem = 3 + 2 * beira + 5 * suave((Math.abs(jogo.bola.x - W / 2) - 38) / 11), dentro = (x: number) => lim(x, l - alem, W - l + alem), naBeira = (z: number) => suave((z - MEIO - 17) / 10);
-    if (corte) { lado = f * 2; foco = mira = dentro(fixo?.x ?? jogo.bola.x + lado); focoZ = miraZ = fixo?.z ?? jogo.bola.z; vf = vz = vPerto = vAbre = vZoom = vBeira = vBaixa = abre = zoom = baixa = 0; perto = ap; beira = naBeira(jogo.bola.z); return; }
+    if (corte) { lado = f * 2; foco = mira = dentro(fixo?.x ?? jogo.bola.x + lado); focoZ = miraZ = T(fixo?.z ?? jogo.bola.z); vf = vz = vPerto = vAbre = vZoom = vBeira = vBaixa = abre = zoom = baixa = 0; perto = ap; beira = naBeira(T(jogo.bola.z)); return; }
     lado += (f * (jogo.perigo ? 3.2 : 2) - lado) * (1 - Math.exp(-dt * 0.8));
-    if (fixo) { mira = fixo.x; miraZ = fixo.z; } else { const sai = jogo.saindo; mira = puxa(mira, jogo.preve(2 / SEGUE)[0] + (sai ? 0 : lado), sai ? 1 : FOLGA); miraZ = puxa(miraZ, jogo.preve(2 / SEGUE_Z)[1], sai ? 0.5 : FOLGA_Z); }
+    if (fixo) { mira = fixo.x; miraZ = T(fixo.z); } else { const sai = jogo.saindo; mira = puxa(mira, jogo.preve(2 / SEGUE)[0] + (sai ? 0 : lado), sai ? 1 : FOLGA); miraZ = puxa(miraZ, T(jogo.preve(2 / SEGUE_Z)[1]), sai ? 0.5 : FOLGA_Z); }
     const az = P ? uP < 3.3 ? 0.42 : 0 : vai ? 0.45 : parou ? 1 : cobra ? longe < 36 ? 0.12 : 0.4 : festa ? deQuem ? mix(0.55, 0.8, suave((festa.u - 0.5) / 1.7)) : 0.3 : noLance && ap ? 0.16 : 0;
-    const ab = Math.max(naBeira(jogo.preve(0.4)[1]), para?.tipo === "esc" ? naBeira(para.z) : 0);
+    const ab = Math.max(naBeira(T(jogo.preve(0.4)[1])), para?.tipo === "esc" ? naBeira(T(para.z)) : 0);
     for (let r = dt; r > 0; r -= 0.02) { const h = Math.min(0.02, r); [beira, vBeira] = mola(beira, vBeira, ab, h, 3.2); [foco, vf] = mola(foco, vf, dentro(mira), h, SEGUE, ARRANQUE); [focoZ, vz] = mola(focoZ, vz, miraZ, h, SEGUE_Z, ARRANQUE); [perto, vPerto] = mola(perto, vPerto, ap, h, 2); [abre, vAbre] = mola(abre, vAbre, aa, h, aa > abre ? 2.2 : 1.6); [zoom, vZoom] = mola(zoom, vZoom, az, h, parou && !vai ? 3 : 2.6); [baixa, vBaixa] = mola(baixa, vBaixa, +!!deQuem, h, 2.2); }
   };
   /** de quem é o nome embaixo dos pés: no pênalti, quem caiu e, depois, quem vai bater; num cartão, quem o levou e, depois, quem vai bater a falta; senão, quem está com a bola */
@@ -311,8 +314,8 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     if (leve) sol.shadow.needsUpdate = vez = !vez;
     if (troca) return desenhaTroca(troca.c); if (repetindo && jogo.peca) return desenhaReplay(jogo.peca);
     const dist = recuo(), alt = inclina(), z = olhaZ();
-    camera.position.set(mix(W / 2, foco, mix(0.8, 0.97, zoom)), Math.sin(alt) * dist, z + Math.cos(alt) * dist); camera.lookAt(foco, 0.5 + 0.7 * baixa, z); camera.updateMatrixWorld();
-    sol.target.position.set(foco, 0, z); sol.position.set(foco - 34, 72, z + 40);
+    camera.position.set(mix(W / 2, foco, mix(0.8, 0.97, zoom)), Math.sin(alt) * dist, T(z + Math.cos(alt) * dist)); camera.lookAt(foco, 0.5 + 0.7 * baixa, T(z)); camera.updateMatrixWorld();
+    sol.target.position.set(foco, 0, T(z)); sol.position.set(foco - 34 * praCa, 72, T(z + 40));
     const b = jogo.bola, ax = b.x - antes.x, az = b.z - antes.z, anda = Math.hypot(ax, az); if (anda > 1e-4 && anda < 2.5) bola.quaternion.premultiply(q1.setFromAxisAngle(eixo.set(az / anda, 0, -ax / anda), Math.min(0.9, anda / RB))); antes.x = b.x; antes.z = b.z;
     bola.visible = true; radar.grupo.visible = !(jogo.penalti && !jogo.noLance?.foi && jogo.tempo - jogo.penalti.t > 7.6); bola.position.set(b.x, b.y, b.z); quarto.raiz.visible = placa.visible = false;
     if (jogo.saiu.size) voltam(); balanca(); for (const g of jogo.gente.values()) veste(g);
@@ -327,12 +330,14 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const desenhaTroca = (c: CenaDaTroca) => {
     // a faixa de baixo do quadro fica para a tarja com os nomes, uma linha por troca
     const n = c.pares.length, k = c.tempo / c.dur, dist = (9.2 + (n - 1) * 0.93) * E, baixa = (0.25 + (n - 1) * 0.17) * E, x = BEIRA + (0.8 + (n - 1) * 0.31 + mix(-0.22, 0.22, k)) * E;
-    camera.position.set(x - 0.7 * E, 1.9 * E - baixa * 0.4, dist); camera.lookAt(x, 0.96 * E - baixa, -0.22 * E); camera.updateMatrixWorld(); sol.target.position.set(x, 0, 0); sol.position.set(x - 34, 72, 40);
+    camera.position.set(TX(x - 0.7 * E), 1.9 * E - baixa * 0.4, T(dist)); camera.lookAt(TX(x), 0.96 * E - baixa, T(-0.22 * E)); camera.updateMatrixWorld(); sol.target.position.set(TX(x), 0, T(0)); sol.position.set(TX(x - 34), 72, T(40));
+    // (a cena dela tem os bancos em z = 0: depois do intervalo, ela gira com o estádio)
+    const meia = virado ? Math.PI : 0, daqui = ([x, y, z]: P3): P3 => [TX(x), y, T(z)];
     // só quem está na troca aparece: a câmera está no meio do campo, e os outros ficariam na frente dela
     for (const o of corpos.values()) { o.j.raiz.visible = false; if (o.sinal) o.sinal.visible = false; } arb.j.raiz.visible = bola.visible = anel.visible = radar.grupo.visible = naMao.visible = false;
-    for (const p of c.pares) for (const g of [p.sai, p.entra]) { const [m, f] = g.mao; ponhaCorpo(corpo(g.id, g.l, g.gol).j, g.x, g.z, g.dir, g.postura, undefined, f ? {E: [m, 0], D: [m, f], bola: 0} : undefined, g.alt); }
-    const [i, sobe] = c.placa(), y = (QUARTO.placa - (1 - sobe) * 0.9) * E, zp = QUARTO.z + 0.24 * E; placa.visible = true; placa.position.set(QUARTO.x, y, zp); placa.rotation.set(-0.06, 0.08, 0); (placa.material as MeshBasicMaterial).map = numeros[i];
-    ponhaCorpo(quarto, QUARTO.x, QUARTO.z, 0.08, erguendo(sobe), undefined, {E: [[QUARTO.x + 0.45 * E, y - 0.22 * E, zp - 0.02], 1], D: [[QUARTO.x - 0.45 * E, y - 0.22 * E, zp - 0.02], 1], bola: 0});
+    for (const p of c.pares) for (const g of [p.sai, p.entra]) { const [mao, f] = g.mao, m = daqui(mao); ponhaCorpo(corpo(g.id, g.l, g.gol).j, TX(g.x), T(g.z), g.dir + meia, g.postura, undefined, f ? {E: [m, 0], D: [m, f], bola: 0} : undefined, g.alt); }
+    const [i, sobe] = c.placa(), y = (QUARTO.placa - (1 - sobe) * 0.9) * E, zp = QUARTO.z + 0.24 * E; placa.visible = true; placa.position.set(TX(QUARTO.x), y, T(zp)); placa.rotation.set(-0.06, 0.08 + meia, 0, "YXZ"); (placa.material as MeshBasicMaterial).map = numeros[i];
+    ponhaCorpo(quarto, TX(QUARTO.x), T(QUARTO.z), 0.08 + meia, erguendo(sobe), undefined, {E: [daqui([QUARTO.x + 0.45 * E, y - 0.22 * E, zp - 0.02]), 1], D: [daqui([QUARTO.x - 0.45 * E, y - 0.22 * E, zp - 0.02]), 1], bola: 0});
   };
   const fimDaTroca = () => {
     if (!troca) return; const {pares} = troca.c; troca = null; for (const p of pares) if (!jogo.gente.has(p.sai.id)) corpos.get(p.sai.id)?.solta();
@@ -345,11 +350,12 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   return {cena, camera, jogo, repete, corpo: id => corpos.get(id)?.j ?? null,
     get trocando() { return !!troca; },
     jogada(q, corte) {
-      fimDaTroca(); if (repetindo) repete(null); const c = corte || !jogo.lance, {foram} = jogo.quadro(q, c);
+      fimDaTroca(); if (repetindo) repete(null); const virou = !!q.virado !== virado, c = corte || !jogo.lance || virou, {foram} = jogo.quadro(q, c);
       // quem não está mais no jogo: no corte, some; senão, sai andando
       for (const g of foram) { const b = corpos.get(g.id); if (!b || jogo.gente.has(g.id)) continue; if (c) b.solta(); else { semSinal(b); indo.push({c: b, x: g.x, z: g.z, dir: g.dir, vx: g.vx, vz: g.vz, e: g.e, passos: g.passos}); } }
+      if (virou) { virado = !virado; praCa = virado ? -1 : 1; arena.grupo.rotation.y = virado ? Math.PI : 0; arena.grupo.position.set(TX(0), 0, T(0)); radar.gira(virado); }
       if (c) { noRadar.clear(); while (indo.length) indo.pop()!.c.solta(); for (const m of [arb.mem, ...[...corpos.values()].map(b => b.mem)]) Object.assign(m, criarMemoria());  // e ninguém traz o gesto de antes
-        arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = lim(jogo.bola.z + 8, 8, H - 8); arb.vx = arb.vz = arb.gira = 0; arb.passos.nova = true; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
+        arb.x = lim(jogo.bola.x - 7, 12, W - 12); arb.z = lim(jogo.bola.z + 8 * praCa, 8, H - 8); arb.vx = arb.vz = arb.gira = 0; arb.passos.nova = true; segue(0, true); antes.x = jogo.bola.x; antes.z = jogo.bola.z; } desenha();
     },
     troca(l, dur) {
       fimDaTroca(); if (!l.length) return desenha(); for (const d of l) { const i = indo.findIndex(g => g.c.id === d.sai.id); if (i >= 0) indo.splice(i, 1); }
@@ -372,7 +378,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     },
     nome() {
       const g = troca || repetindo ? null : emFoco(); if (!g) return null;
-      v.set(g.x, 0, g.z + 0.75).project(camera); return Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.98 ? null : {id: g.id, x: v.x / 2 + 0.5, y: 0.5 - v.y / 2};
+      v.set(g.x, 0, g.z + 0.75 * praCa).project(camera); return Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.98 ? null : {id: g.id, x: v.x / 2 + 0.5, y: 0.5 - v.y / 2};
     },
     livrar() { for (const c of [...corpos.values()]) c.solta(); for (const g of indo) g.c.solta(); indo.length = 0; for (const t of numeros) t.dispose(); for (const l of livres) l.dispose(); sol.shadow.map?.dispose(); }
   };

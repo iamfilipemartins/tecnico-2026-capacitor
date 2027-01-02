@@ -133,6 +133,21 @@ describe("o campinho em 3D", () => {
     const c = abre(), ds = [dupla("a", 107, 171)], q = quadro(9, 7); c.jogada(q, true); c.jogada(comTroca(q, ds), false); c.troca(ds, 3.1); SEGUNDOS(c, 0.5); c.troca([], 0);
     expect(c.trocando).toBe(false); expect(vistos(c).length).toBe(22 + 1); expect(c.nome()).not.toBe(null); c.livrar();
   });
+  test("no 2º tempo, os times trocam de lado: a câmera, a luz, os bancos, o radar e a substituição acompanham, e as posições não mudam", () => {
+    const c = abre(), v = new Vector3(), na = (x, y, z) => { v.set(x, y, z).project(c.camera); return [v.x, v.y]; }, sol = c.cena.children.find(o => o.isDirectionalLight), q = quadro(3, 7), ver = () => {
+      const b = bola(c), [x0, y0] = na(b.x, 0, b.z), g = corpos(c).find(o => o.visible), radar = c.camera.children[0].children[1], m = new Vector3(20, 0, 10).applyMatrix4(c.cena.children.find(o => o.type === "Group" && o.children.length > 8).matrixWorld);
+      return {bola: [b.x, b.z], tela: [x0, y0], atacaPraDireita: na(b.x + 5, 0, b.z)[0] > x0, luz: [sol.position.x - sol.target.position.x, sol.position.z - sol.target.position.z], de: c.camera.position.z, arena: [m.x, m.z], radar: radar.rotation.z, g: !!g}; };
+    c.jogada(q, true); c.cena.updateMatrixWorld(true); const um = ver(); c.jogada({...quadro(4, 7), virado: true}, false); c.jogada({...q, lance: "t9", virado: true}, true); c.cena.updateMatrixWorld(true); const dois = ver();
+    expect(um.atacaPraDireita).toBe(true); expect(dois.atacaPraDireita).toBe(false); expect(dois.bola).toEqual(um.bola); expect(um.de).toBeGreaterThan(H / 2); expect(dois.de).toBeLessThan(H / 2);
+    // (o que se vê é o mesmo estádio, com a mesma luz: só os times giraram meia-volta)
+    expect(dois.luz[0]).toBeCloseTo(-um.luz[0], 3); expect(dois.luz[1]).toBeCloseTo(-um.luz[1], 3); expect(dois.arena[0]).toBeCloseTo(W - um.arena[0], 3); expect(dois.arena[1]).toBeCloseTo(H - um.arena[1], 3); expect([um.radar, dois.radar]).toEqual([0, Math.PI]);
+    // com a bola andando, a câmera a acompanha do mesmo jeito
+    for (let k = 0; k < 600; k++) { c.passo(DT); const b = bola(c), [x, y] = na(b.x, b.y, b.z); expect(Math.max(Math.abs(x), Math.abs(y)), `a bola na tela, ${k}`).toBeLessThan(1); }
+    // a substituição, na lateral dos bancos: os dois e a placa de frente, na tela
+    const d = dupla("h", 9, 77); c.jogada({...comTroca(q, [d]), lance: "t9", virado: true}, false); c.troca([d], 2); for (let k = 0; k < 60; k++) c.passo(DT); c.cena.updateMatrixWorld(true); const pl = placa(c), frente = new Vector3(0, 0, 1).transformDirection(pl.matrixWorld), l = vistos(c).filter(o => o.visible);
+    expect(pl.visible).toBe(true); expect(frente.dot(new Vector3().subVectors(c.camera.position, pl.position))).toBeGreaterThan(0); expect(pl.position.z).toBeGreaterThan(H); expect(l.length).toBe(3); for (const o of l) { const [x, y] = na(o.position.x, 1, o.position.z); expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThan(1); }
+    SEGUNDOS(c, 2); expect(c.jogo.gente.get(77).z, "quem entrou veio do banco").toBeGreaterThan(H / 2 - 6); c.livrar();
+  });
   test("o molde do preparo mostra o gol e a placa, para deixar prontos também os programas deles", () => {
     const c = campoDeMolde(1.5), v = new Vector3(W, 2, H / 2).project(c.camera); expect(Math.abs(v.x)).toBeLessThan(1); expect(Math.abs(v.y)).toBeLessThan(1); expect(placa(c).visible).toBe(true); c.livrar();
   });

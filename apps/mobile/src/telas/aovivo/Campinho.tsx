@@ -1,6 +1,6 @@
 // Campinho ao vivo no app: o campo inteiro, deitado, logo abaixo do estádio no placar, com os 22 nas camisas da partida e a
 // bola. Onde cada um está vem do motor (@jogo/motor/campo, quadroDoCampo: a posse, a pressão, a estratégia, os lances do
-// minuto e a saída de bola); aqui só se desenha. O mandante fica sempre à esquerda e o visitante à direita. Cada jogada dura
+// minuto e a saída de bola); aqui só se desenha. O mandante começa à esquerda, e os times trocam de lado no intervalo. Cada jogada dura
 // LANCE minutos do relógio: a cada jogada nova, os jogadores deslizam até o lugar novo e a bola vai até o pé de quem a
 // recebe, nesse mesmo tempo (no driver nativo). Em 4x e com movimento reduzido, eles pulam de um quadro para o outro.
 // Onde há 3D, a cena é a de Campo3D.tsx, e este desenho fica para quem não consegue. Numa substituição, o jogo para, uma
@@ -11,7 +11,7 @@ import {memo, useEffect, useMemo, useRef, useState, type ReactNode} from "react"
 import {Animated, Easing, Platform, Pressable, StyleSheet, Text, View} from "react-native";
 import Svg, {Circle, Path, Rect} from "react-native-svg";
 import {REPLAY_GOL} from "@jogo/motor/data/base";
-import {CAMPINHO, CASO_DE_CIMA, COBRA_DE_CIMA, LANCE, SAI_DE_CIMA, avisoDaDeixa, quadrosDaDeixa, quadroDepois, quadroDaCobranca, quadroDoExpulso, quadroDoCampo, quadroNoCaso, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
+import {CAMPINHO, CASO_DE_CIMA, COBRA_DE_CIMA, LANCE, SAI_DE_CIMA, avisoDaDeixa, comoSeVe, quadrosDaDeixa, quadroDepois, quadroDaCobranca, quadroDoExpulso, quadroDoCampo, quadroNoCaso, type NoCampo, type QuadroCampo} from "@jogo/motor/campo";
 import {MARCA as APITO, doCaso} from "@jogo/cena3d/trilha";
 import {COBRANCAS, EXPULSO, foiFalta, msPorMinuto, nomeDoCaso, ritmoDoCampo, type Caso, type Deixa, type Parada} from "@jogo/motor/aovivo";
 import {camisaNaCena} from "@jogo/motor/camisa";
@@ -129,7 +129,7 @@ const saindo = (c: Caso | null, agora: number) => !!c && c.cobra == null && c.sa
 interface PropsCampo extends PropsCampinho {aoAvisar: (d: Deixa, qual: BolaParada) => void}
 let falhou = false;  // o campinho em 3D não deu neste aparelho
 /** visto de cima, com quem levou o cartão embaixo: a tarja dele vai para o alto (e fica até a cobrança) */
-const noAlto = ({G, T, m, caso}: PropsCampinho) => !!caso && (!tem3D() || falhou) && caso.sai == null && quadroNoCaso(G, T, m, caso).jog.some(j => j.id === caso.id && j.y > 40);
+const noAlto = ({G, T, m, caso}: PropsCampinho) => !!caso && (!tem3D() || falhou) && caso.sai == null && comoSeVe(quadroNoCaso(G, T, m, caso)).jog.some(j => j.id === caso.id && j.y > 40);
 /** o campinho no minuto m, com a tarja da substituição ou o aviso da bola parada por cima (o toque pula o resto da substituição,
  *  do cartão ou da lesão, ou leva o lance à etapa seguinte) */
 export function Campinho(p: PropsCampinho) {
@@ -167,13 +167,13 @@ const TOQUE = [{som: "toque", vol: 0.2}] as const;
 const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parada, deixa, caso, cobra, indo, aoAvisar}: Omit<PropsCampo, "rola" | "agora" | "segura" | "lance"> & {/** quando a cobrança começou (null: ainda não) */ cobra: number | null; /** o expulso está deixando o campo */ indo: boolean}) {
   const [larg, setLarg] = useState(0), u = larg / LW;
   // o que já está desenhado: o minuto, a jogada, a escala, se ficou escondido desde então, a posição de cada um e da bola
-  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, cobra: null as number | null, indo: false, etapa: 0}).current;
+  const s = useRef({m: -1, lance: "", u: 0, escondido: false, jog: new Map<Id, Pos>(), bola: {x: new Animated.Value(0), y: new Animated.Value(0)}, virado: false, anim: null as Animated.CompositeAnimation | null, parada: null as Parada | null, deixa: null as Deixa | null, caso: null as Caso | null, cobra: null as number | null, indo: false, etapa: 0}).current;
   // numa substituição, o quadro do mesmo minuto muda (quem entrou no lugar de quem saiu); na deixa, a bola vai até o começo da cena;
   // e, na volta de uma cena, ela está com quem a cena mostrou
   // numa deixa em etapas (antes de um escanteio, de um lateral ou de um pênalti), cada uma começa quando a anterior acaba
   const [feita, setFeita] = useState<{d: Deixa; n: number} | null>(null), etapa = deixa && feita?.d === deixa ? feita.n : 0, etapas = useMemo(() => deixa ? quadrosDaDeixa(quadroDoCampo(G, T, m), deixa.inicio) : null, [G, T, m, deixa]);
   useEffect(() => { if (!deixa || !etapas || etapas.length <= etapa + 1) return; const k = setTimeout(() => setFeita({d: deixa, n: etapa + 1}), deixa.dur * etapas[etapa].parte); return () => clearTimeout(k); }, [deixa, etapas, etapa]);
-  const q = useMemo(() => etapas ? etapas[etapa].q : caso ? cobra != null ? quadroDaCobranca(quadroNoCaso(G, T, m, caso), caso) : indo ? quadroDoExpulso(quadroNoCaso(G, T, m, caso), caso) : quadroNoCaso(G, T, m, caso) : s.escondido && !esconder ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m), [G, T, m, parada, etapas, etapa, caso, cobra, indo, esconder]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const q = useMemo(() => comoSeVe(etapas ? etapas[etapa].q : caso ? cobra != null ? quadroDaCobranca(quadroNoCaso(G, T, m, caso), caso) : indo ? quadroDoExpulso(quadroNoCaso(G, T, m, caso), caso) : quadroNoCaso(G, T, m, caso) : s.escondido && !esconder ? quadroDepois(G, T, m) : quadroDoCampo(G, T, m)), [G, T, m, parada, etapas, etapa, caso, cobra, indo, esconder]);  // eslint-disable-line react-hooks/exhaustive-deps
   const cores = useMemo(() => ({h: coresDaCena(P, "h"), a: coresDaCena(P, "a")}), [P]);
   const px = (x: number) => (x + MOLDURA) * u;
   // quem chegou agora já aparece no lugar dele; numa substituição, vem da lateral
@@ -199,7 +199,8 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
       s.lance = q.lance;
     };
     // o deslize dura a jogada inteira; parado em 4x, com movimento reduzido, no primeiro quadro e quando a tela muda de tamanho
-    const parado = s.m < 0 || s.u !== u || (G.vel || 1) >= 4 || !!vv.semReplay, ms = LANCE * msPorMinuto(G);
+    // (no intervalo, os times trocam de lado: ninguém atravessa o campo)
+    const virou = !!q.virado !== s.virado; s.virado = !!q.virado; const parado = virou || s.m < 0 || s.u !== u || (G.vel || 1) >= 4 || !!vv.semReplay, ms = LANCE * msPorMinuto(G);
     // a jogada que sai do meio depois de uma saída de bola começa na saída, mesmo se ela não chegou a ser desenhada (o
     // relógio andou logo depois da cena do gol, com o campinho escondido): a saída aparece na hora e a bola sai dela
     const k = q.lance[0] === "p" ? +q.lance.slice(1) - 1 : -1;
@@ -207,7 +208,7 @@ const CampinhoDeCima = memo(function CampinhoDeCima({G, P, T, m, esconder, parad
     // um cartão ou uma lesão: os dois e a bola se encontram, e é aí que o jogo para
     // depois do cartão, o expulso vai até a lateral, e cada um, para o lugar dele na cobrança
     else if (caso) { if (novoCaso || bate || sai || s.lance !== q.lance || s.u !== u) aplicar(q, sai ? SAI_DE_CIMA * 0.9 / ritmoDoCampo(G) : bate ? COBRA_DE_CIMA * 0.6 / ritmoDoCampo(G) : novoCaso ? CASO_DE_CIMA / ritmoDoCampo(G) : 0); }
-    else if (!parado && k >= 0 && s.lance !== q.lance && s.lance !== `s${k}`) { aplicar(quadroDoCampo(G, P, k), 0); aplicar(q, ms); somDoJogo(TOQUE); }
+    else if (!parado && k >= 0 && s.lance !== q.lance && s.lance !== `s${k}`) { aplicar(comoSeVe(quadroDoCampo(G, P, k)), 0); aplicar(q, ms); somDoJogo(TOQUE); }
     // numa jogada nova, cada um vai para o lugar novo; depois de escondido, já aparece nele
     else if (s.lance !== q.lance || s.u !== u) { if (s.lance !== q.lance && !parado && !s.escondido) somDoJogo(TOQUE); aplicar(q, parado || s.escondido ? 0 : ms); }  // a bola sai do pé de alguém
     mudaPerigo(q.ataque);

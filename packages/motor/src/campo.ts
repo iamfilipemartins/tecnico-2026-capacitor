@@ -34,7 +34,12 @@ export interface QuadroCampo {
   /** a jogada deste quadro: a mesma nos minutos de uma jogada (LANCE minutos), única num minuto de gol ou chance. A tela
    *  só move os jogadores e a bola quando ela muda */
   lance: string;
+  /** os times já trocaram de lado (do intervalo em diante). As posições não mudam: o mandante ataca sempre para x = 100, e quem
+   *  desenha gira o campo (comoSeVe; em 3D, a câmera) */
+  virado?: boolean;
 }
+/** o quadro como ele aparece na tela, visto de cima: depois do intervalo, com os times no outro lado */
+export const comoSeVe = (q: QuadroCampo): QuadroCampo => !q.virado ? q : {...q, jog: q.jog.map(j => ({...j, x: arred(CAMPINHO.larg - j.x), y: arred(CAMPINHO.alt - j.y)})), bola: {...q.bola, x: arred(CAMPINHO.larg - q.bola.x), y: arred(CAMPINHO.alt - q.bola.y)}};
 
 /** o que a cena em 3D recebe: o quadro e o que ela precisa para fazer as jogadas entre um quadro e outro */
 export interface QuadroVivo extends QuadroCampo {
@@ -170,7 +175,8 @@ function quadroDaSaida(G: Jogo, P: Partida, m: number, l: Lado): QuadroCampo {
 
 /** o campinho no minuto m do seu jogo (o minuto que acabou de passar). No minuto de saída de bola (o 0, o 45 e um minuto
  *  com gol), a saída; nos dois minutos seguintes, a bola é de quem deu a saída */
-export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo {
+export function quadroDoCampo(G: Jogo, P: Partida, m: number): QuadroCampo { const q = quadroDoMinuto(G, P, m); return m >= 45 ? {...q, virado: true} : q; }
+function quadroDoMinuto(G: Jogo, P: Partida, m: number): QuadroCampo {
   const saida = saidaDeBola(P, m); if (saida) return quadroDaSaida(G, P, m, saida);
   // os sorteios valem para a jogada inteira (LANCE minutos); um gol ou uma chance tem a sua, e a jogada que sai do meio
   // depois de uma saída de bola também
@@ -324,7 +330,7 @@ export function quadroNoCaso(G: Jogo, T: Partida, m: number, c: {id: Id; jeito: 
   return {...q, jog: quadroDoCampo(G, T, m).jog.map(j => { const e = era.get(j.id); return j.marca === "vm" && j.id !== c.id ? {...j, y: FORA_DE_CIMA} : e ? {...j, x: e.x, y: e.y} : j; })};
 }
 /** o expulso deixa o campo, no campo visto de cima (q: o quadro do caso): ele vai até o lado de fora da lateral dos bancos */
-export const quadroDoExpulso = (q: QuadroCampo, c: {id: Id}): QuadroCampo => ({...q, jog: q.jog.map(j => j.id === c.id ? {...j, x: arred(j.x + entre((50 - j.x) * 0.3, -8, 8)), y: FORA_DE_CIMA, marca: "vm"} : j), lance: `${q.lance} saida`});
+export const quadroDoExpulso = (q: QuadroCampo, c: {id: Id}): QuadroCampo => ({...q, jog: q.jog.map(j => j.id === c.id ? {...j, x: arred(j.x + entre((50 - j.x) * 0.3, -8, 8)), y: q.virado ? CAMPINHO.alt - FORA_DE_CIMA : FORA_DE_CIMA, marca: "vm"} : j), lance: `${q.lance} saida`});
 /** a cobrança de depois do cartão, no campo visto de cima (q: o quadro do caso): a bola parada, quem vai bater atrás dela e os
  *  adversários a 9,15 m, na barreira se o gol está perto */
 export function quadroDaCobranca(q: QuadroCampo, c: {id: Id; volta: Volta | null}): QuadroCampo {

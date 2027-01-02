@@ -54,7 +54,7 @@ export interface Atleta {
   queda: (Queda & {bola?: Contato}) | null;
   /** num drible: a parte dele, e desde quando o drible foi interrompido, se foi */
   drible: (NoDrible & {fim?: number}) | null;
-  /** expulso, a caminho de fora do campo: por qual lateral (a de baixo, na tela?), em que altura dela, e em que velocidade */
+  /** expulso, a caminho de fora do campo: por qual lateral (a de z = 64?), em que altura dela, e em que velocidade */
   embora?: {baixo: boolean; x: number; v: number};
 }
 type Tipo = "passe" | "lanca" | "cruza" | "chute" | "bote" | "rebote" | "tiro";
@@ -143,6 +143,8 @@ const naAreaDe = (l: Lado, x: number, z: number, folga = 0) => avanco(l, x) < CA
 export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: boolean | "dentro") => number = () => 0, altura: (id: Id) => number = id => aparenciaDe(id).altura, poupa = false, memoria: (id: Id) => Memoria | null = () => null) {
   const E = M.corpo, RB = M.bola, gente = new Map<Id, Atleta>(), bola = {x: W / 2, y: RB, z: MEIO};
   const contas: Contas = {passes: 0, certos: 0, cortes: 0, botes: 0, dribles: 0, chutes: 0, defesas: 0, cruzamentos: 0, lancamentos: 0, laterais: 0, escanteios: 0, faltas: 0, saidas: 0};
+  /** depois do intervalo, os bancos e a câmera estão do outro lado do campo (as posições e o lado do ataque não mudam) */
+  let trocou = false;
   let t = 0, posse: Lado = "h", desde = 0, /* quantos do time já a receberam, na posse que começou em toquesDe */ toques = 0, toquesDe = 0, /* quanto tempo o mandante ficou com a bola além do que o motor diz */ sobra = 0, quer: Lado = "h", sugerido: Id | null = null, fase: Fase | null = null, ultimo: Atleta | null = null, lance = "", leva: Leva | null = null, caso: Caso | null = null, /* a bola ainda não saiu do meio-campo; quem deu a saída; e, por via das dúvidas, até quando */ meio = false, deu: Atleta | null = null, meioAte = 0, bvx = 0, bvz = 0, /* o lance a caminho (ou na tela), se ele já acabou, se está preparado e se quem o começa espera por alguém */ peca: Lance | null = null, feito = false, arrumou = false, espera = false, /* da falta na área até o pênalti acabar */ pen: Penalti | null = null, vistos: Record<Lado, [number, number]> | null = null;
   // o chute que o motor contou e ainda não foi mostrado: no gol (true) ou para fora; e desde quando o time está atrás dele
   const chute: Record<Lado, boolean | null> = {h: null, a: null}; let ataque = 0, marcador: Atleta | null = null;
@@ -715,7 +717,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
    *  ela. Com o cartão ainda no alto, ele espera */
   const deixaOCampo = (g: Atleta) => {
     const c = caso?.o === g && caso.parou != null ? caso : null; if (c && (g.queda || t - c.parou! < c.cartao + 0.7)) { g.ax = g.x + g.vx * 0.2; g.az = g.z + g.vz * 0.2; g.rapido = 1.6; return; }
-    const e = g.embora ??= {baixo: g.z > MEIO + 3, x: g.x + lim((W / 2 - g.x) * 0.25, -5, 5), v: lim((g.z > MEIO + 3 ? H - g.z : g.z) / 3.7, 3.6, 6.2)}, fora = e.baixo ? g.z - H : -g.z;
+    const baixo = g.z > MEIO + (trocou ? -3 : 3), e = g.embora ??= {baixo, x: g.x + lim((W / 2 - g.x) * 0.25, -5, 5), v: lim((baixo ? H - g.z : g.z) / 3.7, 3.6, 6.2)}, fora = e.baixo ? g.z - H : -g.z;
     if (fora < 1) { g.ax = e.x; g.az = e.baixo ? H + 5 : -5; g.rapido = e.v; } else { g.ax = W / 2 + 3; g.az = e.baixo ? H + 2.2 : -2.2; g.rapido = 3; }
     if (c && c.livre == null && fora > 0.5) c.livre = t;
   };
@@ -1515,8 +1517,8 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
       }
       // enquanto o cartão está na tela, ninguém chega perto deles nem fica entre eles e a câmera
       if (mostra) {
-        const dx = g.ax - c.o.x, dz = g.az - c.o.z, d = Math.hypot(dx, dz) || 1, ex = g.x - c.o.x, espera = g === c.bate ? 2.2 : Math.min(RODA, 3.4); if (d < espera) { g.ax = c.o.x + dx / d * espera; g.az = c.o.z + dz / d * espera; }
-        if (((g.az > c.o.z + 0.5 && g.az < c.o.z + 14 && Math.abs(g.ax - c.o.x) < 5) || (g.z > c.o.z + 0.5 && g.z < c.o.z + 14 && Math.abs(ex) < 6.5))) { g.ax = c.o.x + (ex >= 0 ? 7.5 : -7.5); g.rapido = Math.max(g.rapido, 3.6); }
+        const dx = g.ax - c.o.x, dz = g.az - c.o.z, d = Math.hypot(dx, dz) || 1, ex = g.x - c.o.x, naFrente = (z: number) => { const u = (z - c.o.z) * (trocou ? -1 : 1); return u > 0.5 && u < 14; }, espera = g === c.bate ? 2.2 : Math.min(RODA, 3.4); if (d < espera) { g.ax = c.o.x + dx / d * espera; g.az = c.o.z + dz / d * espera; }
+        if ((naFrente(g.az) && Math.abs(g.ax - c.o.x) < 5) || (naFrente(g.z) && Math.abs(ex) < 6.5)) { g.ax = c.o.x + (ex >= 0 ? 7.5 : -7.5); g.rapido = Math.max(g.rapido, 3.6); }
       }
     }
   };
@@ -1604,11 +1606,12 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
   };
   /** o quadro do motor. corte: todos já aparecem no lugar */
   const quadro = (q: QuadroVivo, corte: boolean) => {
+    trocou = !!q.virado;
     const vem = new Set<Id>(), novos: Atleta[] = [], foram: Atleta[] = [];
     for (const n of q.jog) {
       vem.add(n.id); let g = gente.get(n.id); const tt = q.tatica[n.id] ?? {com: [n.x, n.y] as [number, number], sem: [n.x, n.y] as [number, number]};
       if (g && (g.s === "G") !== (n.s === "G")) { foram.push(g); gente.delete(n.id); const {x, z} = g; g = undefined; novos.push(entra(n, x, z)); g = gente.get(n.id)!; }
-      if (!g) { g = corte ? entra(n, n.x, n.y) : entra(n, W / 2 + (novos.length + 1) * 1.2, 0.8); novos.push(g); }
+      if (!g) { g = corte ? entra(n, n.x, n.y) : entra(n, W / 2 + (novos.length + 1) * (trocou ? -1.2 : 1.2), trocou ? H - 0.8 : 0.8); novos.push(g); }
       g.s = n.s; g.marca = n.marca ?? ""; g.com = tt.com; g.sem = tt.sem;
       if (corte) { g.x = g.ax = n.x; g.z = g.az = n.y; g.vx = g.vz = g.px = g.pz = 0; g.gira = 0; g.acao = null; g.toque = null; g.queda = null; g.drible = null; g.embora = undefined; solta(g); g.passos.nova = true; g.arranca = 0; g.dir = Math.atan2(frente(n.l), 0); }
     }
@@ -1657,7 +1660,7 @@ export function criarJogo(M: Medidas, longe: (x: number, z: number, exato?: bool
     /** a bola parada no meio do jogo (null: nenhuma) */
     get parada(): Readonly<Parada> | null { return parada; },
     /** a deixa (null: nenhuma): a cena já pode abrir? Na bola parada, qual é, quando já dá para dizer */
-    get deixa(): {pronta: boolean; aviso: Inicio["parada"]} | null { return !leva || caso ? null : {pronta: !pen && leva.pronta != null && (!leva.i.parada || t - leva.pronta > 0.4), aviso: leva.pronta != null ? leva.i.parada : !leva.i.falta && leva.ate - t < (leva.sai ? 0.2 : 0.55) ? leva.i.parada : null}; },
+    get deixa(): {pronta: boolean; aviso: Inicio["parada"]} | null { return aguarda ? {pronta: false, aviso: null} : !leva || caso ? null : {pronta: !pen && leva.pronta != null && (!leva.i.parada || t - leva.pronta > 0.4), aviso: leva.pronta != null ? leva.i.parada : !leva.i.falta && leva.ate - t < (leva.sai ? 0.2 : 0.55) ? leva.i.parada : null}; },
     /** antes de um escanteio ou de um lateral: quem desviou a bola, como e onde (null: ainda não) */
     get desvio(): Leva["desvio"] { return leva?.desvio && t >= leva.desvio.t ? leva.desvio : null; },
     /** o ritmo da jogada, na deixa: 1, ou um pouco mais quando a bola tem muito campo pela frente */

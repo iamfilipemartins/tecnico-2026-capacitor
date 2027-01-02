@@ -161,6 +161,8 @@ export function criarRadar(larg: number, vagas = 50) {
   const gF = fundo.geometria(), mF = new MeshBasicMaterial({vertexColors: true, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false}), mP = new MeshBasicMaterial({vertexColors: true, transparent: true, depthTest: false, depthWrite: false});
   const a = new Mesh(gF, mF), b = new Mesh(pontos, mP); a.renderOrder = 20; b.renderOrder = 21; a.frustumCulled = b.frustumCulled = false; grupo.add(a, b);
   return {grupo, alt: (H + 6) * e,
+    /** os times trocaram de lado: os pontos giram meia-volta */
+    gira(virado: boolean) { b.rotation.z = virado ? Math.PI : 0; },
     mostra(l: readonly NoRadar[]) {
       const p = pos.array as Float32Array, c = cor.array as Float32Array, n = Math.min(l.length, vagas); p.fill(0, n * L * 9);
       for (let i = 0; i < n; i++) {
