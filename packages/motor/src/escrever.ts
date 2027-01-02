@@ -285,7 +285,7 @@ function* ideias(m: Mundo, ops: readonly Opcao[]): Generator<void, Ideia[]> {
 const vistas: string[] = [];
 /** a jogada passou no campinho */
 export const jogadaVista = (jogada: string): void => { vistas.push(jogada); if (vistas.length > 36) vistas.shift(); };
-const jeito = (jogada: string) => jogada.split(":", 2).join(":"), repete = (jogada: string): number => { let n = 0; vistas.forEach((v, j) => { const r = 0.9 ** (vistas.length - 1 - j); if (v === jogada) n += 0.08 + 0.8 * r; else if (jeito(v) === jeito(jogada)) n += 0.02 + 0.16 * r; }); return n; };
+const jeito = (jogada: string) => jogada.split(":", 2).join(":"), repete = (jogada: string): number => { let n = 0; vistas.forEach((v, j) => { const r = 0.9 ** (vistas.length - 1 - j); if (v === jogada) n += 0.16 + 1.1 * r; else if (jeito(v) === jeito(jogada)) n += 0.03 + 0.2 * r; }); return n; };
 /** quantas jogadas ele monta inteiras, para escolher, e a nota que já basta */
 const MONTA = 8, BASTA = 0.45;
 /** a cena; nota: para escolher entre elas (conta o que já se viu); vale: o quanto ela é forçada */

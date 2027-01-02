@@ -696,7 +696,7 @@ tr.adv td{background:color-mix(in srgb,#e0b000 16%,transparent)}
 .orep{display:flex;flex-direction:column;gap:4px;margin:16px 0 6px;font-size:14px;font-weight:600;color:var(--muted)}
 .orep select{min-height:44px;max-width:320px;font-size:15px;font-weight:400}
 
-/* campinho ao vivo: o campo inteiro abaixo do placar (o mandante à esquerda), os 22 nas camisas da partida e a bola; a cada
+/* campinho ao vivo: o campo inteiro abaixo do placar (o mandante à esquerda no 1º tempo; depois, à direita), os 22 nas camisas da partida e a bola; a cada
    jogada, os jogadores deslizam até o lugar novo e a bola vai ao pé de quem a recebe, no tempo da jogada (--cpT) */
 .cpv{margin:10px 0 2px;border-radius:14px;overflow:hidden;background:#0f3b25;box-shadow:0 2px 0 rgba(0,0,0,.14)}
 .cpv[hidden]{display:none}

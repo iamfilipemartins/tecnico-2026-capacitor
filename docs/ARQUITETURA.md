@@ -16,6 +16,9 @@ packages/motor/src/      @jogo/motor (TypeScript): sem DOM e sem plataforma; só
 ├─ narrador.ts           o narrador do seu jogo: textos, comentários de cada lance e o registro (P.narr), sem HTML de tela
 ├─ painel.ts             textos do cabeçalho e do botão principal fora do jogo ao vivo; força do clube na escolha
 ├─ consultas.ts          o que as telas (web e app) leem do jogo: agenda do clube, formatos, notas, potencial, capitão
+├─ campo.ts              onde está cada um no campinho a cada minuto, a posse, as saídas de bola e o campo visto de cima
+├─ replay.ts             o roteiro de um gol ou de uma chance: por onde andam todos e a bola, a partir da frase do narrador
+├─ escrever.ts           o lance escrito na hora: a jogada que cabe de onde cada um está no campinho agora
 ├─ rever.ts              os lances do seu jogo que se revêm depois do apito final, e a cena de cada um
 ├─ rotulos.ts            os textos em volta da cena de um lance: quem é o autor, os nomes, o rodapé e o grito
 ├─ camisa.ts             as camisas, iguais em todas as telas: cores, corte da gola, escudo, cor do número, e as formas em SVG
@@ -51,6 +54,7 @@ packages/cena3d/src/     @jogo/cena3d (TypeScript, three.js): o replay e o campi
 ├─ angulos.ts            a câmera do replay curto, conforme o gol: de lado, atrás de quem chuta ou atrás do gol
 ├─ palco.ts              o lance no campinho de quadro em quadro, igual na web e no app: o relógio, os sons, o grito, o replay curto e a transição
 ├─ jogadas.ts            o jogo do campinho, sem desenho: passes, lançamentos, cruzamentos, chutes, defesas, cortes e marcação
+├─ livre.ts              antes de um lance, a procura da jogada a cada toque, aos poucos (quem a escreve é escrever.ts, no motor)
 ├─ estilo.ts             o que muda no jeito de jogar com a estratégia do time (posse, retranca, ataque total)
 ├─ perda.ts              como se perde a bola com ela nos pés: o passe cortado, o errado, a bola aérea e o chutão (só a escolha)
 ├─ ideia.ts              a jogada que o time tenta: saída, tabela, ultrapassagem, virada, pivô e bola nas costas (quem corre e para onde)
@@ -127,7 +131,13 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   força de cada um. O que fica a cargo dele (passes, dribles, desarmes, laterais, escanteios e faltas comuns) tem de caber entre um minuto e
   outro, acabar com a bola do time que o motor manda e ceder a vez na hora de um gol ou de um cartão. Nada disso entra nas estatísticas nem
   no jogo salvo. Depois de um gol, a comemoração dura `LANCE_MS.festa` e dá lugar ao replay curto (`trechoDoGol`).
-  Antes de um lance, a deixa (`deixa` no motor, `levaAte` no campinho) leva a bola até onde ele começa: `duraDeixa(inicio)` diz quanto ela
+  **O lance nasce do jogo.** O motor diz quem marca, quem dá o passe e no que deu, e entrega um escritor (`escritorDoGol` e
+  `escritorDaChance`, em `escrever.ts`). O time segue jogando, à procura de quem participa do lance (`levaLivre`), e a cada toque de quem pode
+  começá-lo o escritor procura, entre as jogadas que combinam com o que aconteceu, a que sai mais natural de onde todos estão: quem passa, a
+  defesa, o goleiro e a linha do impedimento. As que já passaram há pouco perdem a vez (`repete`), e com o tempo valem as mais forçadas (`aceita`,
+  em `livre.ts`). Achada uma, `mudaJogada` troca a cena, o replay, o "rever" e a frase do narrador pelos dela; só isso vai para o jogo salvo
+  (`como`, opcional: a lista de frases e a posição nela). Sem 3D ou pulando a partida, vale a frase sorteada. Se nenhuma cabe a tempo, e na bola
+  parada, a deixa (`deixa` no motor, `levaAte` no campinho) leva a bola até onde o roteiro começa: `duraDeixa(inicio)` diz quanto ela
   dura, e o relógio espera um pouco mais se a bola vem de longe. A de um pênalti (`PENALTI_MS`) tem a falta dentro da área (`inicio.falta`),
   a área vazia e a cobrança. Numa bola pelo alto, quem recebe nunca muda a altura dela: se ele está longe, ela cai antes e quica
   (`lancamento.ts`). E todos se posicionam por onde ela vai cair (`aonde`, em `jogadas.ts`), para o time subir junto.
@@ -144,6 +154,16 @@ leem o TypeScript do motor direto, sem etapa de compilação.
   lance que começa longe o time sobe com mais passes (`maisUm`, `aoMeio`) em vez de um lançamento, o que custa cerca de um segundo a mais. Quem
   começa o lance recebe a bola quando os outros já estão chegando (`faltaPro`). Ninguém muda de velocidade de repente (`TRANCO`), e dois que se
   cruzam abrem caminho antes de encostar (`VE` e `DESVIA`). Os testes `bloco`, `goleiro`, `movimento` e `compasso` guardam os limites.
+- **As regras no campinho.** Na saída de bola, todos esperam o toque no próprio campo, com os adversários fora do círculo; no tiro de meta, fora da
+  área; na falta, a 9,15 m (a cobrança espera por eles, até o limite de `TEMPO`, em `parada.ts`). O impedimento é julgado quando a bola sai do pé, e
+  ninguém passa para quem está adiante da linha (`linha` e `impedido`, em `jogadas.ts`). O goleiro não usa as mãos fora da área nem num recuo. Um
+  lance anunciado durante uma falta espera a cobrança (`aguarda`). O teste `regras` confere tudo isso em partidas inteiras.
+- **O goleiro fora do gol.** A distância dele até a linha depende da bola (`adiantado`, em `goleiro.ts`): perto, colado; com ela no outro campo, quase
+  na entrada da área. Numa bola que ele alcança antes do atacante, ele sai e fica com ela, ou a afasta com o pé se está fora da área; cara a cara, ele
+  avança para fechar o ângulo (`fechaOAngulo`).
+- **Troca de lado.** As posições nunca mudam: o mandante ataca sempre para x = 100. Do intervalo em diante, `QuadroCampo.virado` diz que os times
+  trocaram, e quem desenha gira: em 3D, a câmera, o estádio e o radar (`campo.ts`); visto de cima, `comoSeVe`. Nada mais precisa saber disso, a não ser
+  o que fica num lado fixo do estádio, como os bancos (a troca de jogadores e a saída de quem foi expulso).
 - **Quadros por segundo.** De longe, o corpo e a cabeça são uma malha só (`inteiro`, em `corpo.ts`), e um material com esqueleto não serve também a uma
   malha sem ele: o three refaria as contas do material a cada quadro. O que é caro é feito antes do jogo (`aquecer.ts`) ou aos poucos
   (`prepara`, em `lance.ts`), nunca no quadro em que um lance chega. Abaixo de uns 45 por segundo, a web desce um degrau de cada vez

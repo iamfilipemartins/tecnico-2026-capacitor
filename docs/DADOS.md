@@ -134,7 +134,7 @@ como no artefato original.
 ### Os lances em 3D e o replay do gol
 
 Com `NOMES.replayGol: true`, os gols, as grandes chances e os pênaltis perdidos da partida ao vivo acontecem no campinho, embaixo do placar:
-quem está em campo faz a jogada que o narrador descreve. Depois do gol passa um replay curto, visto de trás do gol. O motor
+quem está em campo faz a jogada, e o narrador conta a que se viu ("O lance nasce do jogo", em `ARQUITETURA.md`). Depois do gol passa um replay curto, visto de trás do gol. O motor
 escreve o roteiro (`packages/motor/src/replay.ts`): cada frase de "como saiu o gol" tem a sua jogada em `JOGADAS`, na
 mesma ordem das listas do narrador, e `roteiroGol(G, P, i)` devolve, sempre igual para o mesmo lance, por onde andam
 quem marcou, quem deu o passe, o goleiro, os companheiros, os marcadores e a bola (com a altura dela), quando ela cruza
@@ -206,7 +206,8 @@ na web; a sombra e os quadros por segundo no app) se o aparelho não acompanha, 
 (`quadrosDaCena`), todos já aparecem no lugar. Com o jogo pausado, a cena para. Na web há um canvas só, que passa do campinho
 para o replay e volta. Sem 3D, ou num aparelho que não acompanha, fica o campo visto de cima (`campinho.js` e `Campinho.tsx`).
 
-Antes de um lance (gol, grande chance ou pênalti perdido), o campinho leva a bola até onde ele começa: é a deixa. O
+Num lance com a bola rolando, a jogada é escrita de onde cada um está (`escrever.ts`). Na bola parada, ou se nada cabe a tempo, o campinho leva a
+bola até onde ele começa: é a deixa. O
 relógio espera até `DEIXA_MS` (2,8 s na tela em 1x e 1,7 s em 2x), e o lance começa assim que a bola chega; um toque no campinho o começa já. O motor diz de
 quem é a bola, quem começa e onde (`inicioDaCena`, em `replay.ts`), e o campinho faz a jogada (`levaAte`, em `campo.ts`); na bola
 parada, um aviso diz "Escanteio", "Falta", "Lateral" ou "Pênalti". O escanteio nasce de um ataque, e por isso pode levar até
