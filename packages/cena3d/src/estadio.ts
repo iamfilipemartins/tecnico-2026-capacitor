@@ -43,7 +43,7 @@ export function criarGol(g: MedidasGol, raio: number, r = 0.06 * g.m, leve = fal
   }
   barra([p0, 0.03 * m, -fundo], [p1, 0.03 * m, -fundo], 0.022 * m, branco);
   // a rede: em cada face, um número inteiro de furos, para os fios ficarem rentes às traves
-  const pano = criarPano(g, raio, leve), fios = guarda(pintarRede()), mat = guarda(new MeshBasicMaterial({map: fios, color: "#f3f6f4", transparent: true, side: DoubleSide, depthWrite: false})), furos = (v: number) => Math.max(1, Math.round(v / (FURO * m))) / v, U = furos(p1 - p0), V = furos(alt), Z = furos(fundo);
+  const pano = criarPano(g, raio, leve), fios = guarda(pintarRede()), mat = guarda(new MeshBasicMaterial({map: fios, color: "#f3f6f4", transparent: true, side: DoubleSide, depthWrite: false, /* os fios são todos da mesma cor: um passo só dá o mesmo desenho, sem o three refazer o material duas vezes por quadro */ forceSinglePass: true})), furos = (v: number) => Math.max(1, Math.round(v / (FURO * m))) / v, U = furos(p1 - p0), V = furos(alt), Z = furos(fundo);
   const telas = pano.faces.map((f, k) => {
     const n = f.no.length, uv = new Float32Array(n * 2), idx: number[] = []; for (let i = 0; i < n; i++) { uv[i * 2] = f.fio[i * 2] * (k < 2 ? U : Z); uv[i * 2 + 1] = f.fio[i * 2 + 1] * (k ? V : Z); }
     for (let j = 0; j < f.nv; j++) for (let i = 0; i < f.nu; i++) { const a = j * (f.nu + 1) + i, b = a + 1, c = a + f.nu + 1; idx.push(a, c, b, b, c, c + 1); }

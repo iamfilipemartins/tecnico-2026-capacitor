@@ -3,7 +3,7 @@
 import {CORTES} from "@jogo/motor/camisa";
 import {montarCobranca} from "@jogo/motor/replay";
 import type {Jogador, Partida} from "@jogo/motor/tipos";
-import {passosDasCamisas, pintarBola, pintarGrama, pintarRede} from "./camisa.ts";
+import {passosDaPlaca, passosDasCamisas, pintarBola, pintarGrama, pintarRede} from "./camisa.ts";
 import {criarCampo, type Campo3D} from "./campo.ts";
 import {criarCena, type Cena3D} from "./cena.ts";
 import {aparenciaDe} from "./aparencia.ts";
@@ -19,7 +19,7 @@ export function passosDoPreparo(): (() => void)[] {
 export function passosDaPartida(G: {P: readonly Jogador[]}, P: Partida): (() => void)[] {
   const v = opcoesDoCampo(G, P, {proporcao: 1, numero: () => null}), ap = v.aparencia!;
   const camisas = Object.values(v.vestes).map(x => x.camisa);
-  return [...passosDasCamisas(camisas, 256), ...formas((["h", "a"] as const).flatMap(l => P.L[l].on.map(id => { const gol = G.P[id].s === "G"; return {ap: ap(id), corte: v.vestes[gol ? (l === "h" ? "gh" : "ga") : l].camisa.corte ?? "redonda", luva: gol}; })))];
+  return [...passosDasCamisas(camisas, 256), ...passosDaPlaca(), ...formas((["h", "a"] as const).flatMap(l => P.L[l].on.map(id => { const gol = G.P[id].s === "G"; return {ap: ap(id), corte: v.vestes[gol ? (l === "h" ? "gh" : "ga") : l].camisa.corte ?? "redonda", luva: gol}; })))];
 }
 const CORES = {at: ["#cc2222", "#ffffff"] as [string, string], def: ["#2244cc", "#ffffff"] as [string, string], gol: "#e8b923", um: {at: null, def: null}};
 export function cenaDeMolde(proporcao: number): Cena3D {

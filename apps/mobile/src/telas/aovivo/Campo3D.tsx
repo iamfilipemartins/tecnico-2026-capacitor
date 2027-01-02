@@ -21,9 +21,11 @@ import {vv} from "./estado";
 import {casoCobrou, casoHouve, casoSaiu, fundoDoLance, golDoLance, lanceMudou, mudaPerigo, noPalco, somDoJogo} from "./relogio";
 import {rendererDo} from "./Replay3D";
 
-// 60 quadros por segundo (SESSENTA pula um sim e outro não nas telas de 120); se o aparelho não acompanha (mais de FOLGA ms por quadro, na média), 30, um quadro sim e outro não,
-// até ele se recuperar; e com mais do que LENTO (ms) por quadro, várias vezes seguidas, desiste do 3D
-const FOLGA = 24, FOLGA_30 = 38, LENTO = 90, QUADROS = [{minimo: 12, media: 1000 / 60}, {minimo: 28, media: 1000 / 30}];
+// 60 quadros por segundo (SESSENTA pula um sim e outro não nas telas de 120); se o aparelho não acompanha (mais de FOLGA ms por quadro, na média), primeiro uma
+// sombra mais leve e, se não bastar, 30, um quadro sim e outro não, até ele se recuperar; e com mais do que LENTO (ms) por quadro, várias vezes seguidas, desiste do 3D
+const FOLGA = 24, LENTO = 90, QUADROS = [{minimo: 12, media: 1000 / 60, bom: 0}, {minimo: 12, media: 1000 / 60, bom: 19}, {minimo: 28, media: 1000 / 30, bom: 38}];
+// quanto do tempo perdido num engasgo volta, aos poucos (ms)
+const ATRASO = 300;
 const degraus = criarDegraus(QUADROS.length);  // o mesmo em todos os jogos
 /** T: a partida como a tela a conta (partidaNaTela); rola: o jogo está andando; parada: a substituição que está na tela (a do
  *  motor), ou null; segura: há uma a caminho, que a transição ainda não abriu; lance: um gol ou uma chance está acontecendo no campinho; caso: o cartão ou a lesão em
@@ -52,7 +54,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, se
     s.esconder = esconder;
     if (esconder) { s.voltou = true; s.rola = false; return; }
     if (!s.desenha || !s.vivo) return;
-    if (s.partida !== P || !s.campo) { s.campo?.livrar(); s.campo = criarCampo(opcoesDoCampo(G, P, {proporcao: larg / alt, sombra: 1024, numero: id => G.P[id]?.cam})); s.partida = P; s.lance = s.noLance = null; s.m = -1; s.parada = s.caso = null;
+    if (s.partida !== P || !s.campo) { s.campo?.livrar(); s.campo = criarCampo(opcoesDoCampo(G, P, {proporcao: larg / alt, sombra: 1024, numero: id => G.P[id]?.cam})); s.campo.sombraLeve(degraus.degrau > 0); s.partida = P; s.lance = s.noLance = null; s.m = -1; s.parada = s.caso = null;
       s.palco = criarPalco(G, P, s.campo, vv, {toca: somDoJogo, fundo: fundoDoLance, avisa: q => { if (vv.gol?.deixa) aoAvisar(vv.gol.deixa, q); }, gol: golDoLance, mudou: lanceMudou}); noPalco(s.palco); }
     // num lance, o campinho segue de onde está. Depois de um gol, ele volta na saída de bola; depois de uma chance perdida, o jogo continua de
     // onde todos estão
@@ -66,7 +68,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, se
     // depois do cartão, a cobrança
     if (caso && caso.cobra != null && !s.cobra) { s.cobra = 1; s.campo.cobra(Math.max(0.2, ((vv.gol?.ate ?? 0) - performance.now()) * ritmoDoCampo(G) / 1000)); }
     s.caso = caso;
-    const anda0 = rola && !vv.semReplay, corre = anda0 || (!vv.semReplay && !!vinheta(vv, performance.now())); if (corre && !s.laco) { s.antes = 0; s.passo = compasso(); s.laco = requestAnimationFrame(anda); }
+    const anda0 = rola && !vv.semReplay, corre = anda0 || (!vv.semReplay && !!vinheta(vv, performance.now())); if (corre && !s.laco) { s.antes = 0; s.passo = compasso(ATRASO); s.laco = requestAnimationFrame(anda); }
     s.rola = anda0; if (!corre) { cancelAnimationFrame(s.laco); s.laco = 0; s.desenha(); }
   };
   const desiste = () => { cancelAnimationFrame(s.laco); s.campo?.livrar(); s.campo = null; s.desenha = null; if (s.vivo) aoFalhar(); };
@@ -75,7 +77,7 @@ export function Quadro3DCampo({G, P, T, m, larg, alt, esconder, rola, parada, se
     const foi = s.antes ? quando - s.antes : 0; if (foi && foi < QUADROS[degraus.degrau].minimo) { s.laco = requestAnimationFrame(anda); return; }
     s.antes = quando; s.lento = foi > LENTO ? s.lento + 1 : Math.max(0, s.lento - 1); if (s.lento > 40) { desiste(); return; }
     s.media += (Math.min(100, foi || s.media) - s.media) * 0.03;
-    if (degraus.degrau === 0 ? s.media > FOLGA && degraus.desce(quando) : degraus.anda(quando, s.media < FOLGA_30)) s.media = QUADROS[degraus.degrau].media;
+    if ((degraus.degrau < 2 && s.media > FOLGA && degraus.desce(quando)) || degraus.anda(quando, s.media < QUADROS[degraus.degrau].bom)) { s.media = QUADROS[degraus.degrau].media; s.campo.sombraLeve(degraus.degrau > 0); }
     try {
       const dt = Math.min(0.08, s.passo(quando) / 1000); if (!s.palco!.quadro(dt, agora)) s.campo.passo(s.rola ? dt * (s.campo.trocando ? 1 : ritmoDoCampo(G)) : 0); if (!s.campo) return; s.desenha(); s.laco = requestAnimationFrame(anda);
       // os toques na bola, os chutes, as defesas e os apitos deste quadro

@@ -146,6 +146,8 @@ function rede(N: number) {
   }
   return d;
 }
+/** os números da placa, feitos antes: no meio do jogo, pintá-los pela primeira vez travava um quadro */
+export const passosDaPlaca = () => passosDosNumeros(128 * .62, 1);
 /** a placa do quarto árbitro: o número de quem sai, em vermelho, à esquerda, e o de quem entra, em verde, à direita */
 export function pintarPlaca(sai: number | null | undefined, entra: number | null | undefined) {
   const W = 256, H = 128, d = new Uint8Array(W * H * 4);

@@ -3,7 +3,7 @@
 // sozinha entre um quadro do motor e outro; ela só anda com a bola rolando (ou numa substituição, ou num lance), e para na pausa, com o
 // campinho escondido ou fora da tela. Os gols e as grandes chances acontecem nela, e o replay curto do gol também: quem cuida disso é
 // @jogo/cena3d/palco.
-import {compasso, criarDegraus} from "@jogo/cena3d/compasso";
+import {compasso, criarQualidade} from "@jogo/cena3d/compasso";
 import {criarPalco} from "@jogo/cena3d/palco";
 import {doCampo} from "@jogo/cena3d/trilha";
 import {pularFesta, vinheta} from "@jogo/motor/aovivo";
@@ -15,9 +15,12 @@ import {fundo} from "./som.js";
 import {ajustaFundo, somDoJogo, vv} from "./vivo.js";
 
 const PROP = 106 / 70;
-let campo = null, palco = null, partida = null, el = null, laco = 0, roda = false, passo = null, larg = 0, lento = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, avisaDe = null, cartao = null, conta = null, rapidez = 1, perigo = false, ouvidos = 0;
-// a nitidez: a da tela (até 2), 1 e 0,75; desce quando o aparelho não acompanha e volta quando ele se recupera
-const degraus = criarDegraus(3), nitidez = () => Math.min([2, 1, 0.75][degraus.degrau], window.devicePixelRatio || 1);
+let campo = null, palco = null, partida = null, el = null, laco = 0, roda = false, passo = null, larg = 0, arrasta = 0, lerdo = false, nomeDe = null, vista = null, avisaDe = null, cartao = null, conta = null, rapidez = 1, perigo = false, ouvidos = 0;
+// o que alivia quando o aparelho não acompanha, um degrau de cada vez: a nitidez (até a da tela) e a sombra leve. Volta quando ele se recupera
+const DEGRAUS = [[2, false], [1.5, false], [1.5, true], [1, true], [0.75, true]].map(([n, leve]) => [Math.min(n, window.devicePixelRatio || 1), leve]).filter((v, i, l) => !i || v.join() !== l[i - 1].join());
+const qualidade = criarQualidade(DEGRAUS.length); const noDegrau = () => { larg = 0; campo?.sombraLeve(DEGRAUS[qualidade.degrau][1]); };
+// quanto do tempo perdido num engasgo volta, aos poucos (ms)
+const ATRASO = 300;
 /** há 3D e o aparelho acompanha o campinho */
 export const pode3D = () => tem3D() && !lerdo;
 /** o campinho em 3D já mostra esta partida em raiz */
@@ -43,7 +46,7 @@ export const perigoNoCampo = () => naTela() ? campo.jogo.perigo : null;
  *  de cada jogador, pelo id */
 export function campo3D(raiz, G, P, quadros, {rola, parada, seguiu, caso, houve, saiu, cobrou, ritmo, avisa, parado, numero, nome}) {
   const {m, ren} = pecas3D(), nova = !campo || partida !== P;
-  if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(G, P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; palco = criarPalco(G, P, campo, vv, {toca: somDoJogo, fundo: v => { if (!vv.pausa && S.aba === "jogo") fundo(v); }, avisa: q => avisaDe?.(q), gol: vibrar, mudou: lanceMudou}); }
+  if (nova) { soltaCampo3D(); campo = m.criarCampo(m.opcoesDoCampo(G, P, {proporcao: PROP, numero, sombra: matchMedia("(pointer: coarse)").matches ? 1024 : 2048})); partida = P; palco = criarPalco(G, P, campo, vv, {toca: somDoJogo, fundo: v => { if (!vv.pausa && S.aba === "jogo") fundo(v); }, avisa: q => avisaDe?.(q), gol: vibrar, mudou: lanceMudou}); noDegrau(); }
   if (!noCampo3D(raiz)) {
     el = raiz; larg = 0; raiz.classList.add("v3");
     if (!raiz.querySelector(".cp3")) raiz.insertAdjacentHTML("afterbegin", `<span class="cp3"></span><span class="cp3n"></span><span class="cpgr" hidden></span><span class="cprp" hidden><span><b></b><i></i></span><span>toque para pular</span></span><span class="cpvin" hidden></span>`);
@@ -56,11 +59,11 @@ export function campo3D(raiz, G, P, quadros, {rola, parada, seguiu, caso, houve,
   if (caso && caso.caso.t0 !== cartao?.t0) { const c = caso.caso, s = ms => Math.max(0.2, ms * ritmo / 1000); cartao = {t0: c.t0, houve, saiu}; campo.ocorre(c, {falta: s(c.falta - performance.now()), cartao: s(c.cartao - c.falta), fim: s(caso.ate - c.cartao)}); } else if (!caso && campo.caso) campo.ocorre(null);
   // depois do cartão, a cobrança
   if (caso?.caso.cobra != null && !cartao.cobra) { cartao.cobra = true; cartao.cobrou = cobrou; campo.cobra(Math.max(0.2, (caso.ate - performance.now()) * ritmo / 1000)); }
-  roda = rola && !parado; if (roda || (!parado && vinheta(vv, performance.now()))) { if (!laco) { passo = compasso(); conta = performance.now(); laco = requestAnimationFrame(anda); } } else { cancelAnimationFrame(laco); laco = 0; desenha(); }
+  roda = rola && !parado; if (roda || (!parado && vinheta(vv, performance.now()))) { if (!laco) { passo = compasso(ATRASO); conta = performance.now(); laco = requestAnimationFrame(anda); } } else { cancelAnimationFrame(laco); laco = 0; desenha(); }
 }
 function desenha() {
   const {ren} = pecas3D(), w = el.clientWidth, h = Math.round(w / PROP); if (!w) return;
-  if (w !== larg) { larg = w; ren.setPixelRatio(nitidez()); ren.setSize(w, h); }
+  if (w !== larg) { larg = w; ren.setPixelRatio(DEGRAUS[qualidade.degrau][0]); ren.setSize(w, h); }
   ren.render(campo.cena, campo.camera);
   const n = campo.nome(), t = el.querySelector(".cp3n"), txt = n ? nomeDe(n.id) : ""; if (t.textContent !== txt) t.textContent = txt;
   porCima();
@@ -79,17 +82,16 @@ function porCima() {
 function anda(quando) {
   laco = 0;
   if (!campo || !el.isConnected || el.hidden || !noCampo3D(el)) return;
-  const agora = performance.now(), foi = agora - conta, dt = Math.min(0.06, passo(quando) / 1000); conta = agora;
+  const agora = performance.now(), foi = agora - conta, dt = Math.min(0.08, passo(quando) / 1000); conta = agora;
   if (!palco.quadro(dt, agora)) campo.passo(roda ? dt * (campo.trocando ? 1 : rapidez) : 0); if (!campo) return; desenha();
   // os toques na bola, os chutes, as defesas e os apitos deste quadro
   { const l = campo.ouvir(); if (l.length) somDoJogo(l.map(b => doCampo(partida, b, ouvidos++))); if (perigo !== campo.jogo.perigo) { perigo = campo.jogo.perigo; ajustaFundo(); } }
   if (cartao?.houve && campo.caso?.parou) { const f = cartao.houve; cartao.houve = null; f(); if (!campo) return; }
   if (cartao?.saiu && campo.caso?.saiu) { const f = cartao.saiu; cartao.saiu = null; f(); if (!campo) return; }
   if (cartao?.cobrou && !campo.caso) { const f = cartao.cobrou; cartao.cobrou = null; f(); if (!campo) return; }
-  // aparelho que não acompanha por mais de um segundo: menos nitidez; e se nem assim, daí em diante, o desenho visto de cima
-  const ms = Math.min(500, foi); lento = foi > 40 ? lento + ms : Math.max(0, lento - ms); arrasta = foi > 75 ? arrasta + ms : Math.max(0, arrasta - ms);
-  const era = nitidez(); if (lento > 1200) { while (degraus.desce(agora) && nitidez() === era); if (nitidez() !== era) larg = lento = arrasta = 0; } else if (degraus.anda(agora, foi < 24)) larg = 0;
-  if (arrasta > 3000 && nitidez() <= 0.75) { lerdo = true; soltaCampo3D(); pularFesta(vv, agora); return; }
+  // aparelho que não acompanha: alivia um degrau por segundo, mais ou menos; e se nem assim, daí em diante, o desenho visto de cima
+  const ms = Math.min(500, foi); arrasta = foi > 75 ? arrasta + ms : Math.max(0, arrasta - ms); if (qualidade.quadro(agora, foi)) noDegrau();
+  if (arrasta > 3000 && qualidade.degrau === DEGRAUS.length - 1) { lerdo = true; soltaCampo3D(); pularFesta(vv, agora); return; }
   if (roda || vinheta(vv, agora)) laco ||= requestAnimationFrame(anda);
 }
 export function soltaCampo3D() { cancelAnimationFrame(laco); laco = 0; campo?.livrar(); campo = palco = partida = el = vista = cartao = faixa = null; roda = false; }

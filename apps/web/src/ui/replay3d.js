@@ -2,7 +2,7 @@
 // de cima (replay.js), que fica para quem não tem WebGL ou só tem o desenhado pelo processador, lento demais. A biblioteca
 // 3D vem à parte, buscada antes de o jogo ao vivo começar (prepara3D), e um renderer só serve para todas as cenas.
 
-import {compasso} from "@jogo/cena3d/compasso";
+import {compasso, criarQualidade} from "@jogo/cena3d/compasso";
 
 const PROP = 106 / 74.5, esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 let mod = null, buscando = null, ren = null, falhou = false, moldes = null;
@@ -51,7 +51,7 @@ const quadroHTML = ({rotulos = {}, rodape = "Replay", grito = "GOOOL!", dica = "
 /** o quadro vazio, enquanto o 3D acaba de ser preparado */
 export function espera3D(raiz, rodape, dica) { raiz.innerHTML = quadroHTML({rodape, dica}, false); }
 // num quadro só, a cena anda no máximo isto (ms): se o aparelho engasga, ela espera em vez de pular o lance
-const PASSO = 80;
+const PASSO = 80, NITIDEZ = [2, 1.5, 1, 0.75], qualidade = criarQualidade(NITIDEZ.length, {janela: 600});
 /** a cena dentro de raiz (os mesmos textos de cenaSVG); G: o jogo, para a aparência de cada um. O tempo dela só começa a contar com o primeiro quadro na tela. dur:
  *  quanto dura (ms); desde: quanto já passou; atrasar(ms): avisa que a cena esperou pelo aparelho; aoGol: chamado quando a
  *  bola entra; aoPasso(t): a cena chegou a t (0 a 1). Devolve quem para (parar) e quem posiciona (irPara) */
@@ -60,11 +60,11 @@ export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dica
   raiz.innerHTML = quadroHTML({rotulos, rodape, grito, dica}, errou);
   const quadro = raiz.querySelector(".repq"), gol = raiz.querySelector(".repgol"), nomes = [...raiz.querySelectorAll(".rep3n span")], toque = matchMedia("(pointer: coarse)").matches;
   const c = mod.criarCena(rot, mod.opcoesDaCena(G, rot, {dur, proporcao: PROP, numeros, sombra: toque ? 1024 : 2048}));
-  let larg = 0, laco = 0, tempo = desde, compassa = compasso(), nitidez = Math.min(2, window.devicePixelRatio || 1), n = 0, lento = 0, antes = chamou;
+  let larg = 0, laco = 0, tempo = desde, compassa = compasso(), n = 0, antes = chamou;
   raiz.querySelector(".rep3").appendChild(ren.domElement);
   const desenha = t => {
     const w = quadro.clientWidth, h = quadro.clientHeight; if (!w || !ren) return;
-    if (w !== larg) { larg = w; ren.setPixelRatio(nitidez); ren.setSize(w, h); }
+    if (w !== larg) { larg = w; ren.setPixelRatio(Math.min(NITIDEZ[qualidade.degrau], window.devicePixelRatio || 1)); ren.setSize(w, h); }
     c.ir(t); ren.render(c.cena, c.camera);
     gol.style.opacity = Math.max(0, Math.min(1, (t - rot.tGol) * dur / 60));
     // os nomes acompanham as cabeças; depois do lance, saem para dar lugar ao grito
@@ -77,8 +77,8 @@ export function cena3D(raiz, G, rot, {numeros = {}, rotulos, rodape, grito, dica
     desenha(tempo / dur);
     aoPasso?.(tempo / dur);
     if (aoGol && !errou && era < rot.tGol * dur && tempo >= rot.tGol * dur) aoGol();
-    // aparelho que não acompanha: menos nitidez
-    if (n > 8 && foi > 40 && ++lento % 12 === 0 && nitidez > 0.75) { nitidez = nitidez > 1 ? 1 : 0.75; larg = 0; }
+    // aparelho que não acompanha: menos nitidez, um pouco de cada vez
+    if (n > 8 && qualidade.quadro(agora, foi)) larg = 0;
     laco = tempo < dur ? requestAnimationFrame(anda) : 0;
   };
   anda(chamou);

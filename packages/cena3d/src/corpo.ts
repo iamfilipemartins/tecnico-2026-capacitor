@@ -1,7 +1,7 @@
 // O corpo dos jogadores: uma malha contínua com esqueleto (os joelhos, os cotovelos e a cintura dobram sem emenda), nas
 // proporções de um atleta de 1,82 m. A forma do corpo muda com o porte, e a da cabeça (cabeca.ts), com o cabelo e a barba; as
 // cores e a altura são de cada um (aparencia.ts).
-import {Bone, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, type DataTexture} from "three";
+import {Bone, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, MeshDepthMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, type DataTexture} from "three";
 import type {Aparencia, Porte} from "./aparencia.ts";
 import {malhaCabeca} from "./cabeca.ts";
 import {an, LUGAR, Malha, OSSOS, ZONAS, type Osso, type Zona} from "./malha.ts";
@@ -48,24 +48,39 @@ function malhaCorpo(luvas: boolean, corte: Corte, porte: Porte, leve: boolean) {
 // ---------- as cores e o jogador ----------
 export interface Uniforme {textura: DataTexture; calcao: string; /** a lista do lado do calção */ lista?: string; meia: string; /** a barra e as listras do meião */ punho?: string; gola: string; /** a borda de dentro da gola */ vivo?: string; corte?: Corte; luva?: string}
 
-const guardadas = new Map<string, {g: BufferGeometry; zona: number[]; tom: number[]}>();
-function malha(ch: string, faz: () => Malha) { let v = guardadas.get(ch); if (!v) { const m = faz(); v = {g: m.geometria(), zona: m.zona, tom: m.tom}; guardadas.set(ch, v); } return v; }
+interface Forma {g: BufferGeometry; zona: number[]; tom: number[]}
+const guardadas = new Map<string, Forma>();
+const guarda = (ch: string, faz: () => Forma) => { let v = guardadas.get(ch); if (!v) guardadas.set(ch, v = faz()); return v; }, malha = (ch: string, faz: () => Malha) => guarda(ch, () => { const m = faz(); return {g: m.geometria(), zona: m.zona, tom: m.tom}; });
 const corpoDe = (luva: boolean, corte: Corte, porte: Porte, leve: boolean) => malha(`corpo${luva}${corte}${porte}${leve}`, () => malhaCorpo(luva, corte, porte, leve)), camisaDe = (porte: Porte, corte: Corte, leve: boolean) => malha(`camisa${porte}${corte}${leve}`, () => malhaCamisa(porte, corte, leve));
-const cabecaDe = (a: Aparencia, leve: boolean) => malha(`cabeca${a.cabelo}${a.barba}${a.faixa}${leve}`, () => malhaCabeca(a.cabelo, a.barba, a.faixa, leve));
+// (a cabeça já no lugar dela, com o corpo de pé)
+const cabecaDe = (a: Aparencia, leve: boolean) => guarda(`cabeca${a.cabelo}${a.barba}${a.faixa}${leve}`, () => { const m = malhaCabeca(a.cabelo, a.barba, a.faixa, leve), g = m.geometria(), [, x, y, z] = LUGAR.cabeca; g.translate(x, y + 0.115, z + 0.012); return {g, zona: m.zona, tom: m.tom}; });
+// de longe, o corpo e a cabeça numa malha só: à parte, a cabeça custava mais dois desenhos por jogador em cada quadro. Há muitas combinações: só as
+// últimas ficam guardadas
+const inteiros = new Map<string, Forma>(), INTEIROS = 64;
+function inteiro(luva: boolean, corte: Corte, a: Aparencia) {
+  const ch = `${luva}${corte}${a.porte}${a.cabelo}${a.barba}${a.faixa}`, ja = inteiros.get(ch); inteiros.delete(ch); if (inteiros.size >= INTEIROS) inteiros.delete(inteiros.keys().next().value!);
+  const c = corpoDe(luva, corte, a.porte, true), k = cabecaDe(a, true), junta = (nome: string) => [...c.g.getAttribute(nome).array, ...k.g.getAttribute(nome).array], faz = (): Forma => {
+    const g = new BufferGeometry(); for (const [nome, t] of [["position", 3], ["normal", 3], ["uv", 2], ["skinWeight", 4]] as const) g.setAttribute(nome, new Float32BufferAttribute(junta(nome), t));
+    g.setAttribute("skinIndex", new Uint16BufferAttribute(junta("skinIndex"), 4)); g.setIndex([...c.g.getIndex()!.array, ...Array.from(k.g.getIndex()!.array, v => v + c.zona.length)]); return {g, zona: [...c.zona, ...k.zona], tom: [...c.tom, ...k.tom]};
+  }, v = ja ?? faz(); inteiros.set(ch, v); return v;
+}
 /** as formas de que estes jogadores precisam, uma função para cada: feitas aos poucos antes da primeira cena, ela abre na hora */
 export function formas(gente: readonly {ap: Aparencia; corte: Corte; luva: boolean}[], leve = false): (() => void)[] {
   const l = new Map<string, () => void>();
   for (const {ap, corte, luva} of gente) { l.set(`a${ap.porte}${corte}`, () => { camisaDe(ap.porte, corte, leve); }); l.set(`b${luva}${corte}${ap.porte}`, () => { corpoDe(luva, corte, ap.porte, leve); }); l.set(`c${ap.cabelo}${ap.barba}${ap.faixa}`, () => { cabecaDe(ap, leve); }); }
+  if (leve) for (const {ap, corte, luva} of gente) l.set(`i${luva}${corte}${ap.porte}${ap.cabelo}${ap.barba}${ap.faixa}`, () => { inteiro(luva, corte, ap); });
   return [...l.values()];
 }
 // a mesma forma (compartilhada) com as cores de cada um
-function pintada({g, zona, tom}: {g: BufferGeometry; zona: number[]; tom: number[]}, cores: Record<Zona, string>) {
+function pintada({g, zona, tom}: Forma, cores: Record<Zona, string>) {
   const n = new BufferGeometry(), c = ZONAS.map(z => new Color(cores[z])), v = new Float32Array(zona.length * 3);
   const p = c[0]; zona.forEach((z, i) => { const k = tom[i], q = c[z]; v[i * 3] = p.r + (q.r - p.r) * k; v[i * 3 + 1] = p.g + (q.g - p.g) * k; v[i * 3 + 2] = p.b + (q.b - p.b) * k; });
   for (const k of ["position", "normal", "uv", "skinIndex", "skinWeight"]) n.setAttribute(k, g.getAttribute(k));
   n.setAttribute("color", new Float32BufferAttribute(v, 3)); n.setIndex(g.getIndex());
   return n;
 }
+// a sombra deles tem um material próprio: com o do three, que serve a todos, ele refaria as contas ao passar do que não tem esqueleto para quem tem
+const naSombra = new MeshDepthMaterial();
 export interface Jogador {raiz: Group; ossos: Record<Osso, Bone>; livrar(): void}
 /** um jogador de pé na origem, em metros (leve: para ser visto de longe). O grupo raiz se põe no campo; os ossos fazem os movimentos (movimento.ts) */
 export function criarJogador(ap: Aparencia, un: Uniforme, leve = false): Jogador {
@@ -74,11 +89,11 @@ export function criarJogador(ap: Aparencia, un: Uniforme, leve = false): Jogador
   raiz.updateMatrixWorld(true);
   const pele = new Color(ap.pele), mistura = (cor: string, k: number) => "#" + pele.clone().lerp(new Color(cor), k).getHexString();
   const cores: Record<Zona, string> = {pele: ap.pele, calcao: un.calcao, lista: un.lista ?? un.calcao, meia: un.meia, punhoMeia: un.punho ?? un.calcao, chuteira: ap.chuteira, sola: "#23252a", gola: un.gola, vivo: un.vivo ?? un.gola, luva: un.luva ?? "#f4f4f4", olho: "#ddd6cd", palpebra: mistura("#1a0f0a", 0.6), iris: "#1d130d", boca: mistura("#8c2f2c", 0.42), sobrancelha: mistura(ap.corBarba, 0.8), barba: mistura(ap.corBarba, 0.85), cabelo: ap.corCabelo, faixa: "#f3f3f0"};
-  const corte = un.corte ?? "redonda", corpo = pintada(corpoDe(!!un.luva, corte, ap.porte, leve), cores), cab = pintada(cabecaDe(ap, leve), cores), cam = camisaDe(ap.porte, corte, leve).g;
+  const corte = un.corte ?? "redonda", corpo = pintada(leve ? inteiro(!!un.luva, corte, ap) : corpoDe(!!un.luva, corte, ap.porte, leve), cores), cab = leve ? null : pintada(cabecaDe(ap, leve), cores), cam = camisaDe(ap.porte, corte, leve).g;
   const mCorpo = new MeshStandardMaterial({vertexColors: true, roughness: 0.72, side: DoubleSide}), mCam = new MeshStandardMaterial({map: un.textura, roughness: 0.85, side: DoubleSide});
   const esq = new Skeleton(lista);
-  for (const [g, m] of [[corpo, mCorpo], [cam, mCam]] as const) { const s = new SkinnedMesh(g, m); s.bind(esq); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; raiz.add(s); }
-  const c = new Mesh(cab, mCorpo); c.castShadow = true; c.position.set(0, 0.115, 0.012); ossos.cabeca.add(c);
+  // (a cabeça também tem o esqueleto: com o mesmo material numa malha com ele e noutra sem, o three refaria as contas do material a cada quadro)
+  for (const [g, m] of [[corpo, mCorpo], [cab, mCorpo], [cam, mCam]] as const) if (g) { const s = new SkinnedMesh(g, m); s.bind(esq); s.castShadow = true; s.receiveShadow = g !== cab; s.customDepthMaterial = naSombra; s.frustumCulled = false; raiz.add(s); }
   raiz.scale.setScalar(ap.altura);
-  return {raiz, ossos, livrar() { corpo.dispose(); cab.dispose(); mCorpo.dispose(); mCam.dispose(); esq.dispose(); }};
+  return {raiz, ossos, livrar() { corpo.dispose(); cab?.dispose(); mCorpo.dispose(); mCam.dispose(); esq.dispose(); }};
 }

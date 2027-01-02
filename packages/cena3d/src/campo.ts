@@ -94,6 +94,8 @@ export interface Campo3D {
   /** as jogadas e o corpo de cada um, para quem confere os movimentos */
   readonly jogo: JogoDoCampo;
   corpo(id: Id): Jogador | null;
+  /** num aparelho que não acompanha: a sombra com menos pontos, refeita num quadro sim e noutro não */
+  sombraLeve(leve: boolean): void;
   livrar(): void;
 }
 
@@ -301,7 +303,10 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
   const pontos: NoRadar[] = [];
   /** onde o ponto de cada um está no radar: ele não salta, nem quando quem está fora da tela já aparece perto dela */
   const noRadar = new Map<Id, {x: number; z: number}>(), segueNoRadar = (g: Atleta) => { const p = noRadar.get(g.id), dx = p ? g.x - p.x : 0, dz = p ? g.z - p.z : 0, d = Math.hypot(dx, dz); if (!p) noRadar.set(g.id, {x: g.x, z: g.z}); else { const k = d > 0.7 ? 0.7 / d + 0.02 : 1; p.x += dx * k; p.z += dz * k; } return noRadar.get(g.id)!; };
+  // num aparelho que não acompanha, a sombra tem menos pontos e é refeita num quadro sim e noutro não
+  let leve = false, vez = false;
   const desenha = () => {
+    if (leve) sol.shadow.needsUpdate = vez = !vez;
     if (troca) return desenhaTroca(troca.c); if (repetindo && jogo.peca) return desenhaReplay(jogo.peca);
     const dist = recuo(), alt = inclina(), z = olhaZ();
     camera.position.set(mix(W / 2, foco, mix(0.8, 0.97, zoom)), Math.sin(alt) * dist, z + Math.cos(alt) * dist); camera.lookAt(foco, 0.5 + 0.7 * baixa, z); camera.updateMatrixWorld();
@@ -357,6 +362,7 @@ export function criarCampo(op: OpcoesCampo): Campo3D {
     get caso() { return jogo.caso && {parou: jogo.caso.parou != null, saiu: jogo.caso.livre != null}; },
     ouvir() { return jogo.barulhos.splice(0); },
     get noMeio() { return jogo.noMeio; },
+    sombraLeve(v) { if (v === leve) return; leve = v; const s = sol.shadow; s.mapSize.setScalar(v ? Math.min(S, 512) : S); s.map?.dispose(); s.map = null; s.autoUpdate = !v; s.needsUpdate = true; },
     passo(dt) {
       if (!(dt > 0) || repetindo) return desenha();
       if (troca) { const {c, ritmo} = troca; for (let r = dt * ritmo; r > 0; r -= 0.02) c.passo(Math.min(0.02, r)); if (c.tempo >= c.dur) fimDaTroca(); desenha(); return; }

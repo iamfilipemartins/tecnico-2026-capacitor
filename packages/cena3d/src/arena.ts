@@ -157,16 +157,16 @@ export function criarRadar(larg: number, vagas = 50) {
   const G = 40, no = (r: number, k: number): [number, number, number] => [r * e * Math.cos(k * 2 * Math.PI / G), r * e * Math.sin(k * 2 * Math.PI / G), 0];  // o círculo central
   for (let k = 0; k < G; k++) fundo.quad(no(raio - 0.45, k), no(raio + 0.45, k), no(raio + 0.45, k + 1), no(raio - 0.45, k + 1), claro);
   // cada ponto é um octógono; os que não estão em uso ficam sem tamanho
-  const L = 8, pos = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), cor = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), pontos = new BufferGeometry(); pos.setUsage(DynamicDrawUsage); cor.setUsage(DynamicDrawUsage); pontos.setAttribute("position", pos); pontos.setAttribute("color", cor);
+  const L = 8, CO = Array.from({length: L + 1}, (_, k) => Math.cos(k * Math.PI * 2 / L)), SE = Array.from({length: L + 1}, (_, k) => Math.sin(k * Math.PI * 2 / L)), pos = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), cor = new Float32BufferAttribute(new Float32Array(vagas * L * 9), 3), pontos = new BufferGeometry(); pos.setUsage(DynamicDrawUsage); cor.setUsage(DynamicDrawUsage); pontos.setAttribute("position", pos); pontos.setAttribute("color", cor);
   const gF = fundo.geometria(), mF = new MeshBasicMaterial({vertexColors: true, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false}), mP = new MeshBasicMaterial({vertexColors: true, transparent: true, depthTest: false, depthWrite: false});
   const a = new Mesh(gF, mF), b = new Mesh(pontos, mP); a.renderOrder = 20; b.renderOrder = 21; a.frustumCulled = b.frustumCulled = false; grupo.add(a, b);
   return {grupo, alt: (H + 6) * e,
     mostra(l: readonly NoRadar[]) {
-      const p = pos.array as Float32Array, c = cor.array as Float32Array; p.fill(0);
-      l.slice(0, vagas).forEach((q, i) => {
-        const x = X(Math.max(0, Math.min(W, q.x))), y = Y(Math.max(0, Math.min(H, q.z))), r = q.raio * e;
-        for (let k = 0; k < L; k++) { const o = (i * L + k) * 9, f = (n: number) => n * Math.PI * 2 / L; p[o] = x; p[o + 1] = y; p[o + 3] = x + r * Math.cos(f(k)); p[o + 4] = y + r * Math.sin(f(k)); p[o + 6] = x + r * Math.cos(f(k + 1)); p[o + 7] = y + r * Math.sin(f(k + 1)); for (let v = 0; v < 3; v++) { c[o + v * 3] = q.cor.r; c[o + v * 3 + 1] = q.cor.g; c[o + v * 3 + 2] = q.cor.b; } }
-      });
+      const p = pos.array as Float32Array, c = cor.array as Float32Array, n = Math.min(l.length, vagas); p.fill(0, n * L * 9);
+      for (let i = 0; i < n; i++) {
+        const q = l[i], x = X(Math.max(0, Math.min(W, q.x))), y = Y(Math.max(0, Math.min(H, q.z))), r = q.raio * e, {r: R, g, b} = q.cor;
+        for (let k = 0, o = i * L * 9; k < L; k++, o += 9) { p[o] = x; p[o + 1] = y; p[o + 3] = x + r * CO[k]; p[o + 4] = y + r * SE[k]; p[o + 6] = x + r * CO[k + 1]; p[o + 7] = y + r * SE[k + 1]; for (let v = o; v < o + 9; v += 3) { c[v] = R; c[v + 1] = g; c[v + 2] = b; } }
+      }
       pos.needsUpdate = cor.needsUpdate = true;
     },
     livrar() { gF.dispose(); mF.dispose(); mP.dispose(); pontos.dispose(); }};
